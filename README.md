@@ -1,5 +1,7 @@
 # Unplug
 
+Built with Claude :)
+
 A Firefox extension that removes distracting and addictive elements from YouTube and Reddit. Take back control of your attention.
 
 ## Why Unplug?
