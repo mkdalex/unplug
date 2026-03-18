@@ -1,0 +1,106 @@
+# Unplug
+
+A Firefox extension that removes distracting and addictive elements from YouTube and Reddit. Take back control of your attention.
+
+## Why Unplug?
+
+Unplug isn't a site blocker. You're not trying to quit YouTube or Reddit — you just don't need the algorithm constantly feeding your subconscious with recommended videos, trending topics, shorts, and engagement bait every time you open a page.
+
+Every thumbnail, every "Up next" sidebar, every trending carousel is designed to hijack your attention and pull you deeper. Unplug strips all of that away so you can use these sites on your own terms — search for what you came for, watch it, and leave.
+
+Pair it with an ad blocker like [uBlock Origin](https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/) and you get a clean, quiet browsing experience with zero noise.
+
+## What It Does
+
+Unplug gives you granular control over which UI elements appear on YouTube and Reddit. Toggle off the parts you don't want — recommendations, shorts, comments, trending, engagement buttons — and keep the parts you actually use.
+
+## Features
+
+### YouTube
+
+| Feature | What It Does |
+|---------|-------------|
+| **Homepage Feed** | Hides the recommendation grid on the home page |
+| **Shorts** | Removes Shorts shelf, sidebar link, and individual Shorts in feeds |
+| **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
+| **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
+| **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
+| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold. Adjustable sensitivity (low / medium / high). Also factors in channel reputation and thumbnail analysis. |
+| **Comments** | Hides the entire comment section |
+| **Subscribe / Like / Dislike / Share** | Hides individual action buttons under the video |
+| **Notification Bell** | Removes the bell icon from the top bar |
+| **Create Button** | Hides the upload/create button |
+| **End Screen Cards & Video Wall** | Removes overlay cards and the end-of-video recommendation grid |
+| **Autoplay Toggle** | Hides the autoplay switch |
+| **AI Summary** | Hides YouTube's AI-generated video summaries |
+| **Merch & Info Cards** | Removes merch shelves, donation prompts, and info panels |
+| **Live Chat** | Hides the live chat panel on streams |
+| **Channel Info** | Options to hide channel profile pic, name, and subscriber count |
+| **Explore / Trending** | Removes Explore and Trending links from the sidebar |
+
+### Reddit
+
+| Feature | What It Does |
+|---------|-------------|
+| **Home Feed** | Hides the main content feed |
+| **Promoted Posts** | Removes sponsored/promoted posts and ads |
+| **Trending Today** | Hides the trending news carousel |
+| **Recommended Communities** | Removes "Communities you might like" suggestions |
+| **Right Sidebar** | Hides the entire sidebar |
+| **Popular Tab** | Removes the Popular link from navigation |
+| **Chat** | Hides the chat button and panel |
+| **Notifications** | Removes the notification icon |
+| **Create Post** | Hides the create post button |
+| **Comments** | Hides comment sections on posts |
+| **Voting** | Removes upvote/downvote buttons and counts |
+| **Awards** | Hides award buttons |
+| **Share Button** | Removes the share button on posts |
+| **Related Posts** | Hides "More posts like this" sections |
+| **Join Buttons** | Removes join/leave community buttons |
+| **Login / Signup Nags** | Hides login walls, signup prompts, and "Get the app" banners |
+| **Grayscale Images** | Strips color from post images |
+
+### General
+
+- **Per-site settings** — YouTube and Reddit toggles are independent
+- **Auto-detect** — popup automatically switches to the tab matching the site you're on
+- **Disable All / Restore** — one-click master toggle per site, saves and restores your config
+- **Import / Export** — save your settings to a JSON file and load them on another browser
+- **Instant apply** — changes take effect immediately without refreshing the page
+
+## Installation
+
+### From Firefox Add-ons (AMO)
+*Pending review* — link will be added once approved.
+
+### Manual (temporary)
+1. Clone or download this repo
+2. Open Firefox and go to `about:debugging#/runtime/this-firefox`
+3. Click "Load Temporary Add-on"
+4. Select `manifest.json` from the project folder
+
+## Early Development
+
+This is an early version. The extension works well on YouTube and Reddit but there's more to come.
+
+### Planned
+- **X / Twitter** — hide For You feed, trending topics, Who to Follow, engagement metrics
+- **More sites** — Instagram, TikTok web, and other attention-hungry platforms
+- Additional toggles for existing sites as YouTube and Reddit update their UI
+
+### Known Limitations
+- YouTube and Reddit change their DOM frequently — some selectors may break and need updating
+- Temporary add-on installs don't persist across browser restarts (use AMO version once approved)
+- Desktop only — not designed for mobile browsers
+
+## How It Works
+
+The extension uses CSS attribute selectors driven by `data-unplug-*` attributes on the `<html>` element. A thin JS content script syncs user settings from `browser.storage.local` onto these attributes, and a `MutationObserver` handles dynamically loaded content (infinite scroll, SPA navigation).
+
+The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density) and per-channel reputation tracking.
+
+No data leaves your browser. No external API calls. No analytics.
+
+## License
+
+MIT
