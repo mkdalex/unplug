@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <h1>Unplug</h1>
+    <p class="subtitle">Distraction Remover</p>
+  </div>
+  <div class="tab-bar" id="tab-bar">
+    <button class="tab-btn active" data-tab="youtube">YouTube</button>
+    <button class="tab-btn" data-tab="reddit">Reddit</button>
+  </div>
+  <button id="toggle-all" class="toggle-all-btn">Toggle All On</button>
+  <div id="toggles"></div>
+  <button id="reset" class="reset-btn">Reset to Defaults</button>
+  <div class="io-bar">
+    <button id="export" class="io-btn">Export Settings</button>
+    <button id="import" class="io-btn">Import Settings</button>
+  </div>
+  <input type="file" id="import-file" accept=".json" style="display:none">
+  <script src="../lib/settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

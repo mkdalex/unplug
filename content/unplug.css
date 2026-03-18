@@ -1,0 +1,303 @@
+/*
+ * Unplug - YouTube Distraction Remover
+ * CSS hiding rules driven by data-unplug-* attributes on <html>
+ *
+ * Selectors sourced from Unhook extension + YouTube DOM inspection.
+ * YouTube changes its DOM frequently - selectors may need updating.
+ */
+
+/* ==========================================================================
+   1. HOMEPAGE FEED (Recommendations)
+   ========================================================================== */
+
+html[data-unplug-hideFeed="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer > #contents,
+html[data-unplug-hideFeed="true"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer > #header,
+html[data-unplug-hideFeed="true"] div[tab-identifier="FEwhat_to_watch"] .rich-grid-renderer-contents {
+  display: none !important;
+}
+
+/* ==========================================================================
+   2. TOPIC CHIP BAR (scroll-container with filter chips)
+   ========================================================================== */
+
+html[data-unplug-hideChipBar="true"] ytd-feed-filter-chip-bar-renderer,
+html[data-unplug-hideChipBar="true"] #chip-bar,
+html[data-unplug-hideChipBar="true"] yt-chip-cloud-renderer,
+html[data-unplug-hideChipBar="true"] #scroll-container.ytd-feed-filter-chip-bar-renderer,
+html[data-unplug-hideChipBar="true"] iron-selector#chips {
+  display: none !important;
+}
+
+/* ==========================================================================
+   3. GRAYSCALE THUMBNAILS (removes color to reduce dopamine trigger)
+   ========================================================================== */
+
+/* New YouTube view-model components (homepage, search) */
+html[data-unplug-grayThumbnails="true"] yt-thumbnail-view-model,
+/* Legacy YouTube components (video page sidebar, older layouts) */
+html[data-unplug-grayThumbnails="true"] ytd-thumbnail,
+html[data-unplug-grayThumbnails="true"] ytd-compact-video-renderer #thumbnail {
+  filter: grayscale(100%) !important;
+}
+
+/* ==========================================================================
+   4. SHORTS
+   ========================================================================== */
+
+/* Shorts shelf everywhere */
+html[data-unplug-hideShorts="true"] ytd-reel-shelf-renderer {
+  display: none !important;
+}
+
+/* Individual Shorts marked by our JS (data-unplug-is-short attribute) */
+html[data-unplug-hideShorts="true"] [data-unplug-is-short="true"] {
+  display: none !important;
+}
+
+/* Shorts tab in full sidebar nav */
+html[data-unplug-hideShorts="true"] ytd-guide-entry-renderer:has(a[title="Shorts"]),
+html[data-unplug-hideShorts="true"] ytd-guide-entry-renderer:has(a[href="/shorts"]),
+html[data-unplug-hideShorts="true"] ytd-guide-entry-renderer[aria-label="Shorts"] {
+  display: none !important;
+}
+
+/* Shorts tab in mini sidebar nav */
+html[data-unplug-hideShorts="true"] ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+html[data-unplug-hideShorts="true"] ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+html[data-unplug-hideShorts="true"] ytd-mini-guide-entry-renderer:has(a[href="/shorts"]) {
+  display: none !important;
+}
+
+/* Shorts in search results */
+html[data-unplug-hideShorts="true"] #container.ytd-search ytd-reel-shelf-renderer {
+  display: none !important;
+}
+
+/* Shorts grid shelf */
+html[data-unplug-hideShorts="true"] grid-shelf-view-model.ytGridShelfViewModelHostHasBottomButton {
+  display: none !important;
+}
+
+/* Shorts page itself */
+html[data-unplug-hideShorts="true"] ytd-browse[page-subtype="shorts"] {
+  display: none !important;
+}
+
+/* ==========================================================================
+   5. EXPLORE / TRENDING
+   ========================================================================== */
+
+/* Explore/Trending links in full sidebar */
+html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[href="/feed/explore"]),
+html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[href="/feed/trending"]),
+html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[title="Explore"]),
+html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[title="Trending"]),
+html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer[aria-label="Explore"],
+html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer[aria-label="Trending"] {
+  display: none !important;
+}
+
+/* Explore/Trending links in mini sidebar */
+html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer:has(a[href="/feed/explore"]),
+html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer[aria-label="Explore"],
+html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer[aria-label="Trending"],
+html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer:has(a[title="Explore"]),
+html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer:has(a[title="Trending"]) {
+  display: none !important;
+}
+
+/* ==========================================================================
+   6. "YOU" BUTTON (sidebar nav)
+   ========================================================================== */
+
+html[data-unplug-hideYouBtn="true"] ytd-guide-entry-renderer:has(a[title="You"]),
+html[data-unplug-hideYouBtn="true"] ytd-guide-entry-renderer:has(a[href="/feed/you"]),
+html[data-unplug-hideYouBtn="true"] ytd-mini-guide-entry-renderer[aria-label="You"],
+html[data-unplug-hideYouBtn="true"] ytd-mini-guide-entry-renderer:has(a[title="You"]) {
+  display: none !important;
+}
+
+/* ==========================================================================
+   7. CREATE BUTTON (top bar)
+   ========================================================================== */
+
+html[data-unplug-hideCreateBtn="true"] ytd-topbar-menu-button-renderer:has(button[aria-label="Create"]),
+html[data-unplug-hideCreateBtn="true"] ytd-topbar-menu-button-renderer:has(a[aria-label="Create"]),
+html[data-unplug-hideCreateBtn="true"] .ytd-masthead button[aria-label="Create"],
+html[data-unplug-hideCreateBtn="true"] ytd-button-renderer#button:has(a[aria-label="Create a video or post"]) {
+  display: none !important;
+}
+
+/* ==========================================================================
+   8. NOTIFICATION BELL (top bar + next to subscribe)
+   ========================================================================== */
+
+html[data-unplug-hideNotifBell="true"] ytd-notification-topbar-button-renderer,
+html[data-unplug-hideNotifBell="true"] #notification-preference-button {
+  display: none !important;
+}
+
+/* ==========================================================================
+   9. SIDEBAR RECOMMENDATIONS (video page)
+   ========================================================================== */
+
+html[data-unplug-hideSidebar="true"] #related,
+html[data-unplug-hideSidebar="true"] #secondary > div.circle {
+  display: none !important;
+}
+
+/* ==========================================================================
+   10. SUBSCRIBE BUTTON
+   ========================================================================== */
+
+html[data-unplug-hideSubscribeBtn="true"] #subscribe-button,
+html[data-unplug-hideSubscribeBtn="true"] ytd-subscribe-button-renderer {
+  display: none !important;
+}
+
+/* ==========================================================================
+   11. LIKES & DISLIKES
+   ========================================================================== */
+
+html[data-unplug-hideLikeDislike="true"] segmented-like-dislike-button-view-model,
+html[data-unplug-hideLikeDislike="true"] #segmented-like-button,
+html[data-unplug-hideLikeDislike="true"] ytd-segmented-like-dislike-button-renderer {
+  display: none !important;
+}
+
+/* ==========================================================================
+   12. SHARE BUTTON
+   ========================================================================== */
+
+html[data-unplug-hideShareBtn="true"] ytd-watch-metadata button-view-model:has(button[aria-label="Share"]),
+html[data-unplug-hideShareBtn="true"] ytd-watch-metadata ytd-button-renderer:has(button[aria-label="Share"]),
+html[data-unplug-hideShareBtn="true"] #top-level-buttons-computed button-view-model:has(button[aria-label="Share"]) {
+  display: none !important;
+}
+
+/* ==========================================================================
+   13. MORE ACTIONS (...)
+   ========================================================================== */
+
+html[data-unplug-hideMoreBtn="true"] ytd-watch-metadata ytd-menu-renderer,
+html[data-unplug-hideMoreBtn="true"] ytd-watch-metadata button-view-model:has(button[aria-label="More actions"]) {
+  display: none !important;
+}
+
+/* ==========================================================================
+   14. CHANNEL PROFILE PIC
+   ========================================================================== */
+
+html[data-unplug-hideChannelPic="true"] ytd-video-owner-renderer #avatar,
+html[data-unplug-hideChannelPic="true"] ytd-watch-metadata #owner #avatar {
+  display: none !important;
+}
+
+/* ==========================================================================
+   15. CHANNEL NAME
+   ========================================================================== */
+
+html[data-unplug-hideChannelName="true"] ytd-video-owner-renderer #channel-name,
+html[data-unplug-hideChannelName="true"] ytd-watch-metadata #owner #channel-name {
+  display: none !important;
+}
+
+/* ==========================================================================
+   16. SUBSCRIBER COUNT
+   ========================================================================== */
+
+html[data-unplug-hideChannelSubs="true"] #owner-sub-count {
+  display: none !important;
+}
+
+/* ==========================================================================
+   17. DESCRIPTION
+   ========================================================================== */
+
+html[data-unplug-hideDescription="true"] ytd-watch-metadata #description,
+html[data-unplug-hideDescription="true"] ytd-watch-flexy #description {
+  display: none !important;
+}
+
+/* ==========================================================================
+   18. AI SUMMARY
+   ========================================================================== */
+
+html[data-unplug-hideAiSummary="true"] #video-summary,
+html[data-unplug-hideAiSummary="true"] ytd-expandable-metadata-renderer[has-video-summary],
+html[data-unplug-hideAiSummary="true"] ytd-watch-flexy #expandable-metadata {
+  display: none !important;
+}
+
+/* ==========================================================================
+   19. COMMENTS
+   ========================================================================== */
+
+html[data-unplug-hideComments="true"] #comments,
+html[data-unplug-hideComments="true"] #comment-teaser,
+html[data-unplug-hideComments="true"] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"] {
+  display: none !important;
+}
+
+/* ==========================================================================
+   20. MERCH & INFO CARDS
+   ========================================================================== */
+
+html[data-unplug-hideMerch="true"] ytd-merch-shelf-renderer,
+html[data-unplug-hideMerch="true"] ytd-info-panel-container-renderer,
+html[data-unplug-hideMerch="true"] ytd-info-panel-content-renderer,
+html[data-unplug-hideMerch="true"] ytd-donation-shelf-renderer,
+html[data-unplug-hideMerch="true"] ytd-offer-module-renderer {
+  display: none !important;
+}
+
+/* ==========================================================================
+   21. LIVE CHAT
+   ========================================================================== */
+
+html[data-unplug-hideLiveChat="true"] #chat,
+html[data-unplug-hideLiveChat="true"] ytd-live-chat-frame {
+  display: none !important;
+}
+
+/* ==========================================================================
+   22. END SCREEN CARDS
+   ========================================================================== */
+
+html[data-unplug-hideEndCards="true"] .ytp-ce-element,
+html[data-unplug-hideEndCards="true"] .ytp-cards-teaser,
+html[data-unplug-hideEndCards="true"] button.ytp-button.ytp-cards-button {
+  display: none !important;
+}
+
+/* ==========================================================================
+   23. AUTOPLAY
+   ========================================================================== */
+
+html[data-unplug-hideAutoplay="true"] .ytp-autonav-toggle-button-container {
+  display: none !important;
+}
+
+/* ==========================================================================
+   24. END SCREEN VIDEO WALL
+   ========================================================================== */
+
+html[data-unplug-hideVideoWall="true"] .html5-endscreen,
+html[data-unplug-hideVideoWall="true"] .ytp-fullscreen-grid-stills-container {
+  display: none !important;
+}
+
+/* ==========================================================================
+   25. CLICKBAIT FILTER (dims videos flagged by the scoring engine)
+   ========================================================================== */
+
+html[data-unplug-clickbaitFilter="true"] [data-unplug-clickbait="true"] {
+  opacity: 0.05 !important;
+  filter: grayscale(100%) blur(2px) !important;
+  transition: opacity 0.3s, filter 0.3s !important;
+}
+
+html[data-unplug-clickbaitFilter="true"] [data-unplug-clickbait="true"]:hover {
+  opacity: 0.7 !important;
+  filter: grayscale(50%) !important;
+}

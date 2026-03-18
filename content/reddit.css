@@ -1,0 +1,153 @@
+/**
+ * Unplug - Reddit CSS Rules
+ *
+ * Most selectors target data-unplug-reddit-* marker attributes that
+ * the JS content script applies after finding elements by text/structure.
+ * This makes the rules resilient to Reddit's frequent DOM changes.
+ *
+ * Pattern:
+ *   html[data-unplug-<settingKey>="true"]  →  setting is ON
+ *   [data-unplug-reddit-<marker>="true"]   →  JS-marked element
+ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. HIDE HOME FEED
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideFeed="true"] shreddit-feed,
+html[data-unplug-redditHideFeed="true"] [data-scroller-first] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. HIDE POPULAR TAB (nav link)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHidePopular="true"] [data-unplug-reddit-nav-popular="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. HIDE PROMOTED / SPONSORED POSTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideAds="true"] [data-unplug-reddit-promoted="true"],
+html[data-unplug-redditHideAds="true"] shreddit-ad-post,
+html[data-unplug-redditHideAds="true"] .promotedlink {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. GRAYSCALE IMAGES (CSS fallback — JS also applies inline styles)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditGrayThumbnails="true"] shreddit-post img,
+html[data-unplug-redditGrayThumbnails="true"] shreddit-post video,
+html[data-unplug-redditGrayThumbnails="true"] article img,
+html[data-unplug-redditGrayThumbnails="true"] faceplate-img img {
+  filter: grayscale(100%) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. HIDE EXPLORE / COMMUNITIES NAV
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideExplore="true"] [data-unplug-reddit-nav-explore="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. HIDE CHAT
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideChat="true"] [data-unplug-reddit-nav-chat="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. HIDE NOTIFICATIONS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideNotifs="true"] [data-unplug-reddit-nav-notifs="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8. HIDE CREATE POST BUTTON
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideCreatePost="true"] [data-unplug-reddit-nav-create="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   9. HIDE RIGHT SIDEBAR (ENTIRE)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideSidebar="true"] aside,
+html[data-unplug-redditHideSidebar="true"] [role="complementary"],
+html[data-unplug-redditHideSidebar="true"] pdp-right-rail,
+html[data-unplug-redditHideSidebar="true"] #right-sidebar-container {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   10. HIDE TRENDING TODAY / NEWS CAROUSEL
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideTrending="true"] [data-unplug-reddit-trending="true"],
+html[data-unplug-redditHideTrending="true"] community-highlight-carousel,
+html[data-unplug-redditHideTrending="true"] shreddit-trending-topics {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   11. HIDE RECOMMENDED COMMUNITIES
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideRecommended="true"] [data-unplug-reddit-recommended="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   12. HIDE COMMENTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideComments="true"] shreddit-comment-tree,
+html[data-unplug-redditHideComments="true"] #comment-tree,
+html[data-unplug-redditHideComments="true"] [data-testid="comment"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   13. HIDE UPVOTE / DOWNVOTE
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideVoting="true"] [data-unplug-reddit-voting="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   14. HIDE AWARDS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideAwards="true"] [data-unplug-reddit-award="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   15. HIDE SHARE BUTTON
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideShareBtn="true"] [data-unplug-reddit-share="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   16. HIDE RELATED POSTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideRelated="true"] [data-unplug-reddit-related="true"],
+html[data-unplug-redditHideRelated="true"] shreddit-related-posts {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   17. HIDE JOIN BUTTONS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideJoinBtns="true"] [data-unplug-reddit-join-btn="true"],
+html[data-unplug-redditHideJoinBtns="true"] shreddit-join-button {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   18. HIDE LOGIN / SIGNUP PROMPTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideLoginNag="true"] [data-unplug-reddit-login-nag="true"],
+html[data-unplug-redditHideLoginNag="true"] shreddit-app-promo {
+  display: none !important;
+}
