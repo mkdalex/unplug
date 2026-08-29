@@ -70,14 +70,22 @@ Unplug gives you granular control over which UI elements appear on YouTube and R
 
 ## Installation
 
+Unplug is Manifest V3 and runs on Chrome, Edge, and Firefox 115+.
+
 ### From Firefox Add-ons (AMO)
 *Pending review* — link will be added once approved.
 
-### Manual (temporary)
+### Manual — Firefox (temporary)
 1. Clone or download this repo
 2. Open Firefox and go to `about:debugging#/runtime/this-firefox`
 3. Click "Load Temporary Add-on"
 4. Select `manifest.json` from the project folder
+
+### Manual — Chrome / Edge
+1. Clone or download this repo
+2. Open `chrome://extensions` (or `edge://extensions`)
+3. Enable "Developer mode" (top right)
+4. Click "Load unpacked" and select the project folder
 
 ## Early Development
 

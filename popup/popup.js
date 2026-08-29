@@ -304,7 +304,96 @@
       buildUI(data);
       updateToggleAllBtn(data);
     });
+
+    renderCustomHides(site);
+    updatePickBtnState();
   }
+
+  // ── Custom Hides (element picker) ───────────────────────────────────
+
+  const customHidesList = document.getElementById("custom-hides-list");
+  const customHidesCount = document.getElementById("custom-hides-count");
+  const pickElementBtn = document.getElementById("pick-element");
+  const pickBtnHint = document.getElementById("pick-btn-hint");
+
+  // Which site the *actual current browser tab* is on, from detectSite()
+  // at popup-open time - used to gate the picker button, since a content
+  // script only exists on the tab you're really looking at.
+  let currentTabSiteId = null;
+
+  function updatePickBtnState() {
+    const enabled = currentTabSiteId === activeSite.id;
+    pickElementBtn.disabled = !enabled;
+    if (enabled) {
+      pickBtnHint.textContent = "Click it, then click anything on the page to hide it. You can always remove it again below.";
+      pickBtnHint.classList.remove("warning");
+    } else {
+      pickBtnHint.textContent = "Only works on a YouTube or Reddit tab — open one to use this.";
+      pickBtnHint.classList.add("warning");
+    }
+  }
+
+  function renderCustomHides(site) {
+    browser.storage.local.get({ _customHides: {} }).then((data) => {
+      const rules = (data._customHides && data._customHides[site.id]) || [];
+      customHidesCount.textContent = String(rules.length);
+      customHidesList.innerHTML = "";
+
+      if (rules.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "custom-hides-empty";
+        empty.textContent = "No custom hides yet — pick an element on the page.";
+        customHidesList.appendChild(empty);
+        return;
+      }
+
+      for (const rule of rules) {
+        const row = document.createElement("div");
+        row.className = "custom-hide-row";
+
+        // Hidden elements are display:none - the only way to see what a
+        // rule actually points at is to ask the page to reveal it while
+        // you're looking at this row.
+        row.addEventListener("mouseenter", () => sendToActiveTab({ type: "unplug:preview-start", id: rule.id }));
+        row.addEventListener("mouseleave", () => sendToActiveTab({ type: "unplug:preview-end" }));
+
+        const label = document.createElement("span");
+        label.className = "custom-hide-label" + (rule.tier >= 3 ? " unstable" : "");
+        label.textContent = rule.label || rule.selector;
+        label.title = rule.tier >= 3 ? rule.selector + " (may break on site updates)" : rule.selector;
+
+        const removeBtn = document.createElement("button");
+        removeBtn.className = "custom-hide-remove";
+        removeBtn.textContent = "×";
+        removeBtn.title = "Remove";
+        removeBtn.addEventListener("click", () => {
+          browser.storage.local.get({ _customHides: {} }).then((d) => {
+            const all = d._customHides || {};
+            all[site.id] = (all[site.id] || []).filter((r) => r.id !== rule.id);
+            browser.storage.local.set({ _customHides: all }).then(() => renderCustomHides(site));
+          });
+        });
+
+        row.appendChild(label);
+        row.appendChild(removeBtn);
+        customHidesList.appendChild(row);
+      }
+    });
+  }
+
+  function sendToActiveTab(message) {
+    return browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
+      if (!tabs.length) return;
+      return browser.tabs.sendMessage(tabs[0].id, message).catch(() => {});
+    });
+  }
+
+  pickElementBtn.addEventListener("click", () => {
+    sendToActiveTab({ type: "unplug:enter-pick-mode" }).then((res) => {
+      if (res) window.close();
+      else showToast("Couldn't start picker — reload the page and try again");
+    });
+  });
 
   // Tab click handlers
   tabBar.addEventListener("click", (e) => {
@@ -336,6 +425,7 @@
       detectSite(),
       browser.storage.local.get({ _activeTab: "youtube" }),
     ]).then(([detectedSite, stored]) => {
+      currentTabSiteId = detectedSite;
       const tabId = detectedSite || stored._activeTab || "youtube";
       const site = SITES.find(s => s.id === tabId) || SITES[0];
       switchTab(site);
@@ -421,12 +511,14 @@
     const allKeys = {};
     for (const s of UNPLUG_SETTINGS) allKeys[s.key] = s.default;
     for (const s of REDDIT_SETTINGS) allKeys[s.key] = s.default;
+    allKeys._customHides = {};
 
     browser.storage.local.get(allKeys).then((data) => {
       // Only include actual setting keys, not internal state
       const exportData = { _version: 1 };
       for (const s of UNPLUG_SETTINGS) exportData[s.key] = data[s.key];
       for (const s of REDDIT_SETTINGS) exportData[s.key] = data[s.key];
+      exportData._customHides = data._customHides;
 
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -459,6 +551,7 @@
         for (const s of REDDIT_SETTINGS) {
           if (data[s.key] != null) toSet[s.key] = data[s.key];
         }
+        if (data._customHides != null) toSet._customHides = data._customHides;
 
         if (Object.keys(toSet).length === 0) {
           showToast("No valid settings found");

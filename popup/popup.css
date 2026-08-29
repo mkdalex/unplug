@@ -249,6 +249,115 @@ input:checked + .slider::before {
   color: #e74a4a;
 }
 
+/* Custom Hides section */
+.custom-hides-section {
+  margin-bottom: 4px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #20203a;
+}
+
+.custom-hides-header {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+}
+
+/* Primary "Pick Element" call-to-action, up top with the master toggle */
+.pick-btn-primary {
+  display: block;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 10px;
+  background: #4a6cf7;
+  border: 1px solid #4a6cf7;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.pick-btn-primary:hover:not(:disabled) {
+  background: #3a5ce7;
+  border-color: #3a5ce7;
+}
+
+.pick-btn-primary:disabled {
+  background: transparent;
+  border-color: #3a3a5a;
+  color: #666;
+  cursor: default;
+}
+
+.pick-btn-primary:focus-visible {
+  outline: 2px solid #7a9cff;
+  outline-offset: 2px;
+}
+
+/* Always-visible explainer under the pick button - doubles as instructions
+   when active and as the disabled-reason when it's not, so nobody has to
+   hover a tooltip to find out why a button won't click. */
+.pick-btn-hint {
+  font-size: 10px;
+  line-height: 1.4;
+  color: #888;
+  text-align: center;
+  margin-bottom: 10px;
+  padding: 0 6px;
+}
+
+.pick-btn-hint.warning {
+  color: #e0a04a;
+}
+
+.custom-hide-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-top: 1px solid #1a1a2e;
+}
+
+.custom-hide-label {
+  font-size: 12px;
+  color: #ccc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-hide-label.unstable {
+  color: #e0a04a;
+}
+
+.custom-hide-remove {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: #888;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.custom-hide-remove:hover {
+  background: #2a2a4a;
+  color: #e74a4a;
+}
+
+.custom-hides-empty {
+  padding: 4px 12px 10px;
+  font-size: 11px;
+  color: #666;
+}
+
 /* Reset button */
 .reset-btn {
   display: block;
