@@ -5,31 +5,32 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="header">
-    <h1>Unplug</h1>
-    <p class="subtitle">Distraction Remover</p>
-  </div>
-  <div class="tab-bar" id="tab-bar">
-    <button class="tab-btn active" data-tab="youtube">YouTube</button>
-    <button class="tab-btn" data-tab="reddit">Reddit</button>
-  </div>
-  <button id="pick-element" class="pick-btn-primary">🎯 Pick Element to Hide</button>
-  <p id="pick-btn-hint" class="pick-btn-hint"></p>
-  <button id="toggle-all" class="toggle-all-btn">Toggle All On</button>
-  <div id="toggles"></div>
-  <div class="custom-hides-section">
-    <div class="custom-hides-header">
-      <span class="category-title">Custom Hides</span>
-      <span class="category-count" id="custom-hides-count">0</span>
+  <header class="bar" id="bar">
+    <img class="mark" src="../icons/icon-32.png" alt="">
+    <div class="bar-text">
+      <span class="bar-title" id="bar-title">Unplug</span>
+      <span class="bar-sub" id="bar-sub">Loading…</span>
     </div>
-    <div id="custom-hides-list"></div>
-  </div>
-  <button id="reset" class="reset-btn">Reset to Defaults</button>
-  <div class="io-bar">
-    <button id="export" class="io-btn">Export Settings</button>
-    <button id="import" class="io-btn">Import Settings</button>
-  </div>
-  <input type="file" id="import-file" accept=".json" style="display:none">
+    <button class="site-link" id="site-link" type="button" hidden></button>
+  </header>
+
+  <main class="body" id="body"></main>
+
+  <footer class="foot" id="foot">
+    <button class="pick" id="pick-element" type="button">
+      <span class="pick-dot"></span><span id="pick-label">Point at something to hide it</span>
+    </button>
+    <button class="toggle-all-full" id="toggle-all" type="button">Show everything again</button>
+    <div class="foot-right">
+      <button class="link" id="export" type="button">Export</button>
+      <button class="link" id="import" type="button">Import</button>
+    </div>
+    <div class="foot-danger">
+      <button class="link link-danger" id="reset" type="button">Reset to defaults</button>
+    </div>
+  </footer>
+
+  <input type="file" id="import-file" accept=".json" hidden>
   <script src="../lib/browser-polyfill.js"></script>
   <script src="../lib/settings.js"></script>
   <script src="popup.js"></script>

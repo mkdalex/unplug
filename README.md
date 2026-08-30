@@ -2,7 +2,7 @@
 
 Built with Claude :)
 
-A Firefox extension that removes distracting and addictive elements from YouTube and Reddit. Take back control of your attention.
+A browser extension (Chrome, Edge, Firefox) that removes distracting and addictive elements from YouTube and Reddit. Take back control of your attention.
 
 ## Why Unplug?
 
@@ -23,7 +23,7 @@ Unplug gives you granular control over which UI elements appear on YouTube and R
 | Feature | What It Does |
 |---------|-------------|
 | **Homepage Feed** | Hides the recommendation grid on the home page |
-| **Shorts** | Removes Shorts shelf, sidebar link, and individual Shorts in feeds |
+| **Shorts** | Removes Shorts shelf, sidebar link, and individual Shorts in feeds. Visiting a `/shorts/` link directly redirects to the normal video player instead. |
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
@@ -64,6 +64,7 @@ Unplug gives you granular control over which UI elements appear on YouTube and R
 
 ### General
 
+- **Custom Element Picker** — click "Point at something to hide it," then click anything on the page to hide it permanently, for anything the built-in toggles don't cover. Supports widening/narrowing the selection, renaming, pausing without deleting, and a hover preview that shows you what a saved rule actually targets.
 - **Per-site settings** — YouTube and Reddit toggles are independent
 - **Auto-detect** — popup automatically switches to the tab matching the site you're on
 - **Disable All / Restore** — one-click master toggle per site, saves and restores your config

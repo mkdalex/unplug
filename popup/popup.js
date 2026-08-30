@@ -1,385 +1,636 @@
 /**
  * Unplug - Popup Script
  *
- * Dynamically generates collapsible category dropdowns with toggle switches.
- * Supports multiple sites via tabs (YouTube, Reddit).
- * Reads/writes browser.storage.local.
+ * Chip model: every setting is a chip. Lit = hidden, dim = still showing.
+ * Chips are grouped by where you are on the site (browsing / watching),
+ * not by DOM location. Custom hides from the element picker sit in their
+ * own group and remove on click.
+ *
+ * Storage keys and content-script messages are unchanged.
  */
 
 (function () {
   "use strict";
 
-  const container = document.getElementById("toggles");
-  const resetBtn = document.getElementById("reset");
+  const bar = document.getElementById("bar");
+  const barTitle = document.getElementById("bar-title");
+  const barSub = document.getElementById("bar-sub");
+  const siteLink = document.getElementById("site-link");
+  const body = document.getElementById("body");
+  const foot = document.getElementById("foot");
+  const pickBtn = document.getElementById("pick-element");
+  const pickLabel = document.getElementById("pick-label");
   const toggleAllBtn = document.getElementById("toggle-all");
-  const tabBar = document.getElementById("tab-bar");
+  const resetBtn = document.getElementById("reset");
+  const exportBtn = document.getElementById("export");
+  const importBtn = document.getElementById("import");
+  const importFile = document.getElementById("import-file");
 
-  // Site tab definitions
   const SITES = [
-    { id: "youtube", label: "YouTube", settings: UNPLUG_SETTINGS, getDefaults: getDefaultSettings, disabledKey: "_allDisabled", savedKey: "_savedSettings" },
-    { id: "reddit",  label: "Reddit",  settings: REDDIT_SETTINGS, getDefaults: getRedditDefaults, disabledKey: "_redditAllDisabled", savedKey: "_redditSavedSettings" },
+    {
+      id: "youtube",
+      label: "YouTube",
+      settings: UNPLUG_SETTINGS,
+      getDefaults: getDefaultSettings,
+      disabledKey: "_allDisabled",
+      savedKey: "_savedSettings",
+      groups: [
+        { name: "When you're browsing", categories: ["Homepage & Feed", "Navigation", "Top Bar"] },
+        { name: "When you're watching", categories: ["Video Page", "Player"] },
+      ],
+    },
+    {
+      id: "reddit",
+      label: "Reddit",
+      settings: REDDIT_SETTINGS,
+      getDefaults: getRedditDefaults,
+      disabledKey: "_redditAllDisabled",
+      savedKey: "_redditSavedSettings",
+      groups: [
+        { name: "When you're browsing", categories: ["Feed", "Navigation", "Sidebar", "Distractions"] },
+        { name: "When you're reading a post", categories: ["Post Page"] },
+      ],
+      note: "No clickbait filter here — it only scores YouTube titles.",
+    },
   ];
 
+  // Chip labels are read at a glance, so they're shorter than the row labels.
+  const SHORT = {
+    hideFeed: "Homepage feed", hideChipBar: "Topic chips", grayThumbnails: "Grayscale",
+    clickbaitFilter: "Clickbait filter", hideShorts: "Shorts", hideExplore: "Explore",
+    hideYouBtn: '"You" button', hideCreateBtn: "Create button", hideNotifBell: "Bell",
+    hideSidebar: "Up next", hideSubscribeBtn: "Subscribe", hideLikeDislike: "Likes",
+    hideShareBtn: "Share", hideMoreBtn: "More actions", hideDescription: "Description",
+    hideAiSummary: "AI summary", hideComments: "Comments", hideMerch: "Merch",
+    hideLiveChat: "Live chat", hideEndCards: "End cards", hideAutoplay: "Autoplay",
+    hideVideoWall: "Video wall",
+    redditHideFeed: "Home feed", redditHidePopular: "Popular tab", redditHideAds: "Promoted posts",
+    redditGrayThumbnails: "Grayscale images", redditHideExplore: "Explore", redditHideChat: "Chat",
+    redditHideNotifs: "Notifications", redditHideCreatePost: "Create post",
+    redditHideSidebar: "Right sidebar", redditHideTrending: "Trending today",
+    redditHideRecommended: "Recommended communities", redditHideComments: "Comments",
+    redditHideVoting: "Voting", redditHideAwards: "Awards", redditHideShareBtn: "Share",
+    redditHideRelated: "Related posts", redditHideJoinBtns: "Join buttons",
+    redditHideLoginNag: "Login prompts",
+  };
+
+  // Settings that only make sense together get one chip with an n/total badge.
+  const COMPOUND = [{
+    id: "channelInfo",
+    label: "Channel info",
+    siteId: "youtube",
+    keys: ["hideChannelPic", "hideChannelName", "hideChannelSubs"],
+  }];
+
+  // Fixed display order within a group, most-wanted first - most people
+  // installing this want Shorts and the algorithmic feed gone before
+  // anything else. Unlisted keys sort after everything here, in whatever
+  // order they were declared in (sort is stable).
+  const PRIORITY = {
+    hideShorts: 0, hideSidebar: 1, hideFeed: 2, hideAutoplay: 3, hideExplore: 4,
+    hideEndCards: 5, hideVideoWall: 6, hideChipBar: 7, hideAiSummary: 8, hideMerch: 9,
+    hideComments: 10, clickbaitFilter: 11, grayThumbnails: 12, hideLiveChat: 13,
+    hideSubscribeBtn: 14, hideLikeDislike: 15, hideShareBtn: 16, hideMoreBtn: 17,
+    hideDescription: 18, channelInfo: 19, hideYouBtn: 20, hideCreateBtn: 21, hideNotifBell: 22,
+
+    redditHideAds: 0, redditHideFeed: 1, redditHideTrending: 2, redditHideRecommended: 3,
+    redditHideRelated: 4, redditHideLoginNag: 5, redditHidePopular: 6, redditHideJoinBtns: 7,
+    redditGrayThumbnails: 8, redditHideAwards: 9, redditHideShareBtn: 10, redditHideExplore: 11,
+    redditHideChat: 12, redditHideNotifs: 13, redditHideCreatePost: 14, redditHideSidebar: 15,
+    redditHideVoting: 16, redditHideComments: 17,
+  };
+  const priorityOf = (key) => (key in PRIORITY ? PRIORITY[key] : 999);
+
+  // Grayscale/clickbait-filter aren't simple remove-it toggles - they're
+  // an analysis/visual-treatment feature, so they get their own color to
+  // read as a different kind of thing, not just another block switch.
+  const FEATURE_KEYS = new Set(["grayThumbnails", "clickbaitFilter", "redditGrayThumbnails"]);
+
+  // clickbaitSensitivity rides on its parent chip as a tappable badge.
+  const SELECT_ON = { clickbaitFilter: "clickbaitSensitivity" };
+
   let activeSite = SITES[0];
-
-  // Track which categories are open (persisted in storage)
-  let openCategories = {};
-
-  // Build the grouped structure from a settings array
-  function groupSettings(settingsArray) {
-    const categories = [];
-    const catMap = {};
-
-    for (const s of settingsArray) {
-      const catName = s.category;
-      if (!catMap[catName]) {
-        catMap[catName] = { name: catName, items: [], subcategories: {} };
-        categories.push(catMap[catName]);
-      }
-
-      if (s.subcategory) {
-        if (!catMap[catName].subcategories[s.subcategory]) {
-          catMap[catName].subcategories[s.subcategory] = [];
-        }
-        catMap[catName].subcategories[s.subcategory].push(s);
-      } else {
-        catMap[catName].items.push(s);
-      }
-    }
-
-    return categories;
-  }
-
-  // Count how many toggles are ON in a category (skip non-boolean settings)
-  function countActive(cat, settings) {
-    let count = 0;
-    for (const s of cat.items) {
-      if (s.type === "select") continue;
-      if (settings[s.key] != null ? settings[s.key] : s.default) count++;
-    }
-    for (const subName of Object.keys(cat.subcategories)) {
-      for (const s of cat.subcategories[subName]) {
-        if (s.type === "select") continue;
-        if (settings[s.key] != null ? settings[s.key] : s.default) count++;
-      }
-    }
-    return count;
-  }
-
-  // Total boolean settings in a category
-  function countTotal(cat) {
-    let total = 0;
-    for (const s of cat.items) {
-      if (s.type !== "select") total++;
-    }
-    for (const subName of Object.keys(cat.subcategories)) {
-      for (const s of cat.subcategories[subName]) {
-        if (s.type !== "select") total++;
-      }
-    }
-    return total;
-  }
-
-  // Create a toggle row for a single boolean setting
-  function createToggleRow(s, settings) {
-    const row = document.createElement("div");
-    row.className = "toggle-row";
-
-    const label = document.createElement("span");
-    label.className = "toggle-label";
-    label.textContent = s.label;
-
-    const toggle = document.createElement("label");
-    toggle.className = "toggle-switch";
-
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.id = s.key;
-    input.checked = settings[s.key] != null ? settings[s.key] : s.default;
-
-    const slider = document.createElement("span");
-    slider.className = "slider";
-
-    input.addEventListener("change", () => {
-      browser.storage.local.set({ [s.key]: input.checked }).catch(() => {
-        input.checked = !input.checked; // revert on failure
-      });
-      updateCounts();
-      // Show/hide child settings that depend on this toggle
-      updateChildVisibility(s.key, input.checked);
-    });
-
-    label.addEventListener("click", () => {
-      input.checked = !input.checked;
-      input.dispatchEvent(new Event("change"));
-    });
-
-    toggle.appendChild(input);
-    toggle.appendChild(slider);
-    row.appendChild(label);
-    row.appendChild(toggle);
-
-    return row;
-  }
-
-  // Create a segmented control row for a select-type setting
-  function createSelectRow(s, settings) {
-    const row = document.createElement("div");
-    row.className = "toggle-row select-row";
-    row.setAttribute("data-parent", s.parent || "");
-
-    const label = document.createElement("span");
-    label.className = "toggle-label";
-    label.textContent = s.label;
-
-    const segmented = document.createElement("div");
-    segmented.className = "segmented-control";
-
-    const current = settings[s.key] != null ? settings[s.key] : s.default;
-
-    for (const opt of s.options) {
-      const btn = document.createElement("button");
-      btn.className = "seg-btn";
-      btn.textContent = opt.charAt(0).toUpperCase() + opt.slice(1);
-      if (opt === current) btn.classList.add("active");
-
-      btn.addEventListener("click", () => {
-        segmented.querySelectorAll(".seg-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        browser.storage.local.set({ [s.key]: opt });
-      });
-
-      segmented.appendChild(btn);
-    }
-
-    row.appendChild(label);
-    row.appendChild(segmented);
-
-    // Hide if parent is off
-    if (s.parent) {
-      const parentVal = settings[s.parent] != null ? settings[s.parent] : false;
-      if (!parentVal) row.style.display = "none";
-    }
-
-    return row;
-  }
-
-  // Show/hide child select rows based on parent toggle state
-  function updateChildVisibility(parentKey, isOn) {
-    const children = container.querySelectorAll('[data-parent="' + parentKey + '"]');
-    for (const child of children) {
-      child.style.display = isOn ? "" : "none";
-    }
-  }
-
-  // Store references to count badges for live updates
-  let countBadges = {};
-
-  // Build the entire UI for the active site
-  function buildUI(settings) {
-    container.innerHTML = "";
-    countBadges = {};
-    const categories = groupSettings(activeSite.settings);
-
-    for (const cat of categories) {
-      const wrapper = document.createElement("div");
-      wrapper.className = "category";
-      if (openCategories[cat.name]) wrapper.classList.add("open");
-
-      // Category header
-      const header = document.createElement("div");
-      header.className = "category-header";
-
-      const titleWrap = document.createElement("div");
-      titleWrap.style.display = "flex";
-      titleWrap.style.alignItems = "center";
-
-      const title = document.createElement("span");
-      title.className = "category-title";
-      title.textContent = cat.name;
-
-      const count = document.createElement("span");
-      count.className = "category-count";
-      const active = countActive(cat, settings);
-      const total = countTotal(cat);
-      count.textContent = active + "/" + total;
-      countBadges[cat.name] = { element: count, cat: cat };
-
-      titleWrap.appendChild(title);
-      titleWrap.appendChild(count);
-
-      const arrow = document.createElement("span");
-      arrow.className = "category-arrow";
-      arrow.textContent = "\u25BC";
-
-      header.appendChild(titleWrap);
-      header.appendChild(arrow);
-
-      header.addEventListener("click", () => {
-        wrapper.classList.toggle("open");
-        openCategories[cat.name] = wrapper.classList.contains("open");
-        browser.storage.local.set({ _openCategories: openCategories });
-      });
-
-      // Category body (collapsible content)
-      const body = document.createElement("div");
-      body.className = "category-body";
-
-      // Direct items (no subcategory)
-      for (const s of cat.items) {
-        if (s.type === "select") {
-          body.appendChild(createSelectRow(s, settings));
-        } else {
-          body.appendChild(createToggleRow(s, settings));
-        }
-      }
-
-      // Subcategories
-      const subNames = Object.keys(cat.subcategories);
-      for (const subName of subNames) {
-        const subHeader = document.createElement("div");
-        subHeader.className = "subcategory-header";
-        subHeader.textContent = subName;
-        body.appendChild(subHeader);
-
-        for (const s of cat.subcategories[subName]) {
-          if (s.type === "select") {
-            body.appendChild(createSelectRow(s, settings));
-          } else {
-            body.appendChild(createToggleRow(s, settings));
-          }
-        }
-      }
-
-      wrapper.appendChild(header);
-      wrapper.appendChild(body);
-      container.appendChild(wrapper);
-    }
-  }
-
-  // Update count badges and toggle-all button state
-  function updateCounts() {
-    const keys = Object.keys(countBadges);
-    if (keys.length === 0) return;
-
-    browser.storage.local.get(activeSite.getDefaults()).then((settings) => {
-      for (const catName of keys) {
-        const { element, cat } = countBadges[catName];
-        const active = countActive(cat, settings);
-        const total = countTotal(cat);
-        element.textContent = active + "/" + total;
-      }
-      updateToggleAllBtn(settings);
-    });
-  }
-
-  // Update the master toggle button text and style
-  function updateToggleAllBtn(data) {
-    const disabled = data[activeSite.disabledKey] || false;
-    toggleAllBtn.textContent = disabled ? "Restore Settings" : "Disable All";
-    toggleAllBtn.classList.toggle("all-on", !disabled);
-  }
-
-  // Switch to a site tab
-  function switchTab(site) {
-    activeSite = site;
-
-    // Update tab button states
-    const btns = tabBar.querySelectorAll(".tab-btn");
-    for (const btn of btns) {
-      btn.classList.toggle("active", btn.getAttribute("data-tab") === site.id);
-    }
-
-    // Persist active tab
-    browser.storage.local.set({ _activeTab: site.id });
-
-    // Rebuild UI for the new site
-    const storageKeys = Object.assign(
-      {},
-      activeSite.getDefaults(),
-      { _openCategories: {}, [activeSite.disabledKey]: false, [activeSite.savedKey]: null }
-    );
-    browser.storage.local.get(storageKeys).then((data) => {
-      openCategories = data._openCategories || {};
-      buildUI(data);
-      updateToggleAllBtn(data);
-    });
-
-    renderCustomHides(site);
-    updatePickBtnState();
-  }
-
-  // ── Custom Hides (element picker) ───────────────────────────────────
-
-  const customHidesList = document.getElementById("custom-hides-list");
-  const customHidesCount = document.getElementById("custom-hides-count");
-  const pickElementBtn = document.getElementById("pick-element");
-  const pickBtnHint = document.getElementById("pick-btn-hint");
-
-  // Which site the *actual current browser tab* is on, from detectSite()
-  // at popup-open time - used to gate the picker button, since a content
-  // script only exists on the tab you're really looking at.
   let currentTabSiteId = null;
+  let settings = {};
+  let allDisabled = false;
 
-  function updatePickBtnState() {
-    const enabled = currentTabSiteId === activeSite.id;
-    pickElementBtn.disabled = !enabled;
-    if (enabled) {
-      pickBtnHint.textContent = "Click it, then click anything on the page to hide it. You can always remove it again below.";
-      pickBtnHint.classList.remove("warning");
-    } else {
-      pickBtnHint.textContent = "Only works on a YouTube or Reddit tab — open one to use this.";
-      pickBtnHint.classList.add("warning");
-    }
+  const shortLabel = (s) => SHORT[s.key] || s.label;
+  const val = (key) => settings[key];
+
+  function boolSettings(site) {
+    return site.settings.filter((s) => s.type !== "select");
   }
 
-  function renderCustomHides(site) {
-    browser.storage.local.get({ _customHides: {} }).then((data) => {
-      const rules = (data._customHides && data._customHides[site.id]) || [];
-      customHidesCount.textContent = String(rules.length);
-      customHidesList.innerHTML = "";
+  function hiddenCount(site) {
+    return boolSettings(site).reduce((n, s) => n + (val(s.key) ? 1 : 0), 0);
+  }
 
-      if (rules.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "custom-hides-empty";
-        empty.textContent = "No custom hides yet — pick an element on the page.";
-        customHidesList.appendChild(empty);
-        return;
-      }
+  /* ── Rendering ──────────────────────────────────────── */
 
-      for (const rule of rules) {
-        const row = document.createElement("div");
-        row.className = "custom-hide-row";
+  // Trailing chevron signals "there's more behind this" - it's a sub-state
+  // (a cycled value, or a count of bundled settings), not a static label.
+  function setBadgeText(b, text, ariaLabel) {
+    b.textContent = text + " ⌄";
+    b.setAttribute("aria-label", ariaLabel);
+  }
 
-        // Hidden elements are display:none - the only way to see what a
-        // rule actually points at is to ask the page to reveal it while
-        // you're looking at this row.
-        row.addEventListener("mouseenter", () => sendToActiveTab({ type: "unplug:preview-start", id: rule.id }));
-        row.addEventListener("mouseleave", () => sendToActiveTab({ type: "unplug:preview-end" }));
+  function chipEl(label, on, opts) {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "chip" + (on ? " on" : "");
+    el.setAttribute("aria-pressed", String(on));
+    el.append(document.createTextNode(label));
+    if (opts && opts.badge) {
+      el.classList.add("has-badge");
+      const b = document.createElement("span");
+      b.className = "badge";
+      setBadgeText(b, opts.badge, opts.badgeLabel || opts.badge);
+      el.appendChild(b);
+    }
+    return el;
+  }
 
-        const label = document.createElement("span");
-        label.className = "custom-hide-label" + (rule.tier >= 3 ? " unstable" : "");
-        label.textContent = rule.label || rule.selector;
-        label.title = rule.tier >= 3 ? rule.selector + " (may break on site updates)" : rule.selector;
+  function setChipState(el, on) {
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", String(on));
+  }
 
-        const removeBtn = document.createElement("button");
-        removeBtn.className = "custom-hide-remove";
-        removeBtn.textContent = "×";
-        removeBtn.title = "Remove";
-        removeBtn.addEventListener("click", () => {
-          browser.storage.local.get({ _customHides: {} }).then((d) => {
-            const all = d._customHides || {};
-            all[site.id] = (all[site.id] || []).filter((r) => r.id !== rule.id);
-            browser.storage.local.set({ _customHides: all }).then(() => renderCustomHides(site));
+  function save(patch) {
+    Object.assign(settings, patch);
+    return browser.storage.local.set(patch);
+  }
+
+  function buildGroup(site, group) {
+    const wrap = document.createElement("section");
+    wrap.className = "group";
+
+    const head = document.createElement("div");
+    head.className = "group-head";
+    const name = document.createElement("span");
+    name.className = "group-name";
+    name.textContent = group.name;
+    const count = document.createElement("span");
+    count.className = "group-count";
+    head.append(name, count);
+
+    const chips = document.createElement("div");
+    chips.className = "chips";
+
+    // Everything in this group, with compound members folded into one entry.
+    const compounds = COMPOUND.filter((c) => c.siteId === site.id);
+    const folded = new Set(compounds.flatMap((c) => c.keys));
+    const members = site.settings.filter(
+      (s) => s.type !== "select" && group.categories.includes(s.category)
+    );
+
+    const entries = [];
+    for (const s of members) {
+      if (folded.has(s.key)) continue;
+      entries.push({ kind: "single", setting: s, on: !!val(s.key) });
+    }
+    for (const c of compounds) {
+      const inGroup = site.settings.some(
+        (s) => c.keys.includes(s.key) && group.categories.includes(s.category)
+      );
+      if (!inGroup) continue;
+      const n = c.keys.filter((k) => val(k)).length;
+      entries.push({ kind: "compound", compound: c, on: n > 0, n: n });
+    }
+
+    // Lit first — the state is the point, so what's gone reads as a block —
+    // then by fixed importance within each of those two clusters.
+    entries.sort((a, b) => {
+      const onDiff = Number(b.on) - Number(a.on);
+      if (onDiff !== 0) return onDiff;
+      const aKey = a.kind === "compound" ? a.compound.id : a.setting.key;
+      const bKey = b.kind === "compound" ? b.compound.id : b.setting.key;
+      return priorityOf(aKey) - priorityOf(bKey);
+    });
+
+    let total = 0;
+    for (const e of entries) {
+      if (e.kind === "compound") {
+        total += e.compound.keys.length;
+        const badgeHint = " — tap the badge to choose which";
+        const el = chipEl(e.compound.label, e.on, {
+          badge: e.n + "/" + e.compound.keys.length,
+          badgeLabel: e.n + " of " + e.compound.keys.length + " hidden" + badgeHint,
+        });
+
+        // Individual sub-toggles - collapsed by default, revealed by
+        // tapping the badge. The chip body itself keeps the quick
+        // all-on/all-off gesture; the badge is the way back into choosing.
+        const subWrap = document.createElement("div");
+        subWrap.className = "sub-chips";
+        subWrap.id = "sub-" + e.compound.id;
+        subWrap.hidden = true;
+        el.setAttribute("aria-controls", subWrap.id);
+        el.setAttribute("aria-expanded", "false");
+
+        const subEls = {};
+        for (const key of e.compound.keys) {
+          const subSetting = site.settings.find((x) => x.key === key);
+          const subEl = chipEl(shortLabel(subSetting), !!val(key));
+          subEl.classList.add("sub");
+          subEl.addEventListener("click", () => {
+            const on = !val(key);
+            save({ [key]: on }).then(() => {
+              setChipState(subEl, on);
+              syncCompound();
+              refreshCounts();
+            });
+          });
+          subEls[key] = subEl;
+          subWrap.appendChild(subEl);
+        }
+
+        function syncCompound() {
+          const n = e.compound.keys.filter((k) => val(k)).length;
+          setChipState(el, n > 0);
+          setBadgeText(
+            el.querySelector(".badge"),
+            n + "/" + e.compound.keys.length,
+            n + " of " + e.compound.keys.length + " hidden" + badgeHint
+          );
+        }
+
+        el.addEventListener("click", (ev) => {
+          if (ev.target.classList.contains("badge")) {
+            ev.stopPropagation();
+            subWrap.hidden = !subWrap.hidden;
+            el.setAttribute("aria-expanded", String(!subWrap.hidden));
+            return;
+          }
+          const turnOn = e.compound.keys.some((k) => !val(k));
+          const patch = {};
+          for (const k of e.compound.keys) patch[k] = turnOn;
+          save(patch).then(() => {
+            for (const k of e.compound.keys) setChipState(subEls[k], val(k));
+            syncCompound();
+            refreshCounts();
           });
         });
 
-        row.appendChild(label);
-        row.appendChild(removeBtn);
-        customHidesList.appendChild(row);
+        chips.appendChild(el);
+        chips.appendChild(subWrap);
+        continue;
       }
+
+      total += 1;
+      const s = e.setting;
+      const selKey = SELECT_ON[s.key];
+      const sel = selKey ? site.settings.find((x) => x.key === selKey) : null;
+      const el = chipEl(
+        shortLabel(s),
+        e.on,
+        sel
+          ? {
+              badge: String(val(selKey) || sel.default).toUpperCase(),
+              badgeLabel: s.label + ": " + (val(selKey) || sel.default),
+            }
+          : null
+      );
+      if (FEATURE_KEYS.has(s.key)) el.classList.add("feature");
+
+      el.addEventListener("click", (ev) => {
+        // Tapping the badge cycles the value instead of switching the chip off.
+        if (sel && ev.target.classList.contains("badge")) {
+          ev.stopPropagation();
+          if (!val(s.key)) return;
+          const opts = sel.options;
+          const next = opts[(opts.indexOf(val(selKey) || sel.default) + 1) % opts.length];
+          save({ [selKey]: next }).then(() => {
+            setBadgeText(el.querySelector(".badge"), next.toUpperCase(), s.label + ": " + next);
+          });
+          return;
+        }
+        const on = !val(s.key);
+        save({ [s.key]: on }).then(() => {
+          setChipState(el, on);
+          refreshCounts();
+        });
+      });
+
+      chips.appendChild(el);
+    }
+
+    // Arrow keys move focus between chips in this group - additive, Tab
+    // order (each chip is a real <button>) is untouched.
+    chips.addEventListener("keydown", (ev) => {
+      if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(ev.key)) return;
+      if (!ev.target.classList.contains("chip")) return;
+      ev.preventDefault();
+      // Collapsed sub-chips aren't real navigation targets - offsetParent
+      // is null for anything inside a hidden ancestor.
+      const all = Array.from(chips.querySelectorAll(".chip")).filter((c) => c.offsetParent !== null);
+      const i = all.indexOf(ev.target);
+      if (i === -1) return;
+      const dir = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : -1;
+      all[(i + dir + all.length) % all.length].focus();
+    });
+
+    wrap.append(head, chips);
+    wrap.dataset.total = String(total);
+    wrap.dataset.keys = JSON.stringify(
+      members.map((s) => s.key)
+    );
+    count.textContent = "";
+    return wrap;
+  }
+
+  function refreshCounts() {
+    for (const wrap of body.querySelectorAll(".group[data-keys]")) {
+      const keys = JSON.parse(wrap.dataset.keys);
+      const on = keys.filter((k) => val(k)).length;
+      wrap.querySelector(".group-count").textContent = on + " of " + keys.length + " hidden";
+    }
+    barTitle.textContent = hiddenCount(activeSite) + " hidden on " + activeSite.label;
+    toggleAllBtn.textContent = allDisabled ? "Put it back" : "Show everything again";
+    toggleAllBtn.classList.toggle("active", allDisabled);
+  }
+
+  // Old rules were labeled "tag — \"text\"" (developer output leaking into
+  // the UI) - unwrap that for display without touching stored data, so the
+  // rules already sitting in storage clean up too, no migration needed.
+  function cleanLegacyLabel(label) {
+    const m = /^[\w-]+ — "(.*)"$/.exec(label || "");
+    return m ? m[1] : label;
+  }
+
+  function displayLabel(rule) {
+    return rule.customLabel || cleanLegacyLabel(rule.label) || rule.selector;
+  }
+
+  function patchRule(ruleId, patch) {
+    return browser.storage.local.get({ _customHides: {} }).then((d) => {
+      const all = d._customHides || {};
+      const list = all[activeSite.id] || [];
+      const rule = list.find((r) => r.id === ruleId);
+      if (!rule) return null;
+      Object.assign(rule, patch);
+      all[activeSite.id] = list;
+      return browser.storage.local.set({ _customHides: all }).then(() => rule);
     });
   }
+
+  function removeRule(ruleId) {
+    return browser.storage.local.get({ _customHides: {} }).then((d) => {
+      const all = d._customHides || {};
+      all[activeSite.id] = (all[activeSite.id] || []).filter((r) => r.id !== ruleId);
+      return browser.storage.local.set({ _customHides: all });
+    });
+  }
+
+  function renderCustomHides() {
+    return browser.storage.local
+      .get({ _customHides: {}, _seenCustomIds: [] })
+      .then((data) => {
+        const rules = (data._customHides && data._customHides[activeSite.id]) || [];
+        const seen = data._seenCustomIds || [];
+
+        const wrap = document.createElement("section");
+        wrap.className = "group";
+        const head = document.createElement("div");
+        head.className = "group-head";
+        const name = document.createElement("span");
+        name.className = "group-name";
+        name.textContent = "Things you picked";
+        const count = document.createElement("span");
+        count.className = "group-count";
+        count.textContent = String(rules.length);
+        head.append(name, count);
+        wrap.appendChild(head);
+
+        if (rules.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty";
+          empty.textContent =
+            "Nothing yet. Point at anything on the page and it joins this list — hidden " +
+            "across all of " + activeSite.label + ", not just where you picked it.";
+          wrap.appendChild(empty);
+          body.appendChild(wrap);
+          return;
+        }
+
+        const list = document.createElement("div");
+        list.className = "picked-list";
+
+        for (const rule of rules) {
+          const enabled = rule.enabled !== false;
+          const row = document.createElement("div");
+          row.className = "picked-row" + (enabled ? "" : " off") + (rule.tier >= 3 ? " unstable" : "");
+          if (!seen.includes(rule.id)) row.classList.add("just-added");
+
+          // Hidden elements can't be seen, so hovering the row reveals it.
+          row.addEventListener("mouseenter", () =>
+            sendToActiveTab({ type: "unplug:preview-start", id: rule.id })
+          );
+          row.addEventListener("mouseleave", () =>
+            sendToActiveTab({ type: "unplug:preview-end" })
+          );
+
+          const main = document.createElement("div");
+          main.className = "picked-main";
+
+          const labelBtn = document.createElement("button");
+          labelBtn.type = "button";
+          labelBtn.className = "picked-label";
+          labelBtn.textContent = displayLabel(rule);
+          labelBtn.title = "Click to rename";
+          labelBtn.addEventListener("click", () => startRename(row, main, labelBtn, rule));
+          main.appendChild(labelBtn);
+
+          const selectorLine = document.createElement("span");
+          selectorLine.className = "picked-selector";
+          selectorLine.textContent = rule.selector;
+          selectorLine.title = rule.tier >= 3 ? rule.selector + " (may break on site updates)" : rule.selector;
+          main.appendChild(selectorLine);
+
+          row.appendChild(main);
+
+          const controls = document.createElement("div");
+          controls.className = "picked-controls";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "picked-icon-btn";
+          editBtn.textContent = "✎";
+          editBtn.title = "Rename";
+          editBtn.addEventListener("click", () => startRename(row, main, labelBtn, rule));
+          controls.appendChild(editBtn);
+
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "picked-switch" + (enabled ? " on" : "");
+          toggle.setAttribute("aria-pressed", String(enabled));
+          toggle.title = enabled ? "Pause (keeps the rule, stops hiding it)" : "Resume hiding";
+          toggle.addEventListener("click", () => {
+            const next = !toggle.classList.contains("on");
+            patchRule(rule.id, { enabled: next }).then(() => {
+              rule.enabled = next;
+              toggle.classList.toggle("on", next);
+              toggle.setAttribute("aria-pressed", String(next));
+              toggle.title = next ? "Pause (keeps the rule, stops hiding it)" : "Resume hiding";
+              row.classList.toggle("off", !next);
+            });
+          });
+          controls.appendChild(toggle);
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className = "picked-icon-btn";
+          removeBtn.textContent = "×";
+          removeBtn.title = "Remove";
+          removeBtn.addEventListener("click", () => {
+            sendToActiveTab({ type: "unplug:preview-end" });
+            removeRule(rule.id).then(() => {
+              row.remove();
+              count.textContent = String(list.children.length);
+              showToast("Removed — it's back on the page");
+            });
+          });
+          controls.appendChild(removeBtn);
+
+          row.appendChild(controls);
+          list.appendChild(row);
+        }
+
+        wrap.appendChild(list);
+        body.appendChild(wrap);
+
+        browser.storage.local.set({ _seenCustomIds: rules.map((r) => r.id) });
+      });
+  }
+
+  function startRename(row, main, labelBtn, rule) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "picked-input";
+    input.value = displayLabel(rule);
+    main.replaceChild(input, labelBtn);
+    input.focus();
+    input.select();
+
+    let done = false;
+    function commit() {
+      if (done) return;
+      done = true;
+      const value = input.value.trim();
+      if (value && value !== displayLabel(rule)) {
+        patchRule(rule.id, { customLabel: value }).then(() => {
+          rule.customLabel = value;
+          labelBtn.textContent = value;
+        });
+      }
+      main.replaceChild(labelBtn, input);
+    }
+    function cancelEdit() {
+      if (done) return;
+      done = true;
+      main.replaceChild(labelBtn, input);
+    }
+
+    input.addEventListener("blur", commit);
+    input.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); commit(); }
+      else if (ev.key === "Escape") { ev.preventDefault(); cancelEdit(); }
+    });
+  }
+
+  function renderSite() {
+    body.innerHTML = "";
+    bar.hidden = false;
+    foot.hidden = false;
+    siteLink.hidden = false;
+
+    const other = SITES.find((s) => s !== activeSite);
+    siteLink.textContent = other.label;
+
+    barSub.textContent = allDisabled
+      ? "Everything is showing. Put it back when you're done."
+      : "Take back your attention.";
+    body.classList.toggle("disabled", allDisabled);
+
+    for (const group of activeSite.groups) body.appendChild(buildGroup(activeSite, group));
+
+    if (activeSite.note) {
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = activeSite.note;
+      body.appendChild(note);
+    }
+
+    refreshCounts();
+    renderCustomHides();
+    updatePickBtn();
+  }
+
+  function renderUnsupported(host) {
+    body.innerHTML = "";
+    siteLink.hidden = true;
+    barTitle.textContent = "Unplug";
+    barSub.textContent = "Nothing to do on " + host;
+
+    const p = document.createElement("p");
+    p.className = "note";
+    p.style.font = "400 12px/1.5 system-ui, sans-serif";
+    p.style.color = "var(--ink-dim)";
+    p.textContent =
+      "Unplug only touches YouTube and Reddit. Open one of them and this fills up with what it's hiding.";
+
+    const sites = document.createElement("div");
+    sites.className = "sites";
+
+    const counts = {};
+    for (const site of SITES) {
+      counts[site.id] = boolSettings(site).reduce(
+        (n, s) => n + (settings[s.key] != null ? Number(!!settings[s.key]) : Number(!!s.default)),
+        0
+      );
+    }
+
+    for (const site of SITES) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "site-row";
+      row.append(document.createTextNode(site.label));
+      const n = document.createElement("span");
+      n.textContent = counts[site.id] + " hidden";
+      row.appendChild(n);
+      row.addEventListener("click", () => switchSite(site));
+      sites.appendChild(row);
+    }
+
+    body.append(p, sites);
+    pickBtn.disabled = true;
+    pickLabel.textContent = "Open YouTube or Reddit to pick";
+  }
+
+  /* ── Site switching ─────────────────────────────────── */
+
+  function loadSite(site) {
+    const keys = Object.assign({}, site.getDefaults(), {
+      [site.disabledKey]: false,
+      [site.savedKey]: null,
+    });
+    return browser.storage.local.get(keys).then((data) => {
+      settings = data;
+      allDisabled = !!data[site.disabledKey];
+      return data;
+    });
+  }
+
+  function switchSite(site) {
+    activeSite = site;
+    browser.storage.local.set({ _activeTab: site.id });
+    return loadSite(site).then(renderSite);
+  }
+
+  siteLink.addEventListener("click", () => {
+    switchSite(SITES.find((s) => s !== activeSite));
+  });
+
+  /* ── Picker ─────────────────────────────────────────── */
 
   function sendToActiveTab(message) {
     return browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
@@ -388,117 +639,51 @@
     });
   }
 
-  pickElementBtn.addEventListener("click", () => {
+  function updatePickBtn() {
+    const usable = currentTabSiteId === activeSite.id;
+    pickBtn.disabled = !usable;
+    pickLabel.textContent = usable
+      ? "Point at something to hide it"
+      : "Switch to your " + activeSite.label + " tab to pick";
+  }
+
+  pickBtn.addEventListener("click", () => {
     sendToActiveTab({ type: "unplug:enter-pick-mode" }).then((res) => {
       if (res) window.close();
       else showToast("Couldn't start picker — reload the page and try again");
     });
   });
 
-  // Tab click handlers
-  tabBar.addEventListener("click", (e) => {
-    const btn = e.target.closest(".tab-btn");
-    if (!btn) return;
-    const tabId = btn.getAttribute("data-tab");
-    const site = SITES.find(s => s.id === tabId);
-    if (site && site !== activeSite) {
-      switchTab(site);
-    }
-  });
+  /* ── Master toggle / reset ──────────────────────────── */
 
-  // Auto-detect which site the user is currently on
-  function detectSite() {
-    return browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-      if (tabs.length > 0 && tabs[0].url) {
-        const url = tabs[0].url;
-        if (url.includes("reddit.com")) return "reddit";
-        if (url.includes("youtube.com")) return "youtube";
-      }
-      return null;
-    }).catch(() => null);
-  }
-
-  // Load settings and build UI
-  function init() {
-    // Try to detect current site, fall back to saved tab, then default to YouTube
-    Promise.all([
-      detectSite(),
-      browser.storage.local.get({ _activeTab: "youtube" }),
-    ]).then(([detectedSite, stored]) => {
-      currentTabSiteId = detectedSite;
-      const tabId = detectedSite || stored._activeTab || "youtube";
-      const site = SITES.find(s => s.id === tabId) || SITES[0];
-      switchTab(site);
-    });
-  }
-
-  init();
-
-  // Master toggle - disable all / restore saved settings (per-site)
   toggleAllBtn.addEventListener("click", () => {
-    const storageKeys = Object.assign(
-      {},
-      activeSite.getDefaults(),
-      { [activeSite.disabledKey]: false, [activeSite.savedKey]: null }
-    );
-    browser.storage.local.get(storageKeys).then((data) => {
-      const disabled = data[activeSite.disabledKey] || false;
-
-      if (!disabled) {
-        // Save current settings, then turn everything off
-        const saved = {};
-        for (const s of activeSite.settings) {
-          saved[s.key] = data[s.key] != null ? data[s.key] : s.default;
-        }
-        const updated = { [activeSite.savedKey]: saved, [activeSite.disabledKey]: true };
-        for (const s of activeSite.settings) {
-          if (s.type === "select") {
-            updated[s.key] = data[s.key] != null ? data[s.key] : s.default;
-          } else {
-            updated[s.key] = false;
-          }
-        }
-        browser.storage.local.set(updated).then(() => {
-          buildUI(updated);
-          updateToggleAllBtn(updated);
-        });
-      } else {
-        // Restore saved settings
-        const restored = data[activeSite.savedKey] || activeSite.getDefaults();
-        restored[activeSite.disabledKey] = false;
-        restored[activeSite.savedKey] = null;
-        browser.storage.local.set(restored).then(() => {
-          buildUI(restored);
-          updateToggleAllBtn(restored);
-        });
-      }
+    toggleAllForSite(activeSite).then((patch) => {
+      Object.assign(settings, patch);
+      allDisabled = !!patch[activeSite.disabledKey];
+      renderSite();
     });
   });
 
-  // Reset to defaults (per-site)
   resetBtn.addEventListener("click", () => {
+    if (!window.confirm("Reset all Unplug settings for " + activeSite.label + "? This can't be undone.")) return;
     const defaults = activeSite.getDefaults();
-    defaults._openCategories = {};
     defaults[activeSite.disabledKey] = false;
     defaults[activeSite.savedKey] = null;
     browser.storage.local.set(defaults).then(() => {
-      openCategories = {};
-      buildUI(defaults);
-      updateToggleAllBtn(defaults);
+      settings = defaults;
+      allDisabled = false;
+      renderSite();
+      showToast("Back to defaults");
     });
   });
 
-  // ── Import / Export ─────────────────────────────────────────────────
-
-  const exportBtn = document.getElementById("export");
-  const importBtn = document.getElementById("import");
-  const importFile = document.getElementById("import-file");
+  /* ── Import / export ────────────────────────────────── */
 
   function showToast(msg) {
-    let toast = document.querySelector(".io-toast");
+    let toast = document.querySelector(".toast");
     if (!toast) {
       toast = document.createElement("div");
-      toast.className = "io-toast";
+      toast.className = "toast";
       document.body.appendChild(toast);
     }
     toast.textContent = msg;
@@ -506,7 +691,6 @@
     setTimeout(() => toast.classList.remove("show"), 1800);
   }
 
-  // Export all settings (both sites) as a JSON file
   exportBtn.addEventListener("click", () => {
     const allKeys = {};
     for (const s of UNPLUG_SETTINGS) allKeys[s.key] = s.default;
@@ -514,7 +698,6 @@
     allKeys._customHides = {};
 
     browser.storage.local.get(allKeys).then((data) => {
-      // Only include actual setting keys, not internal state
       const exportData = { _version: 1 };
       for (const s of UNPLUG_SETTINGS) exportData[s.key] = data[s.key];
       for (const s of REDDIT_SETTINGS) exportData[s.key] = data[s.key];
@@ -531,37 +714,27 @@
     });
   });
 
-  // Import settings from a JSON file
   importBtn.addEventListener("click", () => importFile.click());
 
   importFile.addEventListener("change", (e) => {
     const file = e.target.files[0];
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const data = JSON.parse(reader.result);
-
-        // Only import known setting keys
         const toSet = {};
-        for (const s of UNPLUG_SETTINGS) {
-          if (data[s.key] != null) toSet[s.key] = data[s.key];
-        }
-        for (const s of REDDIT_SETTINGS) {
-          if (data[s.key] != null) toSet[s.key] = data[s.key];
-        }
+        for (const s of UNPLUG_SETTINGS) if (data[s.key] != null) toSet[s.key] = data[s.key];
+        for (const s of REDDIT_SETTINGS) if (data[s.key] != null) toSet[s.key] = data[s.key];
         if (data._customHides != null) toSet._customHides = data._customHides;
 
         if (Object.keys(toSet).length === 0) {
           showToast("No valid settings found");
           return;
         }
-
         browser.storage.local.set(toSet).then(() => {
           showToast("Settings imported");
-          // Rebuild current tab UI
-          switchTab(activeSite);
+          switchSite(activeSite);
         });
       } catch {
         showToast("Invalid file");
@@ -570,4 +743,44 @@
     reader.readAsText(file);
     importFile.value = "";
   });
+
+  /* ── Init ───────────────────────────────────────────── */
+
+  function detectTab() {
+    return browser.tabs
+      .query({ active: true, currentWindow: true })
+      .then((tabs) => {
+        if (!tabs.length || !tabs[0].url) return { siteId: null, host: "this page" };
+        const url = tabs[0].url;
+        let host = "this page";
+        try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { /* about: pages */ }
+        if (url.includes("reddit.com")) return { siteId: "reddit", host };
+        if (url.includes("youtube.com")) return { siteId: "youtube", host };
+        return { siteId: null, host };
+      })
+      .catch(() => ({ siteId: null, host: "this page" }));
+  }
+
+  function init() {
+    Promise.all([detectTab(), browser.storage.local.get({ _activeTab: "youtube" })]).then(
+      ([tab, stored]) => {
+        currentTabSiteId = tab.siteId;
+
+        if (!tab.siteId) {
+          // Load both sites' values so the counts on the standby screen are real.
+          const keys = Object.assign({}, getDefaultSettings(), getRedditDefaults());
+          browser.storage.local.get(keys).then((data) => {
+            settings = data;
+            renderUnsupported(tab.host);
+          });
+          return;
+        }
+
+        const site = SITES.find((s) => s.id === tab.siteId) || SITES[0];
+        switchSite(site);
+      }
+    );
+  }
+
+  init();
 })();

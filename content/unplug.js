@@ -22,6 +22,24 @@
       root.setAttribute("data-unplug-" + s.key, String(value));
     }
     applyGrayscale();
+    redirectShortsUrl();
+  }
+
+  // Feed-level hiding does nothing for a direct link straight into the
+  // vertical-scroll Shorts player (a shared link, a bookmark, someone
+  // else's link) - redirect to the normal watch page for the same video
+  // instead, since it's the same content either way, just without the
+  // swipe-to-next-video feed wrapped around it.
+  function redirectShortsUrl() {
+    if (root.getAttribute("data-unplug-hideShorts") !== "true") return;
+    const idMatch = location.pathname.match(/^\/shorts\/([^/?]+)/);
+    if (idMatch) {
+      location.replace("https://www.youtube.com/watch?v=" + idMatch[1]);
+      return;
+    }
+    if (/^\/shorts\/?$/.test(location.pathname)) {
+      location.replace("https://www.youtube.com/");
+    }
   }
 
   // Apply defaults immediately (synchronous - no flash of unstyled content)
@@ -178,6 +196,25 @@
         if (shelf && !shelf.hasAttribute("data-unplug-is-short")) {
           shelf.setAttribute("data-unplug-is-short", "true");
         }
+      }
+    }
+
+    // Search results render Shorts shelves with a newer "view model"
+    // component (grid-shelf-view-model) instead of ytd-rich-shelf-renderer.
+    // Confirmed via live DOM inspection: its header is a plain <h2> reading
+    // "Shorts" (grid-shelf-view-model > yt-shelf-header-view-model > ... >
+    // h2.ytShelfHeaderLayoutTitle > span). Checked alongside the legacy
+    // badge in case some instances still carry it.
+    const gridShelves = document.querySelectorAll("grid-shelf-view-model");
+    for (const shelf of gridShelves) {
+      if (shelf.hasAttribute("data-unplug-is-short")) continue;
+      const heading = shelf.querySelector("h2");
+      const hasShortsHeading = heading && heading.textContent.trim() === "Shorts";
+      const hasShortsBadge = shelf.querySelector(
+        'ytd-thumbnail-overlay-time-status-renderer[overlay-style="SHORTS"]'
+      );
+      if (hasShortsHeading || hasShortsBadge) {
+        shelf.setAttribute("data-unplug-is-short", "true");
       }
     }
   }
