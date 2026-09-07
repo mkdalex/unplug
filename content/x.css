@@ -1,0 +1,130 @@
+/**
+ * Unplug - X / Twitter CSS Rules
+ *
+ * X uses hashed class names, so these target data-testid attributes and the
+ * data-unplug-x-* markers content/x.js applies after finding elements by
+ * heading text or structure.
+ *
+ * Pattern:
+ *   html[data-unplug-<settingKey>="true"]  →  setting is ON
+ *   [data-unplug-x-<marker>="true"]        →  JS-marked element
+ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. HIDE THE "FOR YOU" TAB
+   The tablist has no per-tab testid, so match the tab by position and let
+   JS-forced switching (xForceFollowing) handle where you actually land.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideForYouTab="true"] [role="tablist"] [role="presentation"]:first-child {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. GRAYSCALE IMAGES (CSS fallback — JS also applies inline styles)
+   ══════════════════════════════════════════════════════════════════════════ */
+/* :empty matters. A filter turns an element into a containing block for
+   absolutely-positioned descendants, and X's multi-image grid is built from
+   absolutely-positioned layers - filtering a wrapper collapses a grid cell
+   and the image vanishes. Empty leaf divs are the actual painters and have
+   no descendants to disturb. */
+html[data-unplug-xGrayImages="true"] article img,
+html[data-unplug-xGrayImages="true"] article video,
+html[data-unplug-xGrayImages="true"] [data-testid="tweetPhoto"] img,
+html[data-unplug-xGrayImages="true"] [data-testid="card.wrapper"] img,
+html[data-unplug-xGrayImages="true"] article div[style*="background-image"]:empty,
+html[data-unplug-xGrayImages="true"] video {
+  filter: grayscale(100%) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. HIDE TRENDING / NEWS
+   X currently ships this as "Today's News" with a news_sidebar testid;
+   older builds called it Trending / What's happening, hence both.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideTrending="true"] [data-unplug-x-trending="true"],
+html[data-unplug-xHideTrending="true"] [data-testid="news_sidebar"],
+html[data-unplug-xHideTrending="true"] [data-testid^="news_sidebar_article"],
+html[data-unplug-xHideTrending="true"] [data-testid="trend"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. HIDE WHO TO FOLLOW
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideWhoToFollow="true"] [data-unplug-x-who-to-follow="true"],
+html[data-unplug-xHideWhoToFollow="true"] aside[aria-label*="Who to follow" i],
+html[data-unplug-xHideWhoToFollow="true"] [data-testid="sidebarColumn"] [data-testid="UserCell"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. HIDE PREMIUM / VERIFIED UPSELLS
+   The upsell is an <aside aria-label="Subscribe to Premium"> - the label
+   is the durable handle, the classes underneath are hashed.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHidePremiumNag="true"] [data-unplug-x-premium="true"],
+html[data-unplug-xHidePremiumNag="true"] aside[aria-label*="Premium" i],
+html[data-unplug-xHidePremiumNag="true"] aside[aria-label*="Subscribe" i],
+html[data-unplug-xHidePremiumNag="true"] a[href="/i/premium_sign_up"],
+html[data-unplug-xHidePremiumNag="true"] [data-testid="super-upsell-UpsellCard"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. LEFT SIDEBAR — one rule per nav item
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideNavHome="true"] [data-unplug-x-nav-home="true"],
+html[data-unplug-xHideNavExplore="true"] [data-unplug-x-nav-explore="true"],
+html[data-unplug-xHideNavNotifs="true"] [data-unplug-x-nav-notifs="true"],
+html[data-unplug-xHideNavChat="true"] [data-unplug-x-nav-chat="true"],
+html[data-unplug-xHideNavGrok="true"] [data-unplug-x-nav-grok="true"],
+html[data-unplug-xHideNavHistory="true"] [data-unplug-x-nav-history="true"],
+html[data-unplug-xHideNavCreator="true"] [data-unplug-x-nav-creator="true"],
+html[data-unplug-xHideNavPremium="true"] [data-unplug-x-nav-premium="true"],
+html[data-unplug-xHideNavCommunities="true"] [data-unplug-x-nav-communities="true"],
+html[data-unplug-xHideNavBookmarks="true"] [data-unplug-x-nav-bookmarks="true"],
+html[data-unplug-xHideNavProfile="true"] [data-unplug-x-nav-profile="true"],
+html[data-unplug-xHideNavMore="true"] [data-unplug-x-nav-more="true"],
+html[data-unplug-xHideNavPost="true"] [data-unplug-x-nav-post="true"] {
+  display: none !important;
+}
+
+/* Grok and Chat also get drawer/panel surfaces beyond the nav entry. */
+html[data-unplug-xHideNavGrok="true"] [data-testid="GrokDrawer"],
+html[data-unplug-xHideNavChat="true"] [data-testid="DMDrawer"] {
+  display: none !important;
+}
+
+/* The Post button sits outside <nav>, so it gets its own direct rule. */
+html[data-unplug-xHideNavPost="true"] [data-testid="SideNav_NewTweet_Button"],
+html[data-unplug-xHideNavPost="true"] a[href="/compose/post"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8. HIDE THE NOTIFICATION BADGE (the unread pip, not the nav item itself)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideNotifBadge="true"] [data-testid="pillLabel"],
+html[data-unplug-xHideNotifBadge="true"] [data-unplug-x-nav-notifs="true"] [aria-label*="unread" i] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   9. HIDE ENGAGEMENT METRICS (counts only - the buttons stay usable)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideMetrics="true"] [data-testid="like"] span,
+html[data-unplug-xHideMetrics="true"] [data-testid="unlike"] span,
+html[data-unplug-xHideMetrics="true"] [data-testid="retweet"] span,
+html[data-unplug-xHideMetrics="true"] [data-testid="unretweet"] span,
+html[data-unplug-xHideMetrics="true"] [data-testid="reply"] span,
+html[data-unplug-xHideMetrics="true"] [data-testid="app-text-transition-container"],
+html[data-unplug-xHideMetrics="true"] a[href$="/analytics"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   10. HIDE REPLIES ON A POST PAGE
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideReplies="true"] [data-unplug-x-reply="true"] {
+  display: none !important;
+}

@@ -15,7 +15,7 @@
   const bar = document.getElementById("bar");
   const barTitle = document.getElementById("bar-title");
   const barSub = document.getElementById("bar-sub");
-  const siteLink = document.getElementById("site-link");
+  const siteSwitch = document.getElementById("site-switch");
   const body = document.getElementById("body");
   const foot = document.getElementById("foot");
   const pickBtn = document.getElementById("pick-element");
@@ -52,6 +52,20 @@
       ],
       note: "No clickbait filter here — it only scores YouTube titles.",
     },
+    {
+      id: "x",
+      label: "X",
+      settings: X_SETTINGS,
+      getDefaults: getXDefaults,
+      disabledKey: "_xAllDisabled",
+      savedKey: "_xSavedSettings",
+      groups: [
+        { name: "When you're browsing", categories: ["Feed", "Right Sidebar"] },
+        { name: "Left sidebar", categories: ["Left Sidebar"] },
+        { name: "When you're reading a post", categories: ["Post Page"] },
+      ],
+      note: "X renames its internals often — if a chip stops working, the picker still will.",
+    },
   ];
 
   // Chip labels are read at a glance, so they're shorter than the row labels.
@@ -70,17 +84,41 @@
     redditHideSidebar: "Right sidebar", redditHideTrending: "Trending today",
     redditHideRecommended: "Recommended communities", redditHideComments: "Comments",
     redditHideVoting: "Voting", redditHideAwards: "Awards", redditHideShareBtn: "Share",
+    redditHideCommentActions: "Comment actions", redditHideReplies: "Nested replies",
     redditHideRelated: "Related posts", redditHideJoinBtns: "Join buttons",
     redditHideLoginNag: "Login prompts",
+    xForceFollowing: "Stay on Following", xHideForYouTab: "For You tab",
+    xGrayImages: "Grayscale images", xHideTrending: "Trending / News", xHideWhoToFollow: "Who to follow",
+    xHidePremiumNag: "Premium upsells", xHideMetrics: "Engagement counts", xHideReplies: "Replies",
+    xHideNotifBadge: "Notification badge", xHideNavHome: "Home", xHideNavExplore: "Explore",
+    xHideNavNotifs: "Notifications", xHideNavChat: "Chat", xHideNavGrok: "Grok",
+    xHideNavHistory: "History", xHideNavCreator: "Creator Studio", xHideNavPremium: "Premium",
+    xHideNavCommunities: "Communities", xHideNavBookmarks: "Bookmarks",
+    xHideNavProfile: "Profile", xHideNavMore: "More", xHideNavPost: "Post button",
   };
 
   // Settings that only make sense together get one chip with an n/total badge.
-  const COMPOUND = [{
-    id: "channelInfo",
-    label: "Channel info",
-    siteId: "youtube",
-    keys: ["hideChannelPic", "hideChannelName", "hideChannelSubs"],
-  }];
+  // Tapping the chip flips the whole bundle; tapping the badge expands it so
+  // individual members can still be picked off one at a time.
+  const COMPOUND = [
+    {
+      id: "channelInfo",
+      label: "Channel info",
+      siteId: "youtube",
+      keys: ["hideChannelPic", "hideChannelName", "hideChannelSubs"],
+    },
+    {
+      id: "xLeftSidebar",
+      label: "Whole sidebar",
+      siteId: "x",
+      keys: [
+        "xHideNavHome", "xHideNavExplore", "xHideNavNotifs", "xHideNavChat",
+        "xHideNavGrok", "xHideNavHistory", "xHideNavCreator", "xHideNavPremium",
+        "xHideNavCommunities", "xHideNavBookmarks", "xHideNavProfile",
+        "xHideNavMore", "xHideNavPost",
+      ],
+    },
+  ];
 
   // Fixed display order within a group, most-wanted first - most people
   // installing this want Shorts and the algorithmic feed gone before
@@ -94,12 +132,31 @@
     hideDescription: 18, channelInfo: 19, hideYouBtn: 20, hideCreateBtn: 21, hideNotifBell: 22,
 
     redditHideAds: 0, redditHideFeed: 1, redditHideTrending: 2, redditHideRecommended: 3,
-    redditHideRelated: 4, redditHideLoginNag: 5, redditHidePopular: 6, redditHideJoinBtns: 7,
-    redditGrayThumbnails: 8, redditHideAwards: 9, redditHideShareBtn: 10, redditHideExplore: 11,
-    redditHideChat: 12, redditHideNotifs: 13, redditHideCreatePost: 14, redditHideSidebar: 15,
-    redditHideVoting: 16, redditHideComments: 17,
+    redditHideCommentActions: 4, redditHideReplies: 5, redditHideRelated: 6, redditHideLoginNag: 7, redditHidePopular: 8,
+    redditHideJoinBtns: 9, redditGrayThumbnails: 10, redditHideAwards: 11, redditHideShareBtn: 12,
+    redditHideExplore: 13, redditHideChat: 14, redditHideNotifs: 15, redditHideCreatePost: 16, redditHideSidebar: 17,
+    redditHideVoting: 18, redditHideComments: 19,
+
+    xForceFollowing: 0, xHideForYouTab: 1, xHideTrending: 2, xHideWhoToFollow: 3,
+    xHidePremiumNag: 4, xHideMetrics: 5, xHideReplies: 6, xGrayImages: 7,
+    // Left sidebar: the bulk toggle first, then items as the nav reads
+    // top to bottom.
+    xLeftSidebar: 0, xHideNotifBadge: 1, xHideNavHome: 2, xHideNavExplore: 3,
+    xHideNavNotifs: 4, xHideNavChat: 5, xHideNavGrok: 6, xHideNavHistory: 7,
+    xHideNavCreator: 8, xHideNavPremium: 9, xHideNavCommunities: 10,
+    xHideNavBookmarks: 11, xHideNavProfile: 12, xHideNavMore: 13, xHideNavPost: 14,
   };
   const priorityOf = (key) => (key in PRIORITY ? PRIORITY[key] : 999);
+
+  // Longer explanations for chips whose behaviour isn't obvious from a
+  // two-word label. Shown on hover.
+  const HINTS = {
+    xForceFollowing:
+      "Switches you to the Following tab whenever X puts you on For You - " +
+      "including if you click For You yourself. Turn this off to browse For You.",
+    xHideForYouTab: "Only hides the tab. Use \"Always Stay on Following\" to actually switch feeds.",
+    clickbaitFilter: "Scores video titles and dims the worst offenders. Tap the badge to change sensitivity.",
+  };
 
   // Grayscale/clickbait-filter aren't simple remove-it toggles - they're
   // an analysis/visual-treatment feature, so they get their own color to
@@ -113,6 +170,15 @@
   let currentTabSiteId = null;
   let settings = {};
   let allDisabled = false;
+
+  // "YouTube, Reddit, and X" - built from SITES so adding a site doesn't
+  // leave a hardcoded sentence behind saying otherwise.
+  function siteListText(conjunction) {
+    const labels = SITES.map((s) => s.label);
+    if (labels.length === 1) return labels[0];
+    if (labels.length === 2) return labels.join(" " + conjunction + " ");
+    return labels.slice(0, -1).join(", ") + ", " + conjunction + " " + labels[labels.length - 1];
+  }
 
   const shortLabel = (s) => SHORT[s.key] || s.label;
   const val = (key) => settings[key];
@@ -291,6 +357,7 @@
           : null
       );
       if (FEATURE_KEYS.has(s.key)) el.classList.add("feature");
+      if (HINTS[s.key]) el.title = HINTS[s.key];
 
       el.addEventListener("click", (ev) => {
         // Tapping the badge cycles the value instead of switching the chip off.
@@ -537,14 +604,28 @@
     });
   }
 
+  function renderSiteSwitch() {
+    siteSwitch.hidden = false;
+    siteSwitch.innerHTML = "";
+    for (const site of SITES) {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "site-tab" + (site === activeSite ? " active" : "");
+      tab.textContent = site.label;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(site === activeSite));
+      tab.addEventListener("click", () => {
+        if (site !== activeSite) switchSite(site);
+      });
+      siteSwitch.appendChild(tab);
+    }
+  }
+
   function renderSite() {
     body.innerHTML = "";
     bar.hidden = false;
     foot.hidden = false;
-    siteLink.hidden = false;
-
-    const other = SITES.find((s) => s !== activeSite);
-    siteLink.textContent = other.label;
+    renderSiteSwitch();
 
     barSub.textContent = allDisabled
       ? "Everything is showing. Put it back when you're done."
@@ -567,7 +648,7 @@
 
   function renderUnsupported(host) {
     body.innerHTML = "";
-    siteLink.hidden = true;
+    siteSwitch.hidden = true;
     barTitle.textContent = "Unplug";
     barSub.textContent = "Nothing to do on " + host;
 
@@ -576,7 +657,8 @@
     p.style.font = "400 12px/1.5 system-ui, sans-serif";
     p.style.color = "var(--ink-dim)";
     p.textContent =
-      "Unplug only touches YouTube and Reddit. Open one of them and this fills up with what it's hiding.";
+      "Unplug only touches " + siteListText("and") +
+      ". Open one of them and this fills up with what it's hiding.";
 
     const sites = document.createElement("div");
     sites.className = "sites";
@@ -603,7 +685,7 @@
 
     body.append(p, sites);
     pickBtn.disabled = true;
-    pickLabel.textContent = "Open YouTube or Reddit to pick";
+    pickLabel.textContent = "Open " + siteListText("or") + " to pick";
   }
 
   /* ── Site switching ─────────────────────────────────── */
@@ -626,9 +708,6 @@
     return loadSite(site).then(renderSite);
   }
 
-  siteLink.addEventListener("click", () => {
-    switchSite(SITES.find((s) => s !== activeSite));
-  });
 
   /* ── Picker ─────────────────────────────────────────── */
 
@@ -756,6 +835,7 @@
         try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { /* about: pages */ }
         if (url.includes("reddit.com")) return { siteId: "reddit", host };
         if (url.includes("youtube.com")) return { siteId: "youtube", host };
+        if (/(^|\/\/)([^/]*\.)?(x\.com|twitter\.com)/.test(url)) return { siteId: "x", host };
         return { siteId: null, host };
       })
       .catch(() => ({ siteId: null, host: "this page" }));
@@ -767,8 +847,8 @@
         currentTabSiteId = tab.siteId;
 
         if (!tab.siteId) {
-          // Load both sites' values so the counts on the standby screen are real.
-          const keys = Object.assign({}, getDefaultSettings(), getRedditDefaults());
+          // Load every site's values so the counts on the standby screen are real.
+          const keys = Object.assign({}, getDefaultSettings(), getRedditDefaults(), getXDefaults());
           browser.storage.local.get(keys).then((data) => {
             settings = data;
             renderUnsupported(tab.host);

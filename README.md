@@ -2,7 +2,7 @@
 
 Built with Claude :)
 
-A browser extension (Chrome, Edge, Firefox) that removes distracting and addictive elements from YouTube and Reddit. Take back control of your attention.
+A browser extension (Chrome, Edge, Firefox) that removes distracting and addictive elements from YouTube, Reddit, and X. Take back control of your attention.
 
 ## Why Unplug?
 
@@ -14,7 +14,7 @@ Pair it with an ad blocker like [uBlock Origin](https://addons.mozilla.org/en-US
 
 ## What It Does
 
-Unplug gives you granular control over which UI elements appear on YouTube and Reddit. Toggle off the parts you don't want — recommendations, shorts, comments, trending, engagement buttons — and keep the parts you actually use.
+Unplug gives you granular control over which UI elements appear on YouTube, Reddit, and X. Toggle off the parts you don't want — recommendations, shorts, comments, trending, engagement buttons — and keep the parts you actually use.
 
 ## Features
 
@@ -62,10 +62,25 @@ Unplug gives you granular control over which UI elements appear on YouTube and R
 | **Login / Signup Nags** | Hides login walls, signup prompts, and "Get the app" banners |
 | **Grayscale Images** | Strips color from post images |
 
+### X / Twitter
+
+| Feature | What It Does |
+|---------|-------------|
+| **Always Stay on Following** | Switches you to the Following tab whenever X puts you on "For You" — the actual fix, since hiding the tab alone doesn't stop X putting you back there. Note it keeps enforcing this, so clicking "For You" yourself will bounce you back; turn it off to browse For You. |
+| **For You Tab** | Hides the algorithmic tab from the UI (cosmetic — it doesn't switch feeds on its own) |
+| **Trending / Today's News** | Removes the trending and news sidebar modules |
+| **Who to Follow** | Removes follow suggestions |
+| **Premium / Verified Upsells** | Hides subscription and verification nags |
+| **Engagement Counts** | Hides like / repost / reply / view numbers, leaving the buttons usable |
+| **Replies** | Hides the reply section under a post |
+| **Left Sidebar** | One toggle hides the whole nav, or expand it to pick individually: Home, Explore, Notifications, Chat, Grok, History, Creator Studio, Premium, Communities, Bookmarks, Profile, More, and the Post button |
+| **Notification Badge** | Hides the unread count pip without hiding the Notifications item itself |
+| **Grayscale Images** | Strips color from post images |
+
 ### General
 
 - **Custom Element Picker** — click "Point at something to hide it," then click anything on the page to hide it permanently, for anything the built-in toggles don't cover. Supports widening/narrowing the selection, renaming, pausing without deleting, and a hover preview that shows you what a saved rule actually targets.
-- **Per-site settings** — YouTube and Reddit toggles are independent
+- **Per-site settings** — each site's toggles are independent
 - **Auto-detect** — popup automatically switches to the tab matching the site you're on
 - **Disable All / Restore** — one-click master toggle per site, saves and restores your config
 - **Import / Export** — save your settings to a JSON file and load them on another browser
@@ -73,7 +88,7 @@ Unplug gives you granular control over which UI elements appear on YouTube and R
 
 ## Installation
 
-Unplug is Manifest V3 and runs on Chrome, Edge, and Firefox 115+.
+Unplug is Manifest V3 and runs on Chrome, Edge, and Firefox 140+.
 
 ### From Firefox Add-ons (AMO)
 *Pending review* — link will be added once approved.
@@ -92,15 +107,14 @@ Unplug is Manifest V3 and runs on Chrome, Edge, and Firefox 115+.
 
 ## Early Development
 
-This is an early version. The extension works well on YouTube and Reddit but there's more to come.
+This is an early version. The extension works well on YouTube, Reddit, and X but there's more to come.
 
 ### Planned
-- **X / Twitter** — hide For You feed, trending topics, Who to Follow, engagement metrics
 - **More sites** — Instagram, TikTok web, and other attention-hungry platforms
-- Additional toggles for existing sites as YouTube and Reddit update their UI
+- Additional toggles for existing sites as they update their UI
 
 ### Known Limitations
-- YouTube and Reddit change their DOM frequently — some selectors may break and need updating
+- These sites change their DOM frequently — some selectors may break and need updating. X is the most volatile of the three
 - Temporary add-on installs don't persist across browser restarts (use AMO version once approved)
 - Desktop only — not designed for mobile browsers
 

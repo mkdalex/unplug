@@ -44,16 +44,29 @@ body {
 .bar-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .bar-title { font: 700 13.5px/1 system-ui, sans-serif; }
 .bar-sub { font: 400 10.5px/1.25 system-ui, sans-serif; color: var(--ink-dim); }
-.site-link {
+/* Three sites don't fit a "switch to the other one" link - segmented
+   control makes the full set visible and one tap away. */
+.site-switch {
   flex: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 6px 2px;
-  font: 500 11px/1 system-ui, sans-serif;
-  color: var(--ink-dim);
+  display: flex;
+  gap: 3px;
+  padding: 8px 15px 0;
+  background: var(--chrome);
 }
-.site-link:hover { color: var(--ink); }
+.site-tab {
+  flex: 1;
+  padding: 7px 0;
+  border: 1.5px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-dim);
+  font: 600 11.5px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.site-tab:hover { background: rgba(255,255,255,.05); color: var(--ink); }
+.site-tab.active { background: var(--lit-bg); color: var(--lit-ink); }
+.site-tab:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 
 /* ── Body ─────────────────────────────────────────────── */
 .body {
@@ -275,7 +288,7 @@ body {
 }
 .link:hover { color: var(--ink); }
 .pick:focus-visible, .toggle-all-full:focus-visible, .link:focus-visible,
-.site-row:focus-visible, .site-link:focus-visible {
+.site-row:focus-visible {
   outline: 2px solid var(--accent-soft); outline-offset: 2px;
 }
 

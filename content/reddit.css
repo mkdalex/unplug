@@ -129,6 +129,27 @@ html[data-unplug-redditHideShareBtn="true"] [data-unplug-reddit-share="true"] {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
+   15b. HIDE COMMENT ACTIONS (vote count, reply, share, award - per comment)
+   shreddit-comment-action-row is a real custom element, directly
+   targetable - no JS marking needed, unlike the post-level equivalents
+   above which rely on generic aria-label matching.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideCommentActions="true"] shreddit-comment-action-row {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   15c. HIDE NESTED REPLIES (show only top-level comments)
+   shreddit-comment carries a real `depth` attribute - "0" for a top-level
+   comment, 1/2/3... for each level of reply nesting. Hiding the parent
+   also hides its DOM descendants, so this one rule catches every depth
+   below it in a single pass, not just depth 1.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-redditHideReplies="true"] shreddit-comment[depth]:not([depth="0"]) {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
    16. HIDE RELATED POSTS
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideRelated="true"] [data-unplug-reddit-related="true"],
