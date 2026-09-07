@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Unplug",
   "version": "1.4.0",
-  "description": "Remove distracting and addictive elements from YouTube and Reddit. Take back control of your attention.",
+  "description": "Remove distracting and addictive elements from YouTube, Reddit, and X. Take back control of your attention.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
