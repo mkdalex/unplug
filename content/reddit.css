@@ -13,8 +13,11 @@
 /* ══════════════════════════════════════════════════════════════════════════
    1. HIDE HOME FEED
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideFeed="true"] shreddit-feed,
-html[data-unplug-redditHideFeed="true"] [data-scroller-first] {
+/* Home page only. content/reddit.js sets data-unplug-route="home" on /,
+   /best, /hot, /new, /top and /rising; subreddits, profiles and search keep
+   their feeds (this used to blank every one of them). */
+html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] shreddit-feed,
+html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] [data-scroller-first] {
   display: none !important;
 }
 

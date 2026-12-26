@@ -5,15 +5,39 @@
  * then marks them with data-unplug-reddit-* attributes so CSS can
  * reliably hide them regardless of Reddit's changing DOM/class names.
  *
- * Same pattern as the YouTube content script: thin JS layer that
- * syncs settings from browser.storage.local onto <html> data attributes,
- * plus active element discovery via MutationObserver.
+ * Settings sync and page observation come from lib/site-runtime.js.
+ *
+ * The rule throughout: what people wrote is never a target. Text matching
+ * ignores anything inside a post body or a comment, and no marker may land
+ * on an element that contains the feed, a post or the comments - a bold
+ * "recommended" in a comment must not be able to hide the thread.
  */
 
 (function () {
   "use strict";
 
-  const RE_PROMOTED = /\bpromoted\b|\bsponsored\b/i;
+  // Where user-written content lives.
+  const UGC = [
+    "shreddit-post", "shreddit-comment", "shreddit-comment-tree", "article",
+    "[slot='text-body']", "[slot='comment']", ".md",
+  ].join(", ");
+
+  // What a marker must never swallow.
+  const MAIN_CONTENT = "shreddit-feed, shreddit-post, shreddit-comment-tree, main, #main-content";
+
+  // Navigation chrome: the top bar and the left sidebar.
+  const NAV_SCOPE = [
+    "header", "nav", "[role='navigation']", "#left-sidebar", "#left-sidebar-container",
+    "reddit-sidebar-nav", "left-sidebar-nav", "[data-testid='left-sidebar']",
+  ].join(", ");
+
+  const inUgc = (el) => !!(el.closest && el.closest(UGC));
+  const norm = (el) => (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+  // Writes only when needed - rewriting attributes still costs style work.
+  function flag(el, attr) {
+    if (el.getAttribute(attr) !== "true") el.setAttribute(attr, "true");
+  }
 
   /* ── Helper: walk up to a meaningful container ────────────────────── */
 
@@ -32,327 +56,308 @@
     return null;
   }
 
-  /* ── Mark promoted / sponsored posts ──────────────────────────────── */
-
-  function markPromoted() {
-    // shreddit-ad-post is Reddit's ad web component
-    document.querySelectorAll("shreddit-ad-post").forEach(el => {
-      el.setAttribute("data-unplug-reddit-promoted", "true");
-    });
-
-    // shreddit-post with promoted attributes
-    document.querySelectorAll('shreddit-post[is-promoted], shreddit-post[post-type="promoted"]').forEach(el => {
-      el.setAttribute("data-unplug-reddit-promoted", "true");
-    });
-
-    // Posts with "Promoted" or "Sponsored" text in their credit bar
-    document.querySelectorAll("shreddit-post").forEach(post => {
-      if (post.hasAttribute("data-unplug-reddit-promoted")) return;
-      const text = post.textContent || "";
-      if (RE_PROMOTED.test(text)) {
-        // Look for a small badge/label rather than content mentioning the word
-        const spans = post.querySelectorAll("span, faceplate-tracker");
-        for (const span of spans) {
-          const t = (span.textContent || "").trim().toLowerCase();
-          if (t === "promoted" || t === "sponsored") {
-            post.setAttribute("data-unplug-reddit-promoted", "true");
-            break;
-          }
-        }
-      }
-    });
+  // findContainer, but refusing any answer that would take real content
+  // with it.
+  function safeContainer(el) {
+    const node = findContainer(el);
+    if (!node) return null;
+    if (node.matches(MAIN_CONTENT) || node.querySelector(MAIN_CONTENT)) return null;
+    return node;
   }
 
-  /* ── Mark navigation items by text content / href ─────────────────── */
+  /* ── Mark promoted / sponsored posts ──────────────────────────────── */
+
+  // Posts already classified - reading every post's text on every pass
+  // was the most expensive thing this script did.
+  const checkedPosts = new WeakSet();
+
+  function markPromoted() {
+    for (const el of document.querySelectorAll(
+      'shreddit-ad-post, shreddit-post[is-promoted], shreddit-post[post-type="promoted"]'
+    )) {
+      flag(el, "data-unplug-reddit-promoted");
+    }
+
+    // Posts with a "Promoted" / "Sponsored" label of their own (a short
+    // span), not posts that merely mention the word.
+    for (const post of document.querySelectorAll("shreddit-post")) {
+      if (checkedPosts.has(post) || post.hasAttribute("data-unplug-reddit-promoted")) continue;
+      if (!post.textContent) continue; // not rendered yet - look again later
+      checkedPosts.add(post);
+      for (const span of post.querySelectorAll("span, faceplate-tracker")) {
+        if (span.closest("[slot='text-body'], [slot='title'], .md")) continue;
+        const t = norm(span);
+        if (t === "promoted" || t === "sponsored") {
+          flag(post, "data-unplug-reddit-promoted");
+          break;
+        }
+      }
+    }
+  }
+
+  /* ── Mark navigation items ────────────────────────────────────────── */
+  //
+  // Only inside the top bar and the left sidebar, and by exact text or exact
+  // path. Substring tests used to catch r/ChatGPT as "chat", any link
+  // reading "create…" as the Create button, and posts in the feed.
+
+  const SUBMIT_PATH = /^\/(?:(?:r|u|user)\/[^/]+\/)?submit(?:[/?#]|$)/;
+
+  function pathOf(el) {
+    const href = el.getAttribute("href");
+    if (!href) return "";
+    try {
+      const u = new URL(href, location.origin);
+      if (u.hostname === "chat.reddit.com") return "/chat";
+      if (u.origin !== location.origin) return "";
+      return u.pathname.toLowerCase();
+    } catch (e) {
+      return "";
+    }
+  }
+
+  const isPath = (path, base) => path === base || path === base + "/" || path.startsWith(base + "/");
+
+  // Mark an element and its list item.
+  function mark(el, attr) {
+    const target = el.closest("li, faceplate-tracker, [role='listitem']") || el;
+    flag(target, attr);
+  }
 
   function markNavItems() {
-    // Gather all interactive elements that could be nav items
-    const candidates = document.querySelectorAll([
-      "nav a", "nav button",
-      "[role='navigation'] a",
-      "header a", "header button",
-      "#left-sidebar a", "#left-sidebar button",
-      "reddit-sidebar-nav a",
-      "left-sidebar-nav a",
-      "faceplate-tracker a",
-      "[data-testid='left-sidebar'] a",
-      "#left-sidebar-container a",
-    ].join(", "));
+    const seen = new Set(); // nav scopes nest (a nav inside the header)
+    for (const scope of document.querySelectorAll(NAV_SCOPE)) {
+      for (const el of scope.querySelectorAll("a, button")) {
+        if (seen.has(el)) continue;
+        seen.add(el);
+        if (inUgc(el)) continue;
+        const text = norm(el);
+        const path = pathOf(el);
 
-    for (const el of candidates) {
-      const text = (el.textContent || "").trim().toLowerCase();
-      const href = (el.getAttribute("href") || "").toLowerCase();
-
-      // Popular tab
-      if (text === "popular" || href === "/r/popular/" || href === "/r/popular") {
-        mark(el, "data-unplug-reddit-nav-popular");
-      }
-
-      // Explore / communities
-      if (text === "explore" || href.includes("/explore")) {
-        mark(el, "data-unplug-reddit-nav-explore");
-      }
-
-      // Chat
-      if (text === "chat" || href.includes("/chat")) {
-        mark(el, "data-unplug-reddit-nav-chat");
-      }
-
-      // Create post
-      if (text.includes("create") || text === "post" || href.includes("/submit")) {
-        mark(el, "data-unplug-reddit-nav-create");
+        if (text === "popular" || isPath(path, "/r/popular")) mark(el, "data-unplug-reddit-nav-popular");
+        if (text === "explore" || isPath(path, "/explore")) mark(el, "data-unplug-reddit-nav-explore");
+        if (text === "chat" || isPath(path, "/chat")) mark(el, "data-unplug-reddit-nav-chat");
+        if (text === "create" || text === "create post" || SUBMIT_PATH.test(path)) {
+          mark(el, "data-unplug-reddit-nav-create");
+        }
+        if (isPath(path, "/notifications")) mark(el, "data-unplug-reddit-nav-notifs");
       }
     }
 
-    // Chat-specific elements
-    document.querySelectorAll([
-      "shreddit-chat-nav-rollout",
-      "#chat-app",
-      '[aria-label*="chat" i]',
-      'a[href*="/chat"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-nav-chat", "true");
-    });
+    for (const el of document.querySelectorAll(
+      "shreddit-chat-nav-rollout, #chat-app, #header-action-item-chat-button, header [aria-label*='chat' i]"
+    )) {
+      if (!inUgc(el)) flag(el, "data-unplug-reddit-nav-chat");
+    }
 
-    // Notification-specific elements
-    document.querySelectorAll([
+    // Notification bell and inbox - in the top bar only, so a post or
+    // community that mentions notifications in its label is left alone.
+    for (const el of document.querySelectorAll([
       "shreddit-notification-icon",
-      '[aria-label*="notification" i]',
-      '[aria-label*="inbox" i]',
-      'a[href*="/notifications"]',
-      '[data-testid="notification-count"]',
-      'faceplate-tracker[noun="notification"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-nav-notifs", "true");
-    });
+      "header [aria-label*='notification' i]",
+      "header [aria-label*='inbox' i]",
+      "[data-testid='notification-count']",
+      "faceplate-tracker[noun='notification']",
+    ].join(", "))) {
+      if (!inUgc(el)) flag(el, "data-unplug-reddit-nav-notifs");
+    }
 
-    // Create-post-specific elements
-    document.querySelectorAll([
-      "shreddit-composer-button",
-      'a[href*="/submit"]',
-      '[data-testid="create-post"]',
-      'faceplate-tracker[noun="create_post"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-nav-create", "true");
-    });
+    for (const el of document.querySelectorAll(
+      "shreddit-composer-button, [data-testid='create-post'], faceplate-tracker[noun='create_post']"
+    )) {
+      flag(el, "data-unplug-reddit-nav-create");
+    }
 
-    // Explore-specific: left sidebar community lists
-    document.querySelectorAll([
-      '#communities-section',
-      'reddit-sidebar-nav',
-      'nav[aria-label="Communities"]',
-      '[data-testid="left-sidebar-communities"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-nav-explore", "true");
-    });
+    // The explore link above, plus the left sidebar's communities section -
+    // not the whole sidebar, which this used to take with it.
+    for (const el of document.querySelectorAll(
+      "#communities-section, nav[aria-label='Communities'], [data-testid='left-sidebar-communities']"
+    )) {
+      flag(el, "data-unplug-reddit-nav-explore");
+    }
   }
 
-  // Mark an element and its parent list item
-  function mark(el, attr) {
-    const target = el.closest("li, faceplate-tracker, [role='listitem']") || el;
-    target.setAttribute(attr, "true");
+  /* ── Sidebar modules found by their heading ───────────────────────── */
+  //
+  // One pass over real headings (not every <strong> on the page), outside
+  // posts and comments, matched by how the heading starts.
+
+  const HEADING_MODULES = [
+    { attr: "data-unplug-reddit-trending", starts: ["trending", "popular today", "today's top"] },
+    {
+      attr: "data-unplug-reddit-recommended",
+      starts: ["recommended", "communities you might", "similar to", "you might also like", "popular communities", "top communities"],
+    },
+    { attr: "data-unplug-reddit-related", starts: ["related", "more posts", "more like this"] },
+  ];
+
+  function markHeadingModules() {
+    for (const h of document.querySelectorAll("h2, h3, h4, [role='heading']")) {
+      if (inUgc(h)) continue;
+      const text = norm(h).replace(/[\u2018\u2019]/g, "'");
+      if (!text || text.length > 80) continue;
+      for (const mod of HEADING_MODULES) {
+        if (!mod.starts.some((s) => text.startsWith(s))) continue;
+        const section = safeContainer(h);
+        if (section) flag(section, mod.attr);
+      }
+    }
   }
 
   /* ── Mark trending sections ───────────────────────────────────────── */
 
   function markTrending() {
-    // Direct element matches
-    document.querySelectorAll([
-      "community-highlight-carousel",
-      "shreddit-trending-topics",
-      '[id*="trending"]',
-      '[data-testid*="trending"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-trending", "true");
-    });
-
-    // Find by heading text: "Trending", "Popular Today", etc.
-    const headings = document.querySelectorAll("h1, h2, h3, h4, [role='heading'], strong");
-    for (const h of headings) {
-      const text = (h.textContent || "").trim().toLowerCase();
-      if (text.includes("trending") || text.includes("popular today") || text.includes("today's top")) {
-        const section = findContainer(h);
-        if (section) {
-          section.setAttribute("data-unplug-reddit-trending", "true");
-        }
+    for (const el of document.querySelectorAll(
+      "community-highlight-carousel, shreddit-trending-topics, [id*='trending'], [data-testid*='trending']"
+    )) {
+      if (!inUgc(el) && !el.querySelector(MAIN_CONTENT)) flag(el, "data-unplug-reddit-trending");
+    }
+    // Labelled carousels. Only "trending": "news" and "popular" also label
+    // regions on r/news and the like, which this used to hide.
+    for (const el of document.querySelectorAll("[role='region'][aria-label]")) {
+      const label = el.getAttribute("aria-label").toLowerCase();
+      if (label.includes("trending") && !inUgc(el) && !el.querySelector(MAIN_CONTENT)) {
+        flag(el, "data-unplug-reddit-trending");
       }
     }
-
-    // The trending carousel is often a horizontal scrollable div right above the feed
-    // Look for carousels near the top with news-like items
-    document.querySelectorAll('[role="region"]').forEach(el => {
-      const label = (el.getAttribute("aria-label") || "").toLowerCase();
-      if (label.includes("trending") || label.includes("popular") || label.includes("news")) {
-        el.setAttribute("data-unplug-reddit-trending", "true");
-      }
-    });
   }
 
   /* ── Mark recommended communities ─────────────────────────────────── */
 
   function markRecommended() {
-    document.querySelectorAll([
-      "shreddit-recommended-community",
-      '[data-testid="subreddit-recommendation"]',
-    ].join(", ")).forEach(el => {
-      const section = findContainer(el) || el;
-      section.setAttribute("data-unplug-reddit-recommended", "true");
-    });
-
-    // Find by heading text
-    const headings = document.querySelectorAll("h2, h3, h4, [role='heading'], strong");
-    for (const h of headings) {
-      const text = (h.textContent || "").trim().toLowerCase();
-      if (
-        text.includes("recommended") ||
-        text.includes("communities you might") ||
-        text.includes("similar to") ||
-        text.includes("you might also like") ||
-        text.includes("popular communities") ||
-        text.includes("top communities")
-      ) {
-        const section = findContainer(h);
-        if (section) {
-          section.setAttribute("data-unplug-reddit-recommended", "true");
-        }
-      }
+    for (const el of document.querySelectorAll(
+      "shreddit-recommended-community, [data-testid='subreddit-recommendation']"
+    )) {
+      flag(safeContainer(el) || el, "data-unplug-reddit-recommended");
     }
   }
 
   /* ── Mark related posts ───────────────────────────────────────────── */
 
   function markRelated() {
-    document.querySelectorAll([
-      "shreddit-related-posts",
-      '[data-testid="related-posts"]',
-      '[id*="related-posts"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-related", "true");
-    });
-
-    const headings = document.querySelectorAll("h2, h3, h4, [role='heading'], strong");
-    for (const h of headings) {
-      const text = (h.textContent || "").trim().toLowerCase();
-      if (text.includes("more posts") || text.includes("related") || text.includes("more like this")) {
-        const section = findContainer(h);
-        if (section) {
-          section.setAttribute("data-unplug-reddit-related", "true");
-        }
-      }
+    for (const el of document.querySelectorAll(
+      "shreddit-related-posts, [data-testid='related-posts'], [id*='related-posts']"
+    )) {
+      flag(el, "data-unplug-reddit-related");
     }
   }
 
   /* ── Mark join buttons ────────────────────────────────────────────── */
 
-  function markJoinBtns() {
-    // shreddit-join-button web component
-    document.querySelectorAll("shreddit-join-button").forEach(el => {
-      el.setAttribute("data-unplug-reddit-join-btn", "true");
-    });
+  const checkedButtons = new WeakSet();
 
-    // Buttons with text "Join"
-    document.querySelectorAll("button").forEach(btn => {
-      const text = (btn.textContent || "").trim().toLowerCase();
+  function markJoinBtns() {
+    for (const el of document.querySelectorAll("shreddit-join-button")) {
+      flag(el, "data-unplug-reddit-join-btn");
+    }
+    for (const btn of document.querySelectorAll("button")) {
+      if (checkedButtons.has(btn)) continue;
+      const text = norm(btn);
+      if (!text) continue; // label not rendered yet
+      checkedButtons.add(btn);
       if (text === "join" || text === "joined" || text === "leave") {
-        btn.setAttribute("data-unplug-reddit-join-btn", "true");
+        flag(btn, "data-unplug-reddit-join-btn");
       }
-    });
+    }
   }
 
   /* ── Mark login / signup nags ─────────────────────────────────────── */
 
   function markLoginNag() {
-    // Common login wall / signup prompt selectors
-    document.querySelectorAll([
-      '[id*="login-wall"]',
-      '[class*="login-wall"]',
-      '[data-testid*="login"]',
-      '[data-testid*="auth"]',
-      'shreddit-app-promo',
-      '[class*="XPromo"]',
-      '[id*="xpromo"]',
-      '[data-testid="xpromo"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-login-nag", "true");
-    });
+    for (const el of document.querySelectorAll([
+      "[id*='login-wall']",
+      "[class*='login-wall']",
+      "shreddit-app-promo",
+      "[class*='XPromo']",
+      "[id*='xpromo']",
+      "[data-testid='xpromo']",
+    ].join(", "))) {
+      flag(el, "data-unplug-reddit-login-nag");
+    }
+    // Login prompts by test id - but never the top bar's own login button,
+    // and never "auth": that also matched author names.
+    for (const el of document.querySelectorAll("[data-testid*='login']")) {
+      if (el.localName === "a" || el.localName === "button" || el.closest("header")) continue;
+      if (!el.querySelector(MAIN_CONTENT)) flag(el, "data-unplug-reddit-login-nag");
+    }
 
-    // Look for "Sign Up" / "Log In" banner sections
-    document.querySelectorAll("section, div, aside").forEach(el => {
-      // Only check direct children text + buttons to avoid marking comment sections
-      const buttons = el.querySelectorAll(":scope > button, :scope > a, :scope > div > button, :scope > div > a");
-      let hasLogin = false;
-      let hasSignup = false;
-      for (const btn of buttons) {
-        const t = (btn.textContent || "").trim().toLowerCase();
-        if (t === "log in" || t === "sign in") hasLogin = true;
-        if (t === "sign up" || t === "register" || t === "get the app") hasSignup = true;
+    // A "Log in" button with a "Sign up" / "Get the app" button beside it is
+    // a signup banner. Checked from the buttons outwards, two levels at most,
+    // instead of querying under every div on the page. The top bar's own
+    // "Log in" is left alone - you may want to.
+    for (const btn of document.querySelectorAll("button, a")) {
+      const t = norm(btn);
+      if (t !== "log in" && t !== "sign in") continue;
+      if (btn.closest("header") || inUgc(btn)) continue;
+      let box = btn.parentElement;
+      for (let i = 0; i < 2 && box && box !== document.body; i++, box = box.parentElement) {
+        const signup = Array.from(box.querySelectorAll("button, a")).some((b) => {
+          const s = norm(b);
+          return s === "sign up" || s === "register" || s === "get the app";
+        });
+        if (!signup) continue;
+        if (!box.matches(MAIN_CONTENT) && !box.querySelector(MAIN_CONTENT)) {
+          flag(box, "data-unplug-reddit-login-nag");
+        }
+        break;
       }
-      if (hasLogin && hasSignup) {
-        el.setAttribute("data-unplug-reddit-login-nag", "true");
-      }
-    });
+    }
 
     // "Get the Reddit app" banner
-    document.querySelectorAll('[aria-label*="Get the app" i], [aria-label*="Download" i]').forEach(el => {
-      const banner = findContainer(el) || el;
-      banner.setAttribute("data-unplug-reddit-login-nag", "true");
-    });
+    for (const el of document.querySelectorAll("[aria-label*='Get the app' i]")) {
+      if (el.closest("header")) continue;
+      flag(safeContainer(el) || el, "data-unplug-reddit-login-nag");
+    }
   }
 
   /* ── Mark voting buttons ──────────────────────────────────────────── */
 
-  function markVoting() {
-    document.querySelectorAll([
-      'button[aria-label*="upvote" i]',
-      'button[aria-label*="downvote" i]',
-      'button[aria-label*="vote" i]',
-      'shreddit-post faceplate-number',
-      '[data-testid="post-votes-container"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-voting", "true");
-    });
+  const votedPosts = new WeakSet();
 
-    // Also find vote containers wrapping up/down buttons
-    document.querySelectorAll("shreddit-post").forEach(post => {
-      const voteBtn = post.querySelector('[aria-label*="vote" i]');
-      if (voteBtn) {
-        // Mark the parent container that holds both buttons + count
-        const container = voteBtn.closest('[class*="vote"], div:has(> button[aria-label*="vote" i])');
-        if (container) {
-          container.setAttribute("data-unplug-reddit-voting", "true");
-        }
+  function markVoting() {
+    for (const el of document.querySelectorAll([
+      "button[aria-label*='vote' i]",
+      "shreddit-post faceplate-number",
+      "[data-testid='post-votes-container']",
+    ].join(", "))) {
+      flag(el, "data-unplug-reddit-voting");
+    }
+
+    // The container holding both buttons and the count, once per post.
+    for (const post of document.querySelectorAll("shreddit-post")) {
+      if (votedPosts.has(post)) continue;
+      const voteBtn = post.querySelector("[aria-label*='vote' i]");
+      if (!voteBtn) continue;
+      votedPosts.add(post);
+      const container = voteBtn.closest("[class*='vote'], div:has(> button[aria-label*='vote' i])");
+      if (container && container !== post && post.contains(container)) {
+        flag(container, "data-unplug-reddit-voting");
       }
-    });
+    }
   }
 
   /* ── Mark award buttons ───────────────────────────────────────────── */
 
   function markAwards() {
-    document.querySelectorAll([
-      'award-button',
-      'shreddit-post-award-button',
-      'button[aria-label*="award" i]',
-      '[data-testid="award-button"]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-award", "true");
-    });
+    for (const el of document.querySelectorAll(
+      "award-button, shreddit-post-award-button, button[aria-label*='award' i], [data-testid='award-button']"
+    )) {
+      flag(el, "data-unplug-reddit-award");
+    }
   }
 
   /* ── Mark share buttons ───────────────────────────────────────────── */
 
   function markShare() {
-    document.querySelectorAll([
-      'shreddit-post-share-button',
-      '[data-testid="share-button"]',
-      'button[aria-label*="share" i]',
-    ].join(", ")).forEach(el => {
-      el.setAttribute("data-unplug-reddit-share", "true");
-    });
-
-    // Also find by icon name
-    document.querySelectorAll('button:has(> span[icon-name="share-ios"]), button:has(> span[icon-name="share"])').forEach(el => {
-      el.setAttribute("data-unplug-reddit-share", "true");
-    });
+    for (const el of document.querySelectorAll([
+      "shreddit-post-share-button",
+      "[data-testid='share-button']",
+      "button[aria-label*='share' i]",
+      "button:has(> span[icon-name='share-ios'])",
+      "button:has(> span[icon-name='share'])",
+    ].join(", "))) {
+      flag(el, "data-unplug-reddit-share");
+    }
   }
 
   /* ── Run all marking functions ────────────────────────────────────── */
@@ -362,6 +367,7 @@
   function scanAll() {
     markPromoted();
     markNavItems();
+    markHeadingModules();
     markTrending();
     markRecommended();
     markRelated();
@@ -375,5 +381,10 @@
   unplugStartSite({
     site: unplugSiteById("reddit"),
     scan: scanAll,
+    // Reddit's pages are heavy and mutate constantly; ten passes a second is
+    // plenty to catch new elements.
+    minInterval: 100,
+    // The home feed toggle only applies to the home page (content/reddit.css).
+    route: (path) => (/^\/(best|hot|new|top|rising)?\/?$/.test(path) ? "home" : ""),
   });
 })();
