@@ -1,9 +1,8 @@
 /**
  * Unplug - LinkedIn Content Script
  *
- * Same pattern as the YouTube, Reddit and X scripts: a thin JS layer that
- * syncs settings from browser.storage.local onto data-unplug-* attributes on
- * <html>, plus active element discovery via MutationObserver.
+ * Settings sync and page observation come from lib/site-runtime.js; this
+ * finds LinkedIn's elements and marks them for content/linkedin.css.
  *
  * LinkedIn is mid-migration to a server-driven UI framework (the giveaway is
  * data-sdui-screen and data-component-type="LazyColumn" - a cross-platform UI
@@ -36,10 +35,39 @@
 
   const on = unplugIsOn;
 
-  // Normalized visible text: aria-label wins (it's what the user is really
-  // pointing at), digits stripped so an unread badge baked into the same
-  // element doesn't spoil the comparison.
-  const labelOf = (el) => unplugLabel(el);
+  const FEED = '[data-testid="mainFeed"]';
+
+  const textOf = (el, len) =>
+    (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, len || 160);
+
+  const isShown = (el) =>
+    el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : el.getClientRects().length > 0;
+
+  // Idempotent attribute write. The scans re-run on every pass, and writing
+  // an attribute that's already there would churn style recalc for no reason.
+  function flag(el, attr, want) {
+    const has = el.getAttribute(attr) === "true";
+    if (want && !has) el.setAttribute(attr, "true");
+    else if (!want && has) el.removeAttribute(attr);
+  }
+
+  // Puts `attr` on exactly the elements in `want` and takes it off the ones
+  // that had it last time and shouldn't now. Used where the element a marker
+  // belongs on can change between passes (cards render in stages, rows
+  // recycle): clearing everything and marking again would rewrite
+  // attributes on every pass. Last pass's elements are remembered rather
+  // than queried, so this doesn't walk the whole page each time.
+  const marked = new Map(); // attr -> Set of elements
+  function syncMarks(attr, want) {
+    const had = marked.get(attr);
+    if (had) {
+      for (const el of had) if (!want.has(el)) el.removeAttribute(attr);
+    }
+    for (const el of want) {
+      if (el.getAttribute(attr) !== "true") el.setAttribute(attr, "true");
+    }
+    marked.set(attr, want);
+  }
 
   /* ── Force the "Recent" feed sort ─────────────────────────────────── */
   //
@@ -52,43 +80,61 @@
   // out of the open menu.
 
   // Phases: "idle" -> "opened" -> "done". Done means one of: we switched it,
-  // it was already on Recent, or we gave up. Once done we stop scanning the
-  // page for the control entirely, so this costs nothing per frame after.
-  const MAX_MENU_PASSES = 10;
+  // it was already on Recent, or we gave up. Once done we stop looking for
+  // the control entirely, so this costs nothing per frame after.
+  //
+  // It gives up if the control hasn't shown up 15 seconds after the feed
+  // page opened (LinkedIn has moved or dropped it before), and if the menu
+  // never offers "Recent" (a translated UI, or new markup).
+  const FIND_TRIGGER_MS = 15000;
+  const FIND_OPTION_MS = 3000;
   let sortPhase = "idle";
-  let menuPasses = 0;
+  let sortSince = performance.now();
+  let openedAt = 0;
   let lastPath = location.pathname;
 
   const isFeedPage = () => /^\/feed\/?$/.test(location.pathname);
 
-  function findSortTrigger() {
-    const scope = document.querySelector(FEED) || document;
-    let found = null;
-    // Document order puts a matching descendant after its ancestor, so the
-    // last match is the innermost one - that's what actually takes the click.
-    // Plain <div> is in the list because the new build's trigger has no role.
-    for (const el of scope.querySelectorAll(
-      '[role="listitem"], [role="button"], [role="combobox"], button, div, [class*="dropdown__trigger"]'
-    )) {
-      if (/^sort by:/.test(textOf(el, 40).toLowerCase())) found = el;
+  // The control reads "Sort by: Top" (or ": Recent"). Found through text
+  // nodes: reading every element's textContent instead re-read the whole
+  // feed once per ancestor, on every pass, for as long as the control was
+  // missing.
+  function findSortControl() {
+    const scope = document.querySelector(FEED) || document.querySelector("main") || document.body;
+    if (!scope) return null;
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!/^\s*sort by\b/i.test(node.nodeValue || "")) continue;
+      const el = node.parentElement;
+      if (!el) continue;
+      // The new build's trigger is often a plain <div> with the handler bound
+      // somewhere up the tree; clicking the text bubbles up to it. A real
+      // button around or beside the text is better still.
+      const trigger =
+        el.closest('[role="button"], button, [role="combobox"], [class*="dropdown__trigger"]') ||
+        (el.parentElement && el.parentElement.querySelector('[role="button"], button')) ||
+        el;
+      // The current value ("Top" / "Recent") may sit in a sibling element,
+      // so read it from the whole control.
+      const box = el.closest('[role="listitem"], [role="button"], button') || el.parentElement || el;
+      return { trigger, value: textOf(box, 60).toLowerCase() };
     }
-    if (!found) return null;
-    // Clicking a plain <div> only works if SDUI bound the handler there, so
-    // prefer a real button inside it, then one wrapping it.
-    return (
-      found.querySelector('[role="button"], button') ||
-      found.closest('[role="button"], button') ||
-      found
-    );
+    return null;
   }
 
-  // Searched ONLY inside a menu/dialog container. LinkedIn's left rail has a
-  // "Recent" heading of its own, so a document-wide hunt for that word would
-  // sooner or later click the wrong thing.
+  // Searched ONLY inside an open menu. LinkedIn's left rail has a "Recent"
+  // heading of its own, and closed <dialog>s (the ad menus) sit in the page
+  // all the time, so a wider hunt for that word would sooner or later click
+  // the wrong thing.
+  function openMenus() {
+    return Array.from(
+      document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], [class*="dropdown__content--is-open"]')
+    ).filter((m) => !(m.localName === "dialog" && !m.open) && isShown(m));
+  }
+
   function findRecentOption() {
-    for (const menu of document.querySelectorAll(
-      '[role="menu"], [role="listbox"], [role="dialog"], [class*="dropdown__content--is-open"]'
-    )) {
+    for (const menu of openMenus()) {
       for (const el of menu.querySelectorAll(
         '[role="menuitem"], [role="option"], [role="button"], button, span, div'
       )) {
@@ -104,22 +150,27 @@
     if (sortPhase === "done") return;
 
     if (sortPhase === "idle") {
-      const trigger = findSortTrigger();
-      if (!trigger) return; // control hasn't rendered yet - look again next pass
-      // Reads "Sort by: Top" / "Sort by: Recent", so the current value is
-      // right there in the trigger's own text.
-      if (textOf(trigger, 40).toLowerCase().includes("recent")) {
+      const control = findSortControl();
+      if (!control) {
+        // Not rendered yet - look again next pass, within reason.
+        if (performance.now() - sortSince > FIND_TRIGGER_MS) sortPhase = "done";
+        return;
+      }
+      if (control.value.includes("recent")) {
         sortPhase = "done"; // already where we want to be, don't touch it
         return;
       }
       sortPhase = "opened";
-      menuPasses = 0;
-      trigger.click();
+      openedAt = performance.now();
+      control.trigger.click();
+      // The menu renders asynchronously, and a quiet page triggers no scans,
+      // so check back on a timer too.
+      setTimeout(sortFeedByRecent, 400);
+      setTimeout(sortFeedByRecent, FIND_OPTION_MS + 100);
       return;
     }
 
     // "opened": the menu should be up now, so take Recent out of it.
-    menuPasses++;
     const option = findRecentOption();
     if (option) {
       option.click();
@@ -128,17 +179,16 @@
     }
 
     // Never found it, so LinkedIn has moved the markup again. Close the menu
-    // rather than leave it hanging open over the user's feed, and stop trying.
-    if (menuPasses >= MAX_MENU_PASSES) {
-      const trigger = findSortTrigger();
-      if (trigger) trigger.click();
+    // rather than leave it hanging open over the user's feed - but only if
+    // one is open, or the click would open it instead - and stop trying.
+    if (performance.now() - openedAt > FIND_OPTION_MS) {
+      const control = openMenus().length ? findSortControl() : null;
+      if (control) control.trigger.click();
       sortPhase = "done";
     }
   }
 
   /* ── Mark feed posts ──────────────────────────────────────────────── */
-
-  const FEED = '[data-testid="mainFeed"]';
 
   // Old-build post roots, kept so un-migrated accounts still get the feature.
   const LEGACY_POST_SELECTOR = [
@@ -146,18 +196,6 @@
     '[data-urn^="urn:li:activity"]',
     '[class*="feed-shared-update-v2"]',
   ].join(",");
-
-  const textOf = (el, len) =>
-    (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, len || 160);
-
-  // Idempotent attribute write. markFeedPosts re-runs on every pass, and
-  // writing an attribute that's already there would churn style recalc for
-  // no reason.
-  function flag(el, attr, want) {
-    const has = el.getAttribute(attr) === "true";
-    if (want && !has) el.setAttribute(attr, "true");
-    else if (!want && has) el.removeAttribute(attr);
-  }
 
   // "Anjali - likes this", "Lily Nguyen commented" - LinkedIn resurfacing a
   // stranger's post because somebody in your network tapped a reaction.
@@ -279,14 +317,14 @@
   // infinite-scroll container is used for search results and notifications -
   // a bare CSS rule would blank those out too.
 
+  // The marker also comes off again on leaving the feed page: if the
+  // container survives the navigation, it would otherwise blank out the
+  // search results or notifications it now holds.
   function markFeedContainer() {
-    if (!isFeedPage()) return;
-    const feed =
-      document.querySelector(FEED) ||
-      document.querySelector('[class*="scaffold-finite-scroll"]');
-    if (feed && !feed.hasAttribute("data-unplug-li-feed")) {
-      feed.setAttribute("data-unplug-li-feed", "true");
-    }
+    const feed = isFeedPage()
+      ? document.querySelector(FEED) || document.querySelector('[class*="scaffold-finite-scroll"]')
+      : null;
+    syncMarks("data-unplug-li-feed", new Set(feed ? [feed] : []));
   }
 
   /* ── Mark nav items ───────────────────────────────────────────────── */
@@ -380,7 +418,7 @@
       for (const test of NAV_PATH_TESTS) {
         if (!test[1](path)) continue;
         const row = navRow(el);
-        if (row) row.setAttribute(test[0], "true");
+        if (row) flag(row, test[0], true);
       }
     }
 
@@ -390,7 +428,7 @@
       for (const test of NAV_NAME_TESTS) {
         if (!test[1](name)) continue;
         const row = navRow(el);
-        if (row) row.setAttribute(test[0], "true");
+        if (row) flag(row, test[0], true);
       }
     }
 
@@ -400,7 +438,7 @@
       if (el.children.length) continue;
       const t = (el.textContent || "").trim();
       if (!/^\d{1,3}\+?$/.test(t)) continue;
-      if (!el.hasAttribute("data-unplug-li-badge")) el.setAttribute("data-unplug-li-badge", "true");
+      flag(el, "data-unplug-li-badge", true);
     }
   }
 
@@ -419,6 +457,12 @@
   for (const mod of MODULE_TEXT) {
     mod.re = new RegExp("(^|\\W)(" + mod.match.map(escapeRe).join("|") + ")(\\W|$)");
   }
+  const MODULE_ATTRS = MODULE_TEXT.map((m) => m.attr).concat("data-unplug-li-games");
+
+  // Normalized like unplugLabel: lowercase, digits dropped, curly
+  // apostrophes straightened ("Today’s news").
+  const titleText = (s) =>
+    (s || "").replace(/[\u2018\u2019]/g, "'").replace(/\d+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
   // Modules are wrapped in an artdeco card; fall back to the element itself
   // rather than risk climbing out to the whole rail.
@@ -452,6 +496,25 @@
     return node;
   }
 
+  // Headings on the new build are plain divs and spans with hashed class
+  // names, so there is no heading element to look for - only short text, and
+  // the aria-labels. Text nodes are walked rather than every element's
+  // textContent read, which re-read the whole rail once per ancestor.
+  function railTitles(rail) {
+    const out = [];
+    const walker = document.createTreeWalker(rail, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const text = titleText(node.nodeValue);
+      if (text && text.length <= 60 && node.parentElement) out.push([node.parentElement, text]);
+    }
+    for (const el of rail.querySelectorAll("[aria-label]")) {
+      const text = titleText(el.getAttribute("aria-label"));
+      if (text && text.length <= 60) out.push([el, text]);
+    }
+    return out;
+  }
+
   function markSidebarModules() {
     // Both rails are proper landmarks: aria-label="Sidebar" (left) and
     // aria-label="Aside" (right). #feedRightNav... is deliberately NOT here -
@@ -461,29 +524,16 @@
       '[class*="scaffold-layout__aside"], [class*="scaffold-layout__sidebar"]'
     );
 
+    // Worked out in full first, then synced: the climb can land on a
+    // different element than last time (a card renders in stages), and a
+    // marker left on the old one would hide the wrong thing.
+    const want = new Map(MODULE_ATTRS.map((a) => [a, new Set()]));
     for (const rail of rails) {
-      // Clear this rail's previous module markers first. The climb below can
-      // land on a different element than last time (a card renders in stages),
-      // and a marker left on the old one would hide the wrong thing.
-      for (const stale of rail.querySelectorAll(
-        '[data-unplug-li-news], [data-unplug-li-discover], [data-unplug-li-premium], [data-unplug-li-games]'
-      )) {
-        stale.removeAttribute("data-unplug-li-news");
-        stale.removeAttribute("data-unplug-li-discover");
-        stale.removeAttribute("data-unplug-li-premium");
-        stale.removeAttribute("data-unplug-li-games");
-      }
-
-      // Headings on the new build are plain divs and spans with hashed class
-      // names, so there is no heading element to look for - only short text.
-      const headings = rail.querySelectorAll('h1, h2, h3, [role="heading"], a, span, div');
-      for (const el of headings) {
-        const text = labelOf(el);
-        if (!text || text.length > 60) continue;
+      for (const [el, text] of railTitles(rail)) {
         for (const mod of MODULE_TEXT) {
           if (!mod.re.test(text)) continue;
           const target = moduleRoot(el, rail);
-          if (target && !target.hasAttribute(mod.attr)) target.setAttribute(mod.attr, "true");
+          if (target) want.get(mod.attr).add(target);
         }
       }
 
@@ -491,11 +541,10 @@
       // labels itself with the individual puzzle names.
       for (const link of rail.querySelectorAll('a[href*="/games"]')) {
         const target = moduleRoot(link, rail);
-        if (target && !target.hasAttribute("data-unplug-li-games")) {
-          target.setAttribute("data-unplug-li-games", "true");
-        }
+        if (target) want.get("data-unplug-li-games").add(target);
       }
     }
+    for (const [attr, els] of want) syncMarks(attr, els);
   }
 
   /* ── Mark the action bar (like / comment / repost / send) ─────────── */
@@ -518,27 +567,44 @@
         if (node.querySelector("svg#repost-small")) break;
       }
 
-      // Clear this post's previous marker first - these rows recycle too.
+      // These rows recycle too, so a marker left elsewhere in the post goes.
+      const bar = node !== icon && node !== post ? node : null;
       for (const stale of post.querySelectorAll('[data-unplug-li-actionbar="true"]')) {
-        stale.removeAttribute("data-unplug-li-actionbar");
+        if (stale !== bar) stale.removeAttribute("data-unplug-li-actionbar");
       }
-      if (node !== icon && node !== post) {
-        node.setAttribute("data-unplug-li-actionbar", "true");
-      }
+      if (bar) flag(bar, "data-unplug-li-actionbar", true);
     }
   }
 
   /* ── Left rail: the profile card ──────────────────────────────────── */
   //
-  // Identified by the link to your own profile (/in/<vanity>) inside a rail,
-  // then climbed to the card. Bounded by text length so it stops at the card
-  // rather than swallowing the whole rail.
+  // Identified by the link to your own profile (/in/<vanity>) in the feed
+  // page's left rail, then climbed to the card. Bounded by text length so it
+  // stops at the card rather than swallowing the whole rail.
+  //
+  // Only there: every other rail's first /in/ link is someone else - a
+  // follow suggestion on the feed's right, "People also viewed" on a
+  // profile - and their card used to be hidden as yours.
+
+  // The rail that comes before the feed column in the page.
+  function leftRail() {
+    const main =
+      document.querySelector(FEED) ||
+      document.querySelector('[class*="scaffold-layout__main"]') ||
+      document.querySelector("main");
+    if (!main) return null;
+    for (const rail of document.querySelectorAll('aside[aria-label], [class*="scaffold-layout__sidebar"]')) {
+      if (rail.contains(main) || main.contains(rail)) continue;
+      if (rail.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) return rail;
+    }
+    return null;
+  }
 
   function markProfileCard() {
-    for (const rail of document.querySelectorAll('aside[aria-label], [class*="scaffold-layout__sidebar"]')) {
-      const link = rail.querySelector('a[href*="/in/"]');
-      if (!link) continue;
-
+    let card = null;
+    const rail = isFeedPage() ? leftRail() : null;
+    const link = rail && rail.querySelector('a[href*="/in/"]');
+    if (link) {
       let node = link;
       for (let i = 0; i < 5; i++) {
         const parent = node.parentElement;
@@ -546,10 +612,9 @@
         if ((parent.textContent || "").trim().length > 400) break;
         node = parent;
       }
-      if (!node.hasAttribute("data-unplug-li-profilecard")) {
-        node.setAttribute("data-unplug-li-profilecard", "true");
-      }
+      card = node;
     }
+    syncMarks("data-unplug-li-profilecard", new Set(card ? [card] : []));
   }
 
   /* ── Engagement counts ────────────────────────────────────────────── */
@@ -563,24 +628,26 @@
   const SUMMARY_RE = /^\d[\d.,]*\s*[km]?\s+(reaction|comment|repost|share|impression)s?$/i;
 
   function markCounts() {
+    // Worked out afresh each pass: the rows recycle, so a span that held a
+    // count a moment ago may hold something else now.
+    const want = new Set();
     for (const post of document.querySelectorAll('[data-unplug-li-post="true"]')) {
       const bar = post.querySelector('[data-unplug-li-actionbar="true"]');
       if (bar) {
         for (const el of bar.querySelectorAll("span, p, div")) {
           if (el.children.length) continue;
           const t = (el.textContent || "").trim();
-          if (!t || t.length > 12 || !COUNT_RE.test(t)) continue;
-          if (!el.hasAttribute("data-unplug-li-count")) el.setAttribute("data-unplug-li-count", "true");
+          if (t && t.length <= 12 && COUNT_RE.test(t)) want.add(el);
         }
       }
 
       for (const el of post.querySelectorAll("span, p, div")) {
         if (el.children.length) continue;
         const t = (el.textContent || "").trim();
-        if (!t || t.length > 28 || !SUMMARY_RE.test(t)) continue;
-        if (!el.hasAttribute("data-unplug-li-count")) el.setAttribute("data-unplug-li-count", "true");
+        if (t && t.length <= 28 && SUMMARY_RE.test(t)) want.add(el);
       }
     }
+    syncMarks("data-unplug-li-count", want);
   }
 
   /* ── Sidebar ads ──────────────────────────────────────────────────── */
@@ -604,21 +671,23 @@
         if (parent.querySelector("footer, nav")) break;
         node = parent;
       }
-      if (!node.hasAttribute("data-unplug-li-ad")) {
-        node.setAttribute("data-unplug-li-ad", "true");
-      }
+      flag(node, "data-unplug-li-ad", true);
     }
   }
 
   /* ── Run all marking ──────────────────────────────────────────────── */
+
+  function restartSort() {
+    sortPhase = "idle";
+    sortSince = performance.now();
+  }
 
   function scanAll() {
     // SPA navigation: allow the sort switch a fresh set of attempts on the
     // new page, since each route gets its own feed control.
     if (location.pathname !== lastPath) {
       lastPath = location.pathname;
-      sortPhase = "idle";
-      menuPasses = 0;
+      restartSort();
     }
 
     markFeedPosts();
@@ -634,7 +703,13 @@
 
   unplugStartSite({
     site: unplugSiteById("linkedin"),
-    onApply: () => sortFeedByRecent(),
+    onApply: (changed) => {
+      // Turned on just now: switch, even if an earlier attempt gave up.
+      if (changed && changed.includes("linkedinSortRecent")) restartSort();
+      sortFeedByRecent();
+    },
     scan: scanAll,
+    // The whole-feed rule in content/linkedin.css only applies on /feed/.
+    route: (path) => (/^\/feed\/?$/.test(path) ? "feed" : ""),
   });
 })();

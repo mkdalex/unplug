@@ -55,9 +55,11 @@ html[data-unplug-linkedinHideSuggested="true"] [data-unplug-li-suggested="true"]
 /* ══════════════════════════════════════════════════════════════════════════
    5. WHOLE HOME FEED
    Keyed off the JS marker, not the scroll container directly - LinkedIn
-   reuses that container for search results and notifications.
+   reuses that container for search results and notifications. The route
+   check (content/linkedin.js sets data-unplug-route="feed" on /feed/) covers
+   the moment between leaving the feed and the marker coming off.
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinHideFeed="true"] [data-unplug-li-feed="true"] {
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [data-unplug-li-feed="true"] {
   display: none !important;
 }
 
@@ -114,12 +116,15 @@ html[data-unplug-linkedinHidePremiumNag="true"] [class*="premium-cta"] {
 
 /* ══════════════════════════════════════════════════════════════════════════
    11. SIDEBAR ADS
+   Old-build class names are matched as the start of a class, not anywhere
+   in one: "ad-banner" is inside "lead-banner", "ads-container" inside
+   "threads-container" and "uploads-container".
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-linkedinHideAds="true"] [data-unplug-li-ad="true"],
 html[data-unplug-linkedinHideAds="true"] iframe[title="advertisement" i],
-html[data-unplug-linkedinHideAds="true"] [class*="ad-banner"],
-html[data-unplug-linkedinHideAds="true"] [class*="ads-container"],
-html[data-unplug-linkedinHideAds="true"] [class*="ad-unit"],
+html[data-unplug-linkedinHideAds="true"] :is([class^="ad-banner"], [class*=" ad-banner"]),
+html[data-unplug-linkedinHideAds="true"] :is([class^="ads-container"], [class*=" ads-container"]),
+html[data-unplug-linkedinHideAds="true"] :is([class^="ad-unit"], [class*=" ad-unit"]),
 html[data-unplug-linkedinHideAds="true"] [data-view-name*="ad-banner"] {
   display: none !important;
 }
@@ -208,10 +213,10 @@ html[data-unplug-linkedinHideComments="true"] [class*="social-details-social-act
 /* ══════════════════════════════════════════════════════════════════════════
    21. MESSAGING BUBBLE (the chat overlay pinned bottom-right)
    ══════════════════════════════════════════════════════════════════════════ */
-/* No marker is set for this on the new build: the bubble has never appeared in
-   any markup I could check, and a guessed climb risks hiding the wrong element
-   rather than merely doing nothing. #msg-overlay still covers the old build,
-   and liveness detection hides the chip where neither matches. */
+/* Old build only. No marker is set for this on the new build: the bubble has
+   never appeared in any markup I could check, and a guessed climb risks
+   hiding the wrong element rather than merely doing nothing. So on an account
+   that has moved to the new build this toggle may do nothing. */
 html[data-unplug-linkedinHideMsgOverlay="true"] #msg-overlay,
 html[data-unplug-linkedinHideMsgOverlay="true"] [class*="msg-overlay-list-bubble"] {
   display: none !important;
