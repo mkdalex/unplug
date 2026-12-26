@@ -1,9 +1,8 @@
 /**
  * Unplug - X / Twitter Content Script
  *
- * Same pattern as the YouTube and Reddit content scripts: a thin JS layer
- * that syncs settings from browser.storage.local onto data-unplug-* attributes
- * on <html>, plus active element discovery via MutationObserver.
+ * Settings sync and page observation come from lib/site-runtime.js; this
+ * finds X's elements and marks them for content/x.css.
  *
  * X is React with hashed class names (css-1dbjc4n and friends), so every
  * selector here keys off data-testid attributes instead - those back X's own
@@ -21,25 +20,28 @@
   // putting you back on it. Hiding the tab does nothing about that, so
   // this actively switches to Following when For You is the live tab.
 
+  // The home timeline's tabs: For you first, Following second, then any
+  // pinned lists. English labels are checked first; in any other language
+  // the positions are what's left to go on.
+  function homeTabs() {
+    const tabs = document.querySelectorAll('[data-testid="primaryColumn"] [role="tablist"] [role="tab"]');
+    if (tabs.length < 2) return null;
+    let forYou = null;
+    let following = null;
+    for (const tab of tabs) {
+      const label = (tab.textContent || "").trim().toLowerCase();
+      if (label === "for you") forYou = tab;
+      else if (label === "following") following = tab;
+    }
+    return { forYou: forYou || tabs[0], following: following || tabs[1] };
+  }
+
   function forceFollowingFeed() {
     if (!unplugIsOn("xForceFollowing")) return;
     // Only the home timeline has these tabs.
     if (location.pathname !== "/home") return;
-
-    const tabs = document.querySelectorAll('[role="tablist"] [role="tab"]');
-    if (!tabs.length) return;
-
-    let following = null;
-    let forYouSelected = false;
-
-    for (const tab of tabs) {
-      const label = (tab.textContent || "").trim().toLowerCase();
-      const selected = tab.getAttribute("aria-selected") === "true";
-      if (label === "following") following = tab;
-      if (label === "for you" && selected) forYouSelected = true;
-    }
-
-    if (forYouSelected && following) following.click();
+    const tabs = homeTabs();
+    if (tabs && tabs.forYou.getAttribute("aria-selected") === "true") tabs.following.click();
   }
 
   /* ── Mark sidebar modules by heading text ─────────────────────────── */
@@ -59,11 +61,22 @@
     return parent;
   }
 
+  // Module titles. Matched whole (a multi-word title may run on, as in
+  // "Who to follow · See all"): substring matching used to let an account
+  // called "... News" in Who to follow, or a trend that mentioned
+  // "premium", mark the wrong module.
   const MODULE_TEXT = [
-    { attr: "data-unplug-x-trending",      match: ["trending", "what's happening", "happening", "today's news", "news"] },
-    { attr: "data-unplug-x-who-to-follow", match: ["who to follow", "you might like", "suggested", "people to follow"] },
-    { attr: "data-unplug-x-premium",       match: ["premium", "verified", "subscribe"] },
+    { attr: "data-unplug-x-trending",      titles: ["trending", "trends for you", "what's happening", "today's news", "news"] },
+    { attr: "data-unplug-x-who-to-follow", titles: ["who to follow", "you might like", "suggested", "suggested for you", "people to follow", "relevant people"] },
+    { attr: "data-unplug-x-premium",       titles: ["subscribe to premium", "upgrade to premium", "get verified", "premium"] },
   ];
+
+  function isTitle(text, title) {
+    return text === title || (title.includes(" ") && text.startsWith(title + " "));
+  }
+
+  // Text inside an account card, a post or a trend is content, not a title.
+  const NOT_A_TITLE = '[data-testid="UserCell"], article, [data-testid="trend"], [data-testid="tweet"]';
 
   function markSidebarModules() {
     const sidebar = document.querySelector('[data-testid="sidebarColumn"]');
@@ -74,23 +87,28 @@
     const news = sidebar.querySelector('[data-testid="news_sidebar"]');
     if (news) {
       const root = safeModuleRoot(news, sidebar);
-      if (root) root.setAttribute("data-unplug-x-trending", "true");
+      if (root && root.getAttribute("data-unplug-x-trending") !== "true") root.setAttribute("data-unplug-x-trending", "true");
     }
 
     // Module titles live in anything from an <h2 role="heading"> to a bare
-    // <span>, so check both, plus the aria-label X puts on the <aside>.
-    const candidates = sidebar.querySelectorAll(
-      'aside[aria-label], h1, h2, [role="heading"], [data-testid="sidebarColumn"] span'
-    );
+    // <span>, so check headings and leaf spans, plus the aria-label X puts
+    // on the <aside>.
+    const candidates = sidebar.querySelectorAll('aside[aria-label], h1, h2, [role="heading"], span');
     for (const el of candidates) {
+      if (el.localName === "span" && el.children.length) continue; // leaf spans only
+      if (el.localName !== "aside" && el.closest(NOT_A_TITLE)) continue;
       const label = el.getAttribute("aria-label");
-      const text = (label || el.textContent || "").trim().toLowerCase();
+      const text = (label || el.textContent || "")
+        .replace(/[\u2018\u2019]/g, "'")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
       if (!text || text.length > 60) continue;
 
       for (const mod of MODULE_TEXT) {
-        if (!mod.match.some((m) => text.includes(m))) continue;
-        const root = el.tagName === "ASIDE" ? el : safeModuleRoot(el.closest("aside, section") || el, sidebar);
-        if (root) root.setAttribute(mod.attr, "true");
+        if (!mod.titles.some((t) => isTitle(text, t))) continue;
+        const root = el.localName === "aside" ? el : safeModuleRoot(el.closest("aside, section") || el, sidebar);
+        if (root && root.getAttribute(mod.attr) !== "true") root.setAttribute(mod.attr, "true");
       }
     }
   }
@@ -159,7 +177,7 @@
     for (const el of document.querySelectorAll(
       '[data-testid="SideNav_NewTweet_Button"], a[href="/compose/post"], a[href="/compose/tweet"]'
     )) {
-      el.setAttribute("data-unplug-x-nav-post", "true");
+      if (el.getAttribute("data-unplug-x-nav-post") !== "true") el.setAttribute("data-unplug-x-nav-post", "true");
     }
 
     const nav = document.querySelector("nav");
@@ -176,27 +194,57 @@
         const byPath = href && mark.paths.some((p) => href === p || href.startsWith(p + "/"));
         if (!byLabel && !byPath) continue;
         const row = navRowRoot(item, nav);
-        if (row) row.setAttribute(mark.attr, "true");
+        if (row && row.getAttribute(mark.attr) !== "true") row.setAttribute(mark.attr, "true");
       }
     }
   }
 
   /* ── Mark replies on a post page ──────────────────────────────────── */
   //
-  // On a status page the first cell is the post itself; everything after
-  // it in the timeline is a reply.
+  // Everything below the post you opened is a reply. That post isn't
+  // always the first cell: when it is itself a reply, X shows the posts it
+  // answers above it - which the old "first cell" rule hid instead. So the
+  // open post is found by its id: the first cell that links to it (its
+  // timestamp, its photos) is the post itself.
+  //
+  // Until that cell is on screen there's no telling which cells sit below
+  // it, so nothing changes then. Hiding a reply too few beats hiding a post
+  // from the thread you came to read.
+
+  const REPLY_ATTR = "data-unplug-x-reply";
+  let replyPageUrl = null;
+
+  function linksToStatus(cell, id) {
+    const exact = new RegExp("/status/" + id + "(?:[/?#]|$)");
+    for (const a of cell.querySelectorAll('a[href*="/status/' + id + '"]')) {
+      if (exact.test(a.getAttribute("href") || "")) return true;
+    }
+    return false;
+  }
 
   function markReplies() {
-    if (!/^\/[^/]+\/status\//.test(location.pathname)) return;
+    const m = /^\/[^/]+\/status\/(\d+)/.exec(location.pathname);
+    const url = m ? location.pathname : null;
+    if (url !== replyPageUrl) {
+      // A new page: markers from the last one (X reuses its cells) go.
+      for (const el of document.querySelectorAll("[" + REPLY_ATTR + "]")) el.removeAttribute(REPLY_ATTR);
+      replyPageUrl = url;
+    }
+    if (!m) return;
+
     const cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
-    let seenOriginal = false;
-    for (const cell of cells) {
-      if (!seenOriginal) {
-        if (cell.querySelector('[data-testid="tweet"]')) seenOriginal = true;
-        continue;
-      }
-      if (!cell.hasAttribute("data-unplug-x-reply")) {
-        cell.setAttribute("data-unplug-x-reply", "true");
+    let focal = -1;
+    for (let i = 0; i < cells.length; i++) {
+      if (linksToStatus(cells[i], m[1])) { focal = i; break; }
+    }
+    if (focal === -1) return;
+
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      if (i > focal) {
+        if (cell.getAttribute(REPLY_ATTR) !== "true") cell.setAttribute(REPLY_ATTR, "true");
+      } else if (cell.hasAttribute(REPLY_ATTR)) {
+        cell.removeAttribute(REPLY_ATTR);
       }
     }
   }
@@ -214,7 +262,9 @@
 
   unplugStartSite({
     site: unplugSiteById("x"),
-    onApply: forceFollowingFeed,
+    onApply: () => forceFollowingFeed(),
     scan: scanAll,
+    // The For You tab rule in content/x.css only applies on the home timeline.
+    route: (path) => (path === "/home" ? "home" : ""),
   });
 })();

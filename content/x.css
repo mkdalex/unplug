@@ -14,8 +14,11 @@
    1. HIDE THE "FOR YOU" TAB
    The tablist has no per-tab testid, so match the tab by position and let
    JS-forced switching (xForceFollowing) handle where you actually land.
+   Scoped to the home timeline (content/x.js sets data-unplug-route="home"
+   on /home): profiles, search, Explore and Notifications use the same tab
+   markup, and their first tab used to vanish too.
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-xHideForYouTab="true"] [role="tablist"] [role="presentation"]:first-child {
+html[data-unplug-xHideForYouTab="true"][data-unplug-route="home"] [data-testid="primaryColumn"] [role="tablist"] [role="presentation"]:first-child {
   display: none !important;
 }
 
@@ -37,7 +40,7 @@ html[data-unplug-xGrayImages="true"] video {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   4. HIDE TRENDING / NEWS
+   3. HIDE TRENDING / NEWS
    X currently ships this as "Today's News" with a news_sidebar testid;
    older builds called it Trending / What's happening, hence both.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -49,7 +52,7 @@ html[data-unplug-xHideTrending="true"] [data-testid="trend"] {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   5. HIDE WHO TO FOLLOW
+   4. HIDE WHO TO FOLLOW
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHideWhoToFollow="true"] [data-unplug-x-who-to-follow="true"],
 html[data-unplug-xHideWhoToFollow="true"] aside[aria-label*="Who to follow" i],
@@ -58,7 +61,7 @@ html[data-unplug-xHideWhoToFollow="true"] [data-testid="sidebarColumn"] [data-te
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   6. HIDE PREMIUM / VERIFIED UPSELLS
+   5. HIDE PREMIUM / VERIFIED UPSELLS
    The upsell is an <aside aria-label="Subscribe to Premium"> - the label
    is the durable handle, the classes underneath are hashed.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -71,7 +74,7 @@ html[data-unplug-xHidePremiumNag="true"] [data-testid="super-upsell-UpsellCard"]
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   7. LEFT SIDEBAR — one rule per nav item
+   6. LEFT SIDEBAR — one rule per nav item
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHideNavHome="true"] [data-unplug-x-nav-home="true"],
 html[data-unplug-xHideNavExplore="true"] [data-unplug-x-nav-explore="true"],
@@ -102,7 +105,7 @@ html[data-unplug-xHideNavPost="true"] a[href="/compose/post"] {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   8. HIDE THE NOTIFICATION BADGE (the unread pip, not the nav item itself)
+   7. HIDE THE NOTIFICATION BADGE (the unread pip, not the nav item itself)
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHideNotifBadge="true"] [data-testid="pillLabel"],
 html[data-unplug-xHideNotifBadge="true"] [data-unplug-x-nav-notifs="true"] [aria-label*="unread" i] {
@@ -110,7 +113,7 @@ html[data-unplug-xHideNotifBadge="true"] [data-unplug-x-nav-notifs="true"] [aria
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   9. HIDE ENGAGEMENT METRICS (counts only - the buttons stay usable)
+   8. HIDE ENGAGEMENT METRICS (counts only - the buttons stay usable)
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHideMetrics="true"] [data-testid="like"] span,
 html[data-unplug-xHideMetrics="true"] [data-testid="unlike"] span,
@@ -123,7 +126,7 @@ html[data-unplug-xHideMetrics="true"] a[href$="/analytics"] {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   10. HIDE REPLIES ON A POST PAGE
+   9. HIDE REPLIES ON A POST PAGE
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHideReplies="true"] [data-unplug-x-reply="true"] {
   display: none !important;
