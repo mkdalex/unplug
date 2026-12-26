@@ -44,42 +44,28 @@ html[data-unplug-grayThumbnails="true"] ytd-compact-video-renderer #thumbnail {
    4. SHORTS
    ========================================================================== */
 
-/* Shorts shelf everywhere */
-html[data-unplug-hideShorts="true"] ytd-reel-shelf-renderer {
-  display: none !important;
-}
-
-/* Individual Shorts marked by our JS (data-unplug-is-short attribute) */
-html[data-unplug-hideShorts="true"] [data-unplug-is-short="true"] {
-  display: none !important;
-}
-
-/* Shorts tab in full sidebar nav */
-html[data-unplug-hideShorts="true"] ytd-guide-entry-renderer:has(a[title="Shorts"]),
-html[data-unplug-hideShorts="true"] ytd-guide-entry-renderer:has(a[href="/shorts"]),
-html[data-unplug-hideShorts="true"] ytd-guide-entry-renderer[aria-label="Shorts"] {
-  display: none !important;
-}
-
-/* Shorts tab in mini sidebar nav */
-html[data-unplug-hideShorts="true"] ytd-mini-guide-entry-renderer[aria-label="Shorts"],
-html[data-unplug-hideShorts="true"] ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
-html[data-unplug-hideShorts="true"] ytd-mini-guide-entry-renderer:has(a[href="/shorts"]) {
-  display: none !important;
-}
-
-/* Shorts in search results */
-html[data-unplug-hideShorts="true"] #container.ytd-search ytd-reel-shelf-renderer {
-  display: none !important;
-}
-
-/* Shorts grid shelf */
-html[data-unplug-hideShorts="true"] grid-shelf-view-model.ytGridShelfViewModelHostHasBottomButton {
-  display: none !important;
-}
-
-/* Shorts page itself */
+/* Shelves, tiles and pages YouTube itself labels as Shorts, plus tiles our
+   JS marked from a "SHORTS" badge */
+html[data-unplug-hideShorts="true"] ytd-reel-shelf-renderer,
+html[data-unplug-hideShorts="true"] ytd-rich-shelf-renderer[is-shorts],
+html[data-unplug-hideShorts="true"] [data-unplug-is-short="true"],
 html[data-unplug-hideShorts="true"] ytd-browse[page-subtype="shorts"] {
+  display: none !important;
+}
+
+/* Anything built around a link into the Shorts player: the shelves in search
+   results and feeds, and single Shorts mixed in among ordinary videos.
+   Keyed on the link rather than a "Shorts" heading, so it works in every
+   language and survives YouTube swapping one shelf component for another. */
+html[data-unplug-hideShorts="true"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html[data-unplug-hideShorts="true"] grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, a[href^="/shorts/"]),
+html[data-unplug-hideShorts="true"] :is(ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, yt-lockup-view-model):has(a[href^="/shorts/"]) {
+  display: none !important;
+}
+
+/* Shorts entry in the full and mini sidebar */
+html[data-unplug-hideShorts="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[href^="/shorts"], a[title="Shorts"]),
+html[data-unplug-hideShorts="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer)[aria-label="Shorts"] {
   display: none !important;
 }
 
@@ -87,22 +73,9 @@ html[data-unplug-hideShorts="true"] ytd-browse[page-subtype="shorts"] {
    5. EXPLORE / TRENDING
    ========================================================================== */
 
-/* Explore/Trending links in full sidebar */
-html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[href="/feed/explore"]),
-html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[href="/feed/trending"]),
-html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[title="Explore"]),
-html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer:has(a[title="Trending"]),
-html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer[aria-label="Explore"],
-html[data-unplug-hideExplore="true"] ytd-guide-entry-renderer[aria-label="Trending"] {
-  display: none !important;
-}
-
-/* Explore/Trending links in mini sidebar */
-html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer:has(a[href="/feed/explore"]),
-html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer[aria-label="Explore"],
-html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer[aria-label="Trending"],
-html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer:has(a[title="Explore"]),
-html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer:has(a[title="Trending"]) {
+/* Explore/Trending links in the full and mini sidebar */
+html[data-unplug-hideExplore="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[href="/feed/explore"], a[href="/feed/trending"], a[title="Explore"], a[title="Trending"]),
+html[data-unplug-hideExplore="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):is([aria-label="Explore"], [aria-label="Trending"]) {
   display: none !important;
 }
 
@@ -110,10 +83,8 @@ html[data-unplug-hideExplore="true"] ytd-mini-guide-entry-renderer:has(a[title="
    6. "YOU" BUTTON (sidebar nav)
    ========================================================================== */
 
-html[data-unplug-hideYouBtn="true"] ytd-guide-entry-renderer:has(a[title="You"]),
-html[data-unplug-hideYouBtn="true"] ytd-guide-entry-renderer:has(a[href="/feed/you"]),
-html[data-unplug-hideYouBtn="true"] ytd-mini-guide-entry-renderer[aria-label="You"],
-html[data-unplug-hideYouBtn="true"] ytd-mini-guide-entry-renderer:has(a[title="You"]) {
+html[data-unplug-hideYouBtn="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[href="/feed/you"], a[title="You"]),
+html[data-unplug-hideYouBtn="true"] ytd-mini-guide-entry-renderer[aria-label="You"] {
   display: none !important;
 }
 
@@ -274,6 +245,9 @@ html[data-unplug-hideEndCards="true"] button.ytp-button.ytp-cards-button {
    23. AUTOPLAY
    ========================================================================== */
 
+/* The JS switches autoplay off first (content/unplug.js); this hides the
+   whole switch, not just its inner track, so no empty button is left behind. */
+html[data-unplug-hideAutoplay="true"] button.ytp-autonav-toggle,
 html[data-unplug-hideAutoplay="true"] .ytp-autonav-toggle-button-container {
   display: none !important;
 }

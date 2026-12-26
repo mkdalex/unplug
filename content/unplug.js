@@ -4,8 +4,9 @@
  * lib/site-runtime.js mirrors the settings onto data-unplug-* attributes on
  * <html>, which content/unplug.css keys off. This script adds what CSS can't
  * do on its own:
- * - Mark Shorts in the feed (YouTube doesn't give them a simple CSS class)
+ * - Mark Shorts that only a badge identifies
  * - Redirect /shorts/ links to the normal player
+ * - Switch autoplay off (hiding its switch alone left it on)
  * - Score titles for the clickbait filter
  */
 
@@ -21,24 +22,45 @@
   // swipe-to-next-video feed wrapped around it.
   function redirectShortsUrl() {
     if (!unplugIsOn("hideShorts")) return;
+    // Same origin as the page, so m.youtube.com stays on mobile.
     const idMatch = location.pathname.match(/^\/shorts\/([^/?]+)/);
     if (idMatch) {
-      location.replace("https://www.youtube.com/watch?v=" + idMatch[1]);
+      location.replace(location.origin + "/watch?v=" + encodeURIComponent(idMatch[1]));
       return;
     }
     if (/^\/shorts\/?$/.test(location.pathname)) {
-      location.replace("https://www.youtube.com/");
+      location.replace(location.origin + "/");
     }
+  }
+
+  // Hiding the autoplay switch used to be all "Autoplay" did, so the next
+  // video still started on its own - just with no visible way to stop it.
+  // This flips YouTube's own toggle off, which it then remembers, and the
+  // CSS hides the switch. Turning the setting off again shows the switch but
+  // leaves autoplay off; switching it back on is one click.
+  let lastAutoplayClick = 0;
+
+  function disableAutoplay() {
+    if (!unplugIsOn("hideAutoplay") || location.pathname !== "/watch") return;
+    const toggle = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]');
+    if (!toggle) return;
+    const now = Date.now();
+    if (now - lastAutoplayClick < 2000) return; // let the player catch up
+    lastAutoplayClick = now;
+    (toggle.closest("button") || toggle).click();
   }
 
   // Cached channel reputation scores (loaded once, updated in memory)
   let channelScores = null;
   let channelScoresDirty = false;
+  // Videos already counted towards their channel's average this page load,
+  // so re-scans (a sensitivity change, a re-render) don't count them twice.
+  const countedVideos = new Set();
 
   function loadChannelScores() {
     if (channelScores !== null) return Promise.resolve();
     return browser.storage.local.get({ _channelScores: {} }).then((data) => {
-      channelScores = data._channelScores || {};
+      channelScores = clickbaitChannelTable(data._channelScores);
     });
   }
 
@@ -51,18 +73,37 @@
   // Save channel scores periodically (every 10 seconds if dirty)
   setInterval(saveChannelScores, 10000);
 
-  // Helper: find thumbnail <img> within a renderer
-  function getThumbnailImg(renderer) {
-    return renderer.querySelector("yt-thumbnail-view-model img")
-        || renderer.querySelector("ytd-thumbnail img")
-        || renderer.querySelector("#thumbnail img");
+  // Every kind of video tile YouTube currently renders. yt-lockup-view-model
+  // is the newer one - the whole "Up next" column is built from it - and it
+  // also appears inside the older wrappers, where the wrapper is scanned.
+  const VIDEO_TILES = "ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer";
+  const ALL_TILES = VIDEO_TILES + ", yt-lockup-view-model";
+
+  function getVideoId(renderer) {
+    const a = renderer.querySelector('a[href*="watch?v="], a[href^="/shorts/"]');
+    if (!a) return null;
+    const href = a.getAttribute("href") || "";
+    const m = /[?&]v=([\w-]{6,})/.exec(href) || /^\/shorts\/([\w-]{6,})/.exec(href);
+    return m ? m[1] : null;
   }
 
-  // Helper: find channel name within a renderer
+  // The loaded thumbnail if there is one (usually already cached), otherwise
+  // the small standard thumbnail for the id - lazy tiles have no src yet.
+  function getThumbnailUrl(renderer, videoId) {
+    const img = renderer.querySelector("yt-thumbnail-view-model img, ytd-thumbnail img, #thumbnail img");
+    const src = img && (img.currentSrc || img.src);
+    if (src && /^https:\/\/i\d*\.ytimg\.com\//.test(src)) return src;
+    return videoId ? "https://i.ytimg.com/vi/" + videoId + "/mqdefault.jpg" : null;
+  }
+
+  // #text, not the whole #channel-name: that also holds a tooltip copy, which
+  // doubled every name ("Name\n\n Name").
   function getChannelName(renderer) {
-    const el = renderer.querySelector("#channel-name")
-            || renderer.querySelector("ytd-channel-name-renderer #text");
-    return el ? el.textContent.trim() : null;
+    const el =
+      renderer.querySelector("#channel-name #text, ytd-channel-name #text") ||
+      renderer.querySelector('[class*="ContentMetadataViewModelMetadataText"], .yt-content-metadata-view-model__metadata-text');
+    const name = el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+    return name ? name.slice(0, 100) : null;
   }
 
   function clearClickbaitMarks() {
@@ -84,60 +125,56 @@
 
     // Ensure channel scores are loaded
     loadChannelScores().then(() => {
-      const renderers = document.querySelectorAll([
-        "ytd-rich-item-renderer",
-        "ytd-video-renderer",
-        "ytd-grid-video-renderer",
-        "ytd-compact-video-renderer",
-      ].join(", "));
-
-      for (const renderer of renderers) {
+      for (const renderer of document.querySelectorAll(ALL_TILES)) {
         if (renderer.hasAttribute("data-unplug-clickbait-scanned")) continue;
+        // A lockup inside an older wrapper is handled through the wrapper.
+        if (renderer.localName === "yt-lockup-view-model" && renderer.parentElement &&
+            renderer.parentElement.closest(VIDEO_TILES)) continue;
 
-        const titleEl = renderer.querySelector("#video-title, #video-title-link, h3 a");
+        const titleEl = renderer.querySelector("#video-title, #video-title-link, h3 a, h3");
         if (!titleEl) continue;
 
-        const title = (titleEl.textContent || titleEl.getAttribute("title") || "").trim();
+        const title = (titleEl.getAttribute("title") || titleEl.textContent || "").replace(/\s+/g, " ").trim();
         if (!title) continue;
 
         // Only mark as scanned once we have a real title to score
         renderer.setAttribute("data-unplug-clickbait-scanned", "true");
 
-        // Title score
         const titleScore = scoreClickbait(title);
+        const videoId = getVideoId(renderer);
 
-        // Channel reputation bonus
+        // Channel reputation: the bonus from what we've seen before, then
+        // this video added to the running average (once per page load).
         const channel = getChannelName(renderer);
         const channelBonus = getChannelBonus(channel, channelScores);
-
-        // Update channel's running average with the title score
-        updateChannelScore(channel, titleScore, channelScores);
-        channelScoresDirty = true;
+        if (channel && (!videoId || !countedVideos.has(videoId))) {
+          if (videoId) countedVideos.add(videoId);
+          updateChannelScore(channel, titleScore, channelScores);
+          channelScoresDirty = true;
+        }
 
         const combinedScore = titleScore + channelBonus;
-
-        // Mark immediately based on title + channel
         if (combinedScore >= threshold) {
           renderer.setAttribute("data-unplug-clickbait", "true");
+          continue;
         }
 
-        // Thumbnail analysis (async) - can upgrade a video to clickbait
-        const thumbImg = getThumbnailImg(renderer);
-        if (thumbImg && thumbImg.src) {
-          scoreThumbnail(thumbImg.src).then((thumbScore) => {
-            if (thumbScore > 0 && !renderer.hasAttribute("data-unplug-clickbait")) {
-              const totalScore = combinedScore + thumbScore;
-              if (totalScore >= threshold) {
-                renderer.setAttribute("data-unplug-clickbait", "true");
-              }
-            }
-          });
-        }
+        // Thumbnail analysis (async) can still tip a borderline video over.
+        const thumbUrl = getThumbnailUrl(renderer, videoId);
+        if (!thumbUrl) continue;
+        scoreThumbnail(thumbUrl).then((thumbScore) => {
+          if (thumbScore <= 0 || !unplugIsOn("clickbaitFilter")) return;
+          if (!renderer.hasAttribute("data-unplug-clickbait-scanned")) return; // re-scan started since
+          if (combinedScore + thumbScore >= threshold) {
+            renderer.setAttribute("data-unplug-clickbait", "true");
+          }
+        });
       }
     });
   }
 
-  // Mark Shorts in the feed so CSS can hide them.
+  // Marks Shorts that only a "SHORTS" badge or a "Shorts" heading identifies.
+  // Anything that links to /shorts/ is hidden by CSS alone (content/unplug.css).
   function markShorts() {
     const shortsBadges = document.querySelectorAll(
       'ytd-thumbnail-overlay-time-status-renderer[overlay-style="SHORTS"]'
@@ -163,24 +200,6 @@
       }
     }
 
-    // Search results render Shorts shelves with a newer "view model"
-    // component (grid-shelf-view-model) instead of ytd-rich-shelf-renderer.
-    // Confirmed via live DOM inspection: its header is a plain <h2> reading
-    // "Shorts" (grid-shelf-view-model > yt-shelf-header-view-model > ... >
-    // h2.ytShelfHeaderLayoutTitle > span). Checked alongside the legacy
-    // badge in case some instances still carry it.
-    const gridShelves = document.querySelectorAll("grid-shelf-view-model");
-    for (const shelf of gridShelves) {
-      if (shelf.hasAttribute("data-unplug-is-short")) continue;
-      const heading = shelf.querySelector("h2");
-      const hasShortsHeading = heading && heading.textContent.trim() === "Shorts";
-      const hasShortsBadge = shelf.querySelector(
-        'ytd-thumbnail-overlay-time-status-renderer[overlay-style="SHORTS"]'
-      );
-      if (hasShortsHeading || hasShortsBadge) {
-        shelf.setAttribute("data-unplug-is-short", "true");
-      }
-    }
   }
 
   // YouTube is a SPA - a Shorts link clicked inside the app never reloads
@@ -191,6 +210,7 @@
     site: unplugSiteById("youtube"),
     onApply(changed) {
       redirectShortsUrl();
+      disableAutoplay();
       // Re-scan from scratch when the filter or its sensitivity changes.
       if (changed && (changed.includes("clickbaitFilter") || changed.includes("clickbaitSensitivity"))) {
         clearClickbaitMarks();
@@ -199,6 +219,7 @@
     },
     scan() {
       markShorts();
+      disableAutoplay();
       scanClickbait();
     },
   });
