@@ -2,7 +2,7 @@
 
 Built with Claude :)
 
-A browser extension (Chrome, Edge, Firefox) that removes distracting and addictive elements from YouTube, Reddit, and X. Take back control of your attention.
+A browser extension (Chrome, Edge, Firefox) that removes distracting and addictive elements from YouTube, Reddit, X, and LinkedIn. Take back control of your attention.
 
 ## Why Unplug?
 
@@ -14,7 +14,7 @@ Pair it with an ad blocker like [uBlock Origin](https://addons.mozilla.org/en-US
 
 ## What It Does
 
-Unplug gives you granular control over which UI elements appear on YouTube, Reddit, and X. Toggle off the parts you don't want — recommendations, shorts, comments, trending, engagement buttons — and keep the parts you actually use.
+Unplug gives you granular control over which UI elements appear on YouTube, Reddit, X, and LinkedIn. Toggle off the parts you don't want — recommendations, shorts, comments, trending, engagement buttons — and keep the parts you actually use.
 
 ## Features
 
@@ -77,6 +77,32 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 | **Notification Badge** | Hides the unread count pip without hiding the Notifications item itself |
 | **Grayscale Images** | Strips color from post images |
 
+### LinkedIn
+
+| Feature | What It Does |
+|---------|-------------|
+| **Always Sort Feed by Recent** | Switches the feed off LinkedIn's algorithmic "Top" ranking and onto Recent, then keeps it there — LinkedIn quietly puts you back otherwise. Turn it off to browse Top. |
+| **Posts Resurfaced by Reactions** | Hides posts that only reached you because someone in your network liked or commented on them ("Jane Doe likes this"). Genuine reposts are left alone. |
+| **Promoted Posts** | Removes sponsored posts from the feed |
+| **Suggested Posts** | Removes algorithmically injected "suggested" content |
+| **Whole Home Feed** | Hides the feed entirely, leaving search, jobs and messaging |
+| **"Start a Post" Box** | Hides the composer at the top of the feed |
+| **LinkedIn News** | Removes the "Today's top news" module from the right rail |
+| **Add to Your Feed** | Removes follow and page suggestions |
+| **Premium Upsells** | Hides Premium nags in the sidebar, plus the "Try Premium" nav button |
+| **Sidebar Ads** | Removes the right-rail ad units |
+| **Games** | Hides the Queens / Pinpoint / Tango puzzle shelf |
+| **Profile Card & View Stats** | Hides the left-rail profile summary and the "X profile views" counter |
+| **Nav Bar** | One toggle hides every nav destination, or expand it to pick individually: Home, My Network, Jobs, Messaging, Notifications, Me, For Business |
+| **Notification Badges** | Hides the red unread count pips without hiding the nav items |
+| **Reaction & Comment Counts** | Hides the numbers, leaving the buttons usable |
+| **Like / Comment / Repost Bar** | Hides the action bar under posts |
+| **Comments** | Hides comment sections |
+| **Messaging Bubble** | Removes the chat overlay pinned to the bottom-right |
+
+Jobs and Messaging are left alone by default — only the algorithmic and
+dopamine layer is switched on out of the box.
+
 ### General
 
 - **Custom Element Picker** — click "Point at something to hide it," then click anything on the page to hide it permanently, for anything the built-in toggles don't cover. Supports widening/narrowing the selection, renaming, pausing without deleting, and a hover preview that shows you what a saved rule actually targets.
@@ -107,14 +133,14 @@ Unplug is Manifest V3 and runs on Chrome, Edge, and Firefox 140+.
 
 ## Early Development
 
-This is an early version. The extension works well on YouTube, Reddit, and X but there's more to come.
+This is an early version. The extension works well on YouTube, Reddit, X, and LinkedIn but there's more to come.
 
 ### Planned
 - **More sites** — Instagram, TikTok web, and other attention-hungry platforms
 - Additional toggles for existing sites as they update their UI
 
 ### Known Limitations
-- These sites change their DOM frequently — some selectors may break and need updating. X is the most volatile of the three
+- These sites change their DOM frequently — some selectors may break and need updating. X is the most volatile of the four
 - Temporary add-on installs don't persist across browser restarts (use AMO version once approved)
 - Desktop only — not designed for mobile browsers
 

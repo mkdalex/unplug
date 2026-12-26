@@ -1,0 +1,218 @@
+/**
+ * Unplug - LinkedIn CSS Rules
+ *
+ * LinkedIn is mid-migration to a server-driven UI build whose class names are
+ * CSS-module hashes ("_005955e4") that change every deploy - so on that build
+ * nothing here matches a class at all. Rules come in pairs: a marker set by
+ * content/linkedin.js from a durable handle, plus the old build's semantic
+ * class name for accounts that haven't been migrated yet.
+ *
+ * Anything CSS can't identify on its own (promoted posts, reaction-resurfaced
+ * posts, nav rows, sidebar modules) is found by content/linkedin.js and
+ * tagged with a data-unplug-li-* marker, which is what gets matched here.
+ *
+ * Pattern:
+ *   html[data-unplug-<settingKey>="true"]  →  setting is ON
+ *   [data-unplug-li-<marker>="true"]       →  JS-marked element
+ *
+ * The grayscale rules deliberately carry no :empty guard, unlike X's. X needed
+ * it because a filter makes an element a containing block and X's image grid
+ * is absolutely positioned. Whether the new LinkedIn build has the same shape
+ * is unverified - if grayscale ever makes an image vanish rather than go grey,
+ * that is the first thing to check.
+ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   1. ALWAYS SORT FEED BY RECENT
+   No CSS - this one is a behaviour. content/linkedin.js switches the feed's
+   sort control off "Top". Hiding something wouldn't help: the complaint is
+   where LinkedIn puts you, not that the control exists.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════════════════════
+   2. POSTS RESURFACED BY REACTIONS
+   "Jane Doe likes this" - a stranger's post in your feed because someone in
+   your network tapped a reaction. Genuine reposts are left alone.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideReactionPosts="true"] [data-unplug-li-reaction="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   3. PROMOTED POSTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHidePromoted="true"] [data-unplug-li-promoted="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   4. SUGGESTED POSTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideSuggested="true"] [data-unplug-li-suggested="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   5. WHOLE HOME FEED
+   Keyed off the JS marker, not the scroll container directly - LinkedIn
+   reuses that container for search results and notifications.
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideFeed="true"] [data-unplug-li-feed="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   6. "START A POST" BOX
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideComposer="true"] [data-unplug-li-composer="true"],
+html[data-unplug-linkedinHideComposer="true"] [class*="share-box-feed-entry"],
+html[data-unplug-linkedinHideComposer="true"] [class*="share-creation-state"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   7. GRAYSCALE IMAGES
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinGrayImages="true"] [data-unplug-li-post="true"] img,
+html[data-unplug-linkedinGrayImages="true"] [data-unplug-li-post="true"] video,
+html[data-unplug-linkedinGrayImages="true"] [class*="feed-shared-update-v2"] img,
+html[data-unplug-linkedinGrayImages="true"] [class*="feed-shared-update-v2"] video,
+html[data-unplug-linkedinGrayImages="true"] [class*="update-components-image"] img,
+html[data-unplug-linkedinGrayImages="true"] [class*="update-components-linkedin-video"] video,
+html[data-unplug-linkedinGrayImages="true"] [data-id^="urn:li:activity"] img,
+html[data-unplug-linkedinGrayImages="true"] [data-id^="urn:li:activity"] video {
+  filter: grayscale(100%) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   8. LINKEDIN NEWS ("Today's top news" in the right rail)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideNews="true"] [data-unplug-li-news="true"],
+html[data-unplug-linkedinHideNews="true"] #feed-news-module,
+html[data-unplug-linkedinHideNews="true"] [class*="news-module"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   9. ADD TO YOUR FEED (follow suggestions)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideDiscover="true"] [data-unplug-li-discover="true"],
+html[data-unplug-linkedinHideDiscover="true"] [class*="discover-module"],
+html[data-unplug-linkedinHideDiscover="true"] [class*="discovery-module"],
+html[data-unplug-linkedinHideDiscover="true"] [data-view-name*="discovery"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   10. PREMIUM UPSELLS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHidePremiumNag="true"] [data-unplug-li-premium="true"],
+html[data-unplug-linkedinHidePremiumNag="true"] [class*="premium-upsell"],
+html[data-unplug-linkedinHidePremiumNag="true"] [class*="premium-cta"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   11. SIDEBAR ADS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideAds="true"] [data-unplug-li-ad="true"],
+html[data-unplug-linkedinHideAds="true"] iframe[title="advertisement" i],
+html[data-unplug-linkedinHideAds="true"] [class*="ad-banner"],
+html[data-unplug-linkedinHideAds="true"] [class*="ads-container"],
+html[data-unplug-linkedinHideAds="true"] [class*="ad-unit"],
+html[data-unplug-linkedinHideAds="true"] [data-view-name*="ad-banner"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   12. GAMES (Queens, Pinpoint, Tango — LinkedIn's puzzle shelf)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideGames="true"] [data-unplug-li-games="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   13. PROFILE CARD (left rail)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideProfileCard="true"] [data-unplug-li-profilecard="true"],
+html[data-unplug-linkedinHideProfileCard="true"] [class*="feed-identity-module"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   14. PROFILE VIEW STATS ("X profile views", "Y post impressions")
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideProfileStats="true"] a[href*="/me/profile-views"],
+html[data-unplug-linkedinHideProfileStats="true"] [class*="identity-module__stats"],
+html[data-unplug-linkedinHideProfileStats="true"] [class*="feed-identity-module__stats"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   15. TRY PREMIUM BUTTON (in the nav bar)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHidePremiumBtn="true"] [data-unplug-li-nav-premium="true"],
+html[data-unplug-linkedinHidePremiumBtn="true"] [data-testid="primary-nav"] a[href*="/premium"],
+html[data-unplug-linkedinHidePremiumBtn="true"] #global-nav a[href*="/premium"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   16. NOTIFICATION BADGES (the red count pips, not the nav items)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideNotifBadges="true"] [data-unplug-li-badge="true"],
+html[data-unplug-linkedinHideNotifBadges="true"] [class*="notification-badge"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   17. NAV BAR — one rule per item
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideNavHome="true"] [data-unplug-li-nav-home="true"],
+html[data-unplug-linkedinHideNavNetwork="true"] [data-unplug-li-nav-network="true"],
+html[data-unplug-linkedinHideNavJobs="true"] [data-unplug-li-nav-jobs="true"],
+html[data-unplug-linkedinHideNavMessaging="true"] [data-unplug-li-nav-messaging="true"],
+html[data-unplug-linkedinHideNavNotifs="true"] [data-unplug-li-nav-notifs="true"],
+html[data-unplug-linkedinHideNavMe="true"] [data-unplug-li-nav-me="true"],
+html[data-unplug-linkedinHideNavBusiness="true"] [data-unplug-li-nav-business="true"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   18. REACTION & COMMENT COUNTS (numbers only — buttons stay usable)
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideMetrics="true"] [data-unplug-li-count="true"],
+html[data-unplug-linkedinHideMetrics="true"] [class*="social-details-social-counts"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   19. LIKE / COMMENT / REPOST BAR
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideReactionBar="true"] [data-unplug-li-actionbar="true"],
+html[data-unplug-linkedinHideReactionBar="true"] [class*="feed-shared-social-action-bar"],
+html[data-unplug-linkedinHideReactionBar="true"] [class*="social-actions-bar"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   20. COMMENTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideComments="true"] [id*=":li:comment:"],
+html[data-unplug-linkedinHideComments="true"] [class*="comments-comments-list"],
+html[data-unplug-linkedinHideComments="true"] [class*="comments-container"],
+html[data-unplug-linkedinHideComments="true"] [class*="social-details-social-activity"] {
+  display: none !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   21. MESSAGING BUBBLE (the chat overlay pinned bottom-right)
+   ══════════════════════════════════════════════════════════════════════════ */
+/* No marker is set for this on the new build: the bubble has never appeared in
+   any markup I could check, and a guessed climb risks hiding the wrong element
+   rather than merely doing nothing. #msg-overlay still covers the old build,
+   and liveness detection hides the chip where neither matches. */
+html[data-unplug-linkedinHideMsgOverlay="true"] #msg-overlay,
+html[data-unplug-linkedinHideMsgOverlay="true"] [class*="msg-overlay-list-bubble"] {
+  display: none !important;
+}

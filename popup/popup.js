@@ -66,6 +66,27 @@
       ],
       note: "X renames its internals often — if a chip stops working, the picker still will.",
     },
+    {
+      id: "linkedin",
+      label: "LinkedIn",
+      settings: LINKEDIN_SETTINGS,
+      getDefaults: getLinkedInDefaults,
+      disabledKey: "_linkedinAllDisabled",
+      savedKey: "_linkedinSavedSettings",
+      // Zones rather than groups: LinkedIn's toggles map cleanly onto page
+      // geometry, so the popup can draw a wireframe and let you click the
+      // region you mean. The other three sites keep the grouped list - their
+      // categories were written as loose groupings, not spatial claims, and
+      // presenting those as a map would tell you things that aren't true.
+      zones: [
+        { id: "top", label: "Top bar", area: "top", categories: ["Nav Bar"] },
+        { id: "left", label: "Left sidebar", area: "left", categories: ["Left Sidebar"] },
+        { id: "main", label: "Main area", area: "main", categories: ["Feed", "Post Page"] },
+        { id: "right", label: "Right sidebar", area: "right", categories: ["Right Sidebar"] },
+        { id: "nags", label: "Popups", area: "below", categories: ["Distractions"] },
+      ],
+      note: "Jobs and Messaging stay put unless you turn them off — only the algorithmic layer goes by default.",
+    },
   ];
 
   // Chip labels are read at a glance, so they're shorter than the row labels.
@@ -95,6 +116,20 @@
     xHideNavHistory: "History", xHideNavCreator: "Creator Studio", xHideNavPremium: "Premium",
     xHideNavCommunities: "Communities", xHideNavBookmarks: "Bookmarks",
     xHideNavProfile: "Profile", xHideNavMore: "More", xHideNavPost: "Post button",
+    linkedinSortRecent: "Sort by Recent", linkedinHideReactionPosts: "\"Liked this\" posts",
+    linkedinHidePromoted: "Promoted posts", linkedinHideSuggested: "Suggested posts",
+    linkedinHideFeed: "Home feed", linkedinHideComposer: "Post box",
+    linkedinGrayImages: "Grayscale images", linkedinHideNews: "LinkedIn News",
+    linkedinHideDiscover: "Add to your feed", linkedinHidePremiumNag: "Premium upsells",
+    linkedinHideAds: "Sidebar ads", linkedinHideGames: "Games",
+    linkedinHideProfileCard: "Profile card", linkedinHideProfileStats: "Profile stats",
+    linkedinHidePremiumBtn: "Try Premium", linkedinHideNotifBadges: "Notification badges",
+    linkedinHideNavHome: "Home", linkedinHideNavNetwork: "My Network",
+    linkedinHideNavJobs: "Jobs", linkedinHideNavMessaging: "Messaging",
+    linkedinHideNavNotifs: "Notifications", linkedinHideNavMe: "Me",
+    linkedinHideNavBusiness: "For Business", linkedinHideMetrics: "Reaction counts",
+    linkedinHideReactionBar: "Reaction bar", linkedinHideComments: "Comments",
+    linkedinHideMsgOverlay: "Messaging bubble",
   };
 
   // Settings that only make sense together get one chip with an n/total badge.
@@ -116,6 +151,18 @@
         "xHideNavGrok", "xHideNavHistory", "xHideNavCreator", "xHideNavPremium",
         "xHideNavCommunities", "xHideNavBookmarks", "xHideNavProfile",
         "xHideNavMore", "xHideNavPost",
+      ],
+    },
+    {
+      id: "linkedinNav",
+      label: "Whole nav bar",
+      siteId: "linkedin",
+      // Destinations only. "Try Premium" is left out on purpose - it's a nag
+      // that's off by default, not somewhere you were trying to go.
+      keys: [
+        "linkedinHideNavHome", "linkedinHideNavNetwork", "linkedinHideNavJobs",
+        "linkedinHideNavMessaging", "linkedinHideNavNotifs", "linkedinHideNavMe",
+        "linkedinHideNavBusiness",
       ],
     },
   ];
@@ -145,6 +192,23 @@
     xHideNavNotifs: 4, xHideNavChat: 5, xHideNavGrok: 6, xHideNavHistory: 7,
     xHideNavCreator: 8, xHideNavPremium: 9, xHideNavCommunities: 10,
     xHideNavBookmarks: 11, xHideNavProfile: 12, xHideNavMore: 13, xHideNavPost: 14,
+
+    // Main area.
+    linkedinSortRecent: 0, linkedinHideReactionPosts: 1, linkedinHidePromoted: 2,
+    linkedinHideSuggested: 3, linkedinHideComposer: 4, linkedinGrayImages: 5,
+    linkedinHideMetrics: 6, linkedinHideReactionBar: 7, linkedinHideComments: 8,
+    linkedinHideFeed: 9,
+    // Right sidebar.
+    linkedinHideNews: 0, linkedinHideDiscover: 1, linkedinHideAds: 2, linkedinHideGames: 3,
+    // Left sidebar.
+    linkedinHidePremiumNag: 0, linkedinHideProfileCard: 1, linkedinHideProfileStats: 2,
+    // Nav bar: the bulk toggle first, then items as the bar reads left to right.
+    linkedinNav: 0, linkedinHidePremiumBtn: 1, linkedinHideNotifBadges: 2,
+    linkedinHideNavHome: 3, linkedinHideNavNetwork: 4, linkedinHideNavJobs: 5,
+    linkedinHideNavMessaging: 6, linkedinHideNavNotifs: 7, linkedinHideNavMe: 8,
+    linkedinHideNavBusiness: 9,
+    // Popups.
+    linkedinHideMsgOverlay: 0,
   };
   const priorityOf = (key) => (key in PRIORITY ? PRIORITY[key] : 999);
 
@@ -156,12 +220,21 @@
       "including if you click For You yourself. Turn this off to browse For You.",
     xHideForYouTab: "Only hides the tab. Use \"Always Stay on Following\" to actually switch feeds.",
     clickbaitFilter: "Scores video titles and dims the worst offenders. Tap the badge to change sensitivity.",
+    linkedinSortRecent:
+      "Switches the feed off LinkedIn's algorithmic \"Top\" sort and onto Recent. " +
+      "It keeps enforcing this, so picking Top yourself won't stick - turn this off first.",
+    linkedinHideReactionPosts:
+      "Hides posts that only reached you because someone in your network reacted to them " +
+      "(\"Jane Doe likes this\"). Real reposts are left alone.",
   };
 
   // Grayscale/clickbait-filter aren't simple remove-it toggles - they're
   // an analysis/visual-treatment feature, so they get their own color to
   // read as a different kind of thing, not just another block switch.
-  const FEATURE_KEYS = new Set(["grayThumbnails", "clickbaitFilter", "redditGrayThumbnails"]);
+  const FEATURE_KEYS = new Set([
+    "grayThumbnails", "clickbaitFilter", "redditGrayThumbnails",
+    "xGrayImages", "linkedinGrayImages",
+  ]);
 
   // clickbaitSensitivity rides on its parent chip as a tappable badge.
   const SELECT_ON = { clickbaitFilter: "clickbaitSensitivity" };
@@ -171,13 +244,94 @@
   let settings = {};
   let allDisabled = false;
 
-  // "YouTube, Reddit, and X" - built from SITES so adding a site doesn't
+  // "YouTube, Reddit, X, and LinkedIn" - built from SITES so adding a site doesn't
   // leave a hardcoded sentence behind saying otherwise.
   function siteListText(conjunction) {
     const labels = SITES.map((s) => s.label);
     if (labels.length === 1) return labels[0];
     if (labels.length === 2) return labels.join(" " + conjunction + " ");
     return labels.slice(0, -1).join(", ") + ", " + conjunction + " " + labels[labels.length - 1];
+  }
+
+  /* ── Zones (LinkedIn) ────────────────────── */
+  //
+  // "That thing on the right" is how people describe what they want gone, so
+  // for LinkedIn the popup draws a rough wireframe of the page and clicking a
+  // region shows just that region's chips.
+  //
+  // `area` places a box in the wireframe: a thin band on top, a
+  // left/main/right row beneath, then a thin band under that. Only sites whose
+  // categories genuinely describe page geometry get this treatment.
+
+  let zoneChoice = null; // {siteId: zoneId} once the user has picked one
+
+  function zoneSettings(site, zone) {
+    return site.settings.filter(
+      (x) => x.type !== "select" && zone.categories.includes(x.category)
+    );
+  }
+
+  // The middle column, not whichever zone is declared first - the feed is what
+  // nearly everyone opened the popup to deal with.
+  function defaultZoneId(site) {
+    const main = site.zones.find((z) => z.area === "main");
+    return (main || site.zones[0]).id;
+  }
+
+  function currentZone(site) {
+    const picked = zoneChoice && zoneChoice[site.id];
+    const id = picked && site.zones.some((z) => z.id === picked) ? picked : defaultZoneId(site);
+    return site.zones.find((z) => z.id === id) || site.zones[0];
+  }
+
+  function selectZone(site, zoneId) {
+    zoneChoice = zoneChoice || {};
+    zoneChoice[site.id] = zoneId;
+    browser.storage.local.set({ _zoneChoice: zoneChoice });
+    renderSite();
+  }
+
+  const ZONE_ROWS = [["top"], ["left", "main", "right"], ["below"]];
+
+  function buildZoneMap(site) {
+    const map = document.createElement("div");
+    map.className = "zonemap";
+    const selected = currentZone(site).id;
+
+    for (const areas of ZONE_ROWS) {
+      const zones = site.zones.filter((z) => areas.includes(z.area));
+      if (!zones.length) continue;
+
+      const row = document.createElement("div");
+      row.className = "zone-row";
+      if (areas.length > 1) row.classList.add("zone-row-mid");
+
+      for (const zone of zones) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "zone zone-" + zone.area + (zone.id === selected ? " sel" : "");
+        btn.dataset.zone = zone.id;
+        btn.setAttribute("aria-pressed", String(zone.id === selected));
+
+        const label = document.createElement("span");
+        label.className = "zone-label";
+        label.textContent = zone.label;
+
+        // Just the number: the word "hidden" five times over made every box
+        // taller to say the same thing.
+        const num = document.createElement("span");
+        num.className = "zone-n";
+        const on = zoneSettings(site, zone).filter((x) => val(x.key)).length;
+        num.textContent = on ? String(on) : "";
+        num.setAttribute("aria-label", on + " hidden in " + zone.label);
+
+        btn.append(label, num);
+        btn.addEventListener("click", () => selectZone(site, zone.id));
+        row.appendChild(btn);
+      }
+      map.appendChild(row);
+    }
+    return map;
   }
 
   const shortLabel = (s) => SHORT[s.key] || s.label;
@@ -411,6 +565,14 @@
       const on = keys.filter((k) => val(k)).length;
       wrap.querySelector(".group-count").textContent = on + " of " + keys.length + " hidden";
     }
+    for (const btn of body.querySelectorAll(".zone[data-zone]")) {
+      const zone = activeSite.zones.find((z) => z.id === btn.dataset.zone);
+      if (!zone) continue;
+      const on = zoneSettings(activeSite, zone).filter((x) => val(x.key)).length;
+      const num = btn.querySelector(".zone-n");
+      num.textContent = on ? String(on) : "";
+      num.setAttribute("aria-label", on + " hidden in " + zone.label);
+    }
     barTitle.textContent = hiddenCount(activeSite) + " hidden on " + activeSite.label;
     toggleAllBtn.textContent = allDisabled ? "Put it back" : "Show everything again";
     toggleAllBtn.classList.toggle("active", allDisabled);
@@ -632,7 +794,15 @@
       : "Take back your attention.";
     body.classList.toggle("disabled", allDisabled);
 
-    for (const group of activeSite.groups) body.appendChild(buildGroup(activeSite, group));
+    if (activeSite.zones) {
+      // One region at a time, chosen from the map. buildGroup is reused as-is
+      // by handing it a zone shaped like a group.
+      body.appendChild(buildZoneMap(activeSite));
+      const zone = currentZone(activeSite);
+      body.appendChild(buildGroup(activeSite, { name: zone.label, categories: zone.categories }));
+    } else {
+      for (const group of activeSite.groups) body.appendChild(buildGroup(activeSite, group));
+    }
 
     if (activeSite.note) {
       const note = document.createElement("p");
@@ -694,8 +864,13 @@
     const keys = Object.assign({}, site.getDefaults(), {
       [site.disabledKey]: false,
       [site.savedKey]: null,
+      _zoneChoice: null,
     });
     return browser.storage.local.get(keys).then((data) => {
+      zoneChoice = data._zoneChoice || null;
+      // Kept out of `settings`, which holds setting keys only - export reads
+      // from there and this is UI state, not configuration.
+      delete data._zoneChoice;
       settings = data;
       allDisabled = !!data[site.disabledKey];
       return data;
@@ -836,6 +1011,7 @@
         if (url.includes("reddit.com")) return { siteId: "reddit", host };
         if (url.includes("youtube.com")) return { siteId: "youtube", host };
         if (/(^|\/\/)([^/]*\.)?(x\.com|twitter\.com)/.test(url)) return { siteId: "x", host };
+        if (url.includes("linkedin.com")) return { siteId: "linkedin", host };
         return { siteId: null, host };
       })
       .catch(() => ({ siteId: null, host: "this page" }));
@@ -848,7 +1024,9 @@
 
         if (!tab.siteId) {
           // Load every site's values so the counts on the standby screen are real.
-          const keys = Object.assign({}, getDefaultSettings(), getRedditDefaults(), getXDefaults());
+          const keys = Object.assign(
+            {}, getDefaultSettings(), getRedditDefaults(), getXDefaults(), getLinkedInDefaults()
+          );
           browser.storage.local.get(keys).then((data) => {
             settings = data;
             renderUnsupported(tab.host);

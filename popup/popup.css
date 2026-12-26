@@ -90,6 +90,53 @@ body {
 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .note { font: 400 10px/1.4 system-ui, sans-serif; color: var(--ink-faint); }
 
+/* -- Zone map: a rough wireframe of the page (LinkedIn) -- */
+/* This has to read as a page at a glance, or it's just buttons with an extra
+   click. So: the top and bottom bands stay thin like real bars, the middle row
+   is tall like real columns, and main is much wider than its neighbours.
+   Dashed while unselected so the whole reads as a diagram; the chosen region
+   fills in solid. */
+.zonemap { display: flex; flex-direction: column; gap: 3px; }
+.zone-row { display: flex; gap: 3px; }
+.zone {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 20px;
+  padding: 0 6px;
+  border: 1.5px dashed var(--chip-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
+  font: 600 9.5px/1 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background .12s, border-color .12s, color .12s;
+}
+/* Only the middle row is column-shaped. */
+.zone-row-mid .zone {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 60px;
+  padding: 0 4px;
+}
+.zone-main { flex: 2.6; }
+.zone:hover { background: rgba(255,255,255,.05); color: var(--ink); border-color: #414ab0; }
+.zone:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.zone.sel {
+  border-style: solid;
+  border-color: var(--lit-bg);
+  background: var(--lit-bg);
+  color: var(--lit-ink);
+}
+.zone-label { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* Blank when nothing in the region is hidden, so a quiet region stays quiet. */
+.zone-n { font: 500 9px/1 system-ui, sans-serif; opacity: .65; flex: none; }
+
 /* ── Chips ────────────────────────────────────────────── */
 .chip {
   display: flex;
