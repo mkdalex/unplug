@@ -11,10 +11,7 @@
   },
   "permissions": [
     "storage",
-    "tabs"
-  ],
-  "host_permissions": [
-    "https://*.ytimg.com/*"
+    "activeTab"
   ],
   "browser_specific_settings": {
     "gecko": {

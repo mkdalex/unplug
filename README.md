@@ -23,17 +23,17 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 | Feature | What It Does |
 |---------|-------------|
 | **Homepage Feed** | Hides the recommendation grid on the home page |
-| **Shorts** | Removes Shorts shelf, sidebar link, and individual Shorts in feeds. Visiting a `/shorts/` link directly redirects to the normal video player instead. |
+| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, and individual Shorts in feeds. Visiting a `/shorts/` link directly redirects to the normal video player instead. |
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
-| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold. Adjustable sensitivity (low / medium / high). Also factors in channel reputation and thumbnail analysis. |
+| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). Also factors in channel reputation and thumbnail analysis. Acronyms like NASA or BBC NEWS don't count as shouting. |
 | **Comments** | Hides the entire comment section |
 | **Subscribe / Like / Dislike / Share** | Hides individual action buttons under the video |
 | **Notification Bell** | Removes the bell icon from the top bar |
 | **Create Button** | Hides the upload/create button |
 | **End Screen Cards & Video Wall** | Removes overlay cards and the end-of-video recommendation grid |
-| **Autoplay Toggle** | Hides the autoplay switch |
+| **Autoplay** | Turns autoplay off on every video and hides the switch |
 | **AI Summary** | Hides YouTube's AI-generated video summaries |
 | **Merch & Info Cards** | Removes merch shelves, donation prompts, and info panels |
 | **Live Chat** | Hides the live chat panel on streams |
@@ -44,7 +44,7 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 
 | Feature | What It Does |
 |---------|-------------|
-| **Home Feed** | Hides the main content feed |
+| **Home Feed** | Hides the feed on the home page. Subreddits, Popular and search are left alone |
 | **Promoted Posts** | Removes sponsored/promoted posts and ads |
 | **Trending Today** | Hides the trending news carousel |
 | **Recommended Communities** | Removes "Communities you might like" suggestions |
@@ -67,12 +67,12 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 | Feature | What It Does |
 |---------|-------------|
 | **Always Stay on Following** | Switches you to the Following tab whenever X puts you on "For You" — the actual fix, since hiding the tab alone doesn't stop X putting you back there. Note it keeps enforcing this, so clicking "For You" yourself will bounce you back; turn it off to browse For You. |
-| **For You Tab** | Hides the algorithmic tab from the UI (cosmetic — it doesn't switch feeds on its own) |
+| **For You Tab** | Hides the algorithmic tab on the home timeline (cosmetic — it doesn't switch feeds on its own). Profile, Explore and Notifications tabs are untouched |
 | **Trending / Today's News** | Removes the trending and news sidebar modules |
 | **Who to Follow** | Removes follow suggestions |
 | **Premium / Verified Upsells** | Hides subscription and verification nags |
 | **Engagement Counts** | Hides like / repost / reply / view numbers, leaving the buttons usable |
-| **Replies** | Hides the reply section under a post |
+| **Replies** | Hides the replies under the post you opened. If that post is itself a reply, the thread above it stays |
 | **Left Sidebar** | One toggle hides the whole nav, or expand it to pick individually: Home, Explore, Notifications, Chat, Grok, History, Creator Studio, Premium, Communities, Bookmarks, Profile, More, and the Post button |
 | **Notification Badge** | Hides the unread count pip without hiding the Notifications item itself |
 | **Grayscale Images** | Strips color from post images |
@@ -81,7 +81,7 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 
 | Feature | What It Does |
 |---------|-------------|
-| **Always Sort Feed by Recent** | Switches the feed off LinkedIn's algorithmic "Top" ranking and onto Recent, then keeps it there — LinkedIn quietly puts you back otherwise. Turn it off to browse Top. |
+| **Always Sort Feed by Recent** | Switches the feed off LinkedIn's algorithmic "Top" ranking and onto Recent every time you open it — LinkedIn quietly puts you back otherwise. Pick Top yourself and it leaves you there until you next open the feed. |
 | **Posts Resurfaced by Reactions** | Hides posts that only reached you because someone in your network liked or commented on them ("Jane Doe likes this"). Genuine reposts are left alone. |
 | **Promoted Posts** | Removes sponsored posts from the feed |
 | **Suggested Posts** | Removes algorithmically injected "suggested" content |
@@ -89,27 +89,29 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 | **"Start a Post" Box** | Hides the composer at the top of the feed |
 | **LinkedIn News** | Removes the "Today's top news" module from the right rail |
 | **Add to Your Feed** | Removes follow and page suggestions |
-| **Premium Upsells** | Hides Premium nags in the sidebar, plus the "Try Premium" nav button |
+| **Premium Upsells** | Hides Premium nags in the sidebar |
+| **Try Premium Button** | Hides the Premium button in the nav bar |
 | **Sidebar Ads** | Removes the right-rail ad units |
 | **Games** | Hides the Queens / Pinpoint / Tango puzzle shelf |
-| **Profile Card & View Stats** | Hides the left-rail profile summary and the "X profile views" counter |
+| **Profile Card** | Hides your profile summary in the feed's left rail |
+| **Profile View Stats** | Hides the "X profile views" counter |
 | **Nav Bar** | One toggle hides every nav destination, or expand it to pick individually: Home, My Network, Jobs, Messaging, Notifications, Me, For Business |
 | **Notification Badges** | Hides the red unread count pips without hiding the nav items |
 | **Reaction & Comment Counts** | Hides the numbers, leaving the buttons usable |
 | **Like / Comment / Repost Bar** | Hides the action bar under posts |
 | **Comments** | Hides comment sections |
-| **Messaging Bubble** | Removes the chat overlay pinned to the bottom-right |
+| **Messaging Bubble** | Removes the chat overlay pinned to the bottom-right (older LinkedIn layout; see Known Limitations) |
 
 Jobs and Messaging are left alone by default — only the algorithmic and
 dopamine layer is switched on out of the box.
 
 ### General
 
-- **Custom Element Picker** — click "Point at something to hide it," then click anything on the page to hide it permanently, for anything the built-in toggles don't cover. Supports widening/narrowing the selection, renaming, pausing without deleting, and a hover preview that shows you what a saved rule actually targets.
+- **Custom Element Picker** — click "Point at something to hide it," then click anything on the page to hide it permanently, for anything the built-in toggles don't cover. Widen or narrow the selection with the arrow keys, press Enter to hide, and undo from the toast. Saved elements can be renamed, paused without deleting, and previewed on hover. A pick that would hide more than 30 elements asks for confirmation.
 - **Per-site settings** — each site's toggles are independent
 - **Auto-detect** — popup automatically switches to the tab matching the site you're on
-- **Disable All / Restore** — one-click master toggle per site, saves and restores your config
-- **Import / Export** — save your settings to a JSON file and load them on another browser
+- **Show everything again** — one click shows a site exactly as it comes, and "Put it all back" restores your configuration
+- **Backup & restore** — "Back up or restore" in the popup opens a page where you can download your settings and picked elements as a file and restore them on another browser. It also clears the clickbait filter's channel memory, or resets everything
 - **Instant apply** — changes take effect immediately without refreshing the page
 
 ## Installation
@@ -141,6 +143,9 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 
 ### Known Limitations
 - These sites change their DOM frequently — some selectors may break and need updating. X is the most volatile of the four
+- Some toggles find things by their English text (X's sidebar modules, LinkedIn's sort menu and sidebar headings), so on a site set to another language they may do nothing. Stay on Following on X falls back to the tabs' positions
+- Old Reddit (old.reddit.com) is a different design and isn't supported; the popup says so
+- LinkedIn is moving accounts to a new page layout. The messaging bubble toggle only knows the old one
 - Temporary add-on installs don't persist across browser restarts (use AMO version once approved)
 - Desktop only — not designed for mobile browsers
 
@@ -150,7 +155,27 @@ The extension uses CSS attribute selectors driven by `data-unplug-*` attributes 
 
 The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density) and per-channel reputation tracking.
 
-No data leaves your browser. No external API calls. No analytics.
+No data leaves your browser. No analytics. The only network request Unplug makes is the clickbait filter fetching thumbnails from YouTube's own image server (`i.ytimg.com`), without cookies, to check their colors locally.
+
+### Permissions
+
+- **storage** — keeps your settings in your browser
+- **activeTab** — when you click the toolbar button, lets the popup see which site the current tab is on
+- **Access to YouTube, Reddit, X and LinkedIn** — to run on those four sites, and nowhere else
+
+Unplug doesn't ask for your browsing history or for access to every site.
+
+## Development
+
+There's no build step: the folder is the extension. Load it unpacked (see Installation) and reload it after a change.
+
+Tests use Node's built-in runner (Node 20 or newer), no install needed:
+
+```
+node --test tests/
+```
+
+They check that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), the clickbait scorer against titles it used to get wrong, and backup and restore.
 
 ## License
 

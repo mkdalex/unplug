@@ -4,11 +4,19 @@ Unplug collects no data, runs no analytics, and makes no network requests to any
 
 ## What Unplug stores
 
-Your settings (which toggles are on, any elements you've picked to hide, import/export data) are saved with the browser's built-in `storage.local` API. This data stays on your device, inside your own browser profile. It is never transmitted anywhere, and we have no access to it.
+Your settings (which toggles are on and any elements you've picked to hide) are saved with the browser's built-in `storage.local` API. So is the clickbait filter's channel memory: for up to 200 YouTube channels, the channel's name and a running total of its videos' clickbait scores, so channels that keep using clickbait are judged more strictly. You can clear that memory from the "Back up or restore" page.
+
+All of this stays on your device, inside your own browser profile. It is never transmitted anywhere, and we have no access to it. A backup file is only created when you download one, and only goes where you put it.
 
 ## Network requests
 
-The only network activity Unplug ever initiates is fetching a video's own thumbnail image directly from YouTube's image CDN (`ytimg.com`), used solely to analyze thumbnail colors locally in your browser as part of the clickbait filter. The image is processed entirely on your device; nothing about it, or about you, is sent anywhere else.
+The only network activity Unplug ever initiates is fetching a video's own thumbnail image directly from YouTube's image servers (`i.ytimg.com` and its numbered mirrors, such as `i9.ytimg.com`), used solely to analyze thumbnail colors locally in your browser as part of the clickbait filter, and only while that filter is on. The request carries no cookies. The image is processed entirely on your device; nothing about it, or about you, is sent anywhere else.
+
+## Permissions
+
+- `storage`, to keep your settings.
+- `activeTab`, so that when you click Unplug's toolbar button the popup can see which site the current tab is on.
+- Access to YouTube, Reddit, X and LinkedIn, to run on those sites. Unplug does not run on, or read, any other site, and does not request your browsing history.
 
 ## Third parties
 

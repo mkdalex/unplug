@@ -1,0 +1,72 @@
+// The settings registry (lib/settings.js) is the one list of sites and
+// toggles that the manifest, the content scripts and the popup all rely on.
+// These tests keep the three in step.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadScripts, read, plain } from "./load.mjs";
+
+const run = loadScripts(["lib/settings.js"]);
+const SITES = plain(run("UNPLUG_SITES"));
+const manifest = JSON.parse(read("manifest.json"));
+
+const SCRIPT = { youtube: "content/unplug.js", reddit: "content/reddit.js", x: "content/x.js", linkedin: "content/linkedin.js" };
+const STYLE = { youtube: "content/unplug.css", reddit: "content/reddit.css", x: "content/x.css", linkedin: "content/linkedin.css" };
+const SHARED = ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/picker.js"];
+
+test("every site has a content script block matching exactly its hosts", () => {
+  assert.equal(manifest.content_scripts.length, SITES.length);
+  for (const site of SITES) {
+    const block = manifest.content_scripts.find((b) => b.js.includes(SCRIPT[site.id]));
+    assert.ok(block, `no content script block for ${site.id}`);
+    assert.deepEqual([...block.matches].sort(), site.hosts.map((h) => `*://${h}/*`).sort(), site.id);
+    assert.deepEqual(block.js.slice(0, SHARED.length), SHARED, `${site.id}: shared scripts first, in order`);
+    assert.equal(block.js[block.js.length - 1], SCRIPT[site.id], `${site.id}: site script last`);
+    assert.deepEqual(block.css, [STYLE[site.id]]);
+    assert.equal(block.run_at, "document_start");
+  }
+});
+
+test("permissions stay minimal", () => {
+  assert.deepEqual([...manifest.permissions].sort(), ["activeTab", "storage"]);
+  assert.equal(manifest.host_permissions, undefined);
+});
+
+test("sites are recognised by exact hostname only", () => {
+  for (const site of SITES) {
+    for (const host of site.hosts) {
+      assert.equal(run(`unplugSiteForHost(${JSON.stringify(host)}).id`), site.id, host);
+      assert.equal(run(`unplugSiteForHost(${JSON.stringify(host.toUpperCase())}).id`), site.id, host + " in capitals");
+    }
+  }
+  for (const host of ["old.reddit.com", "example.com", "youtube.com.evil.example", "notreddit.com", "studio.youtube.com", "music.youtube.com", ""]) {
+    assert.equal(run(`unplugSiteForHost(${JSON.stringify(host)})`), null, host);
+  }
+});
+
+test("setting keys and storage keys are unique, defaults are valid", () => {
+  const keys = SITES.flatMap((s) => s.settings.map((x) => x.key));
+  assert.equal(new Set(keys).size, keys.length, "duplicate setting key");
+  const storageKeys = SITES.flatMap((s) => [s.disabledKey, s.savedKey]);
+  assert.equal(new Set([...keys, ...storageKeys]).size, keys.length + storageKeys.length);
+  assert.equal(run("UNPLUG_SITES.every((site) => site.settings.every((s) => unplugIsValidValue(s, s.default)))"), true);
+});
+
+test("every toggle is wired to its site's code", () => {
+  const extra = { youtube: ["lib/clickbait.js"] };
+  for (const site of SITES) {
+    const code = [SCRIPT[site.id], STYLE[site.id], ...(extra[site.id] || [])].map(read).join("\n");
+    const unwired = site.settings
+      .filter((s) => !code.includes("data-unplug-" + s.key) && !code.includes(`"${s.key}"`))
+      .map((s) => s.key);
+    assert.deepEqual(unwired, [], `${site.id}: toggles that would do nothing`);
+  }
+});
+
+test("every setting the CSS keys off exists", () => {
+  for (const site of SITES) {
+    const own = new Set(site.settings.map((s) => s.key));
+    const used = [...read(STYLE[site.id]).matchAll(/html\[data-unplug-([A-Za-z]+)=/g)].map((m) => m[1]);
+    const unknown = [...new Set(used)].filter((k) => !own.has(k) && k !== "route");
+    assert.deepEqual(unknown, [], `${site.id}: CSS refers to settings that don't exist`);
+  }
+});
