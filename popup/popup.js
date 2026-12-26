@@ -4,31 +4,28 @@
  * Chip model: every setting is a chip. Lit = hidden, dim = still showing.
  * Chips are grouped by where you are on the site (browsing / watching),
  * not by DOM location. Custom hides from the element picker sit in their
- * own group and remove on click.
+ * own group.
  *
- * Storage keys and content-script messages are unchanged.
+ * Everything about the settings themselves - labels, chip text, order, hints
+ * - comes from the registry in lib/settings.js. This file only lays it out.
  */
 
 (function () {
   "use strict";
 
-  const bar = document.getElementById("bar");
+  const barCount = document.getElementById("bar-count");
   const barTitle = document.getElementById("bar-title");
   const barSub = document.getElementById("bar-sub");
   const siteSwitch = document.getElementById("site-switch");
   const body = document.getElementById("body");
-  const foot = document.getElementById("foot");
   const pickBtn = document.getElementById("pick-element");
   const pickLabel = document.getElementById("pick-label");
   const toggleAllBtn = document.getElementById("toggle-all");
   const resetBtn = document.getElementById("reset");
-  const exportBtn = document.getElementById("export");
-  const importBtn = document.getElementById("import");
-  const importFile = document.getElementById("import-file");
+  const backupBtn = document.getElementById("backup");
 
   // Presentation only: how each site's categories are grouped in the popup,
-  // plus its footnote. Everything about the settings themselves - labels,
-  // chip text, order, hints - lives in the registry (lib/settings.js).
+  // plus its footnote.
   const SITE_UI = {
     youtube: {
       groups: [
@@ -71,9 +68,9 @@
   const SITES = UNPLUG_SITES.map((site) => Object.assign({}, site, SITE_UI[site.id]));
 
   // Settings that only make sense together get one chip with an n/total badge.
-  // Tapping the chip flips the whole bundle; tapping the badge expands it so
-  // individual members can still be picked off one at a time. `order` places
-  // the chip among the registry's per-setting orders.
+  // The chip flips the whole bundle; the badge expands it so members can
+  // still be picked off one at a time. `order` places the chip among the
+  // registry's per-setting orders.
   const COMPOUND = [
     {
       id: "channelInfo",
@@ -99,8 +96,8 @@
       label: "Whole nav bar",
       siteId: "linkedin",
       order: 0,
-      // Destinations only. "Try Premium" is left out on purpose - it's a nag
-      // that's off by default, not somewhere you were trying to go.
+      // Destinations only. "Try Premium" is left out on purpose - it's a nag,
+      // not somewhere you were trying to go.
       keys: [
         "linkedinHideNavHome", "linkedinHideNavNetwork", "linkedinHideNavJobs",
         "linkedinHideNavMessaging", "linkedinHideNavNotifs", "linkedinHideNavMe",
@@ -110,15 +107,13 @@
   ];
 
   // Fixed display order within a group, most-wanted first (the registry's
-  // `order`): most people installing this want Shorts and the algorithmic
-  // feed gone before anything else. Entries without one sort last, in
-  // declaration order (sort is stable).
+  // `order`). Entries without one sort last, in declaration order.
   const orderOf = (entry) => {
     const o = entry.kind === "compound" ? entry.compound.order : entry.setting.order;
     return Number.isFinite(o) ? o : 999;
   };
 
-  // clickbaitSensitivity rides on its parent chip as a tappable badge.
+  // clickbaitSensitivity rides on its parent chip as a badge.
   const SELECT_ON = { clickbaitFilter: "clickbaitSensitivity" };
 
   let activeSite = SITES[0];
@@ -126,8 +121,11 @@
   let settings = {};
   let allDisabled = false;
 
-  // "YouTube, Reddit, X, and LinkedIn" - built from SITES so adding a site doesn't
-  // leave a hardcoded sentence behind saying otherwise.
+  const shortLabel = (s) => s.short || s.label;
+  const val = (key) => settings[key];
+
+  // "YouTube, Reddit, X, and LinkedIn" - built from SITES so adding a site
+  // doesn't leave a hardcoded sentence behind saying otherwise.
   function siteListText(conjunction) {
     const labels = SITES.map((s) => s.label);
     if (labels.length === 1) return labels[0];
@@ -135,22 +133,35 @@
     return labels.slice(0, -1).join(", ") + ", " + conjunction + " " + labels[labels.length - 1];
   }
 
+  function boolSettings(site) {
+    return site.settings.filter((s) => s.type !== "select");
+  }
+
+  function hiddenCount(site) {
+    return boolSettings(site).reduce((n, s) => n + (val(s.key) ? 1 : 0), 0);
+  }
+
+  function save(patch) {
+    Object.assign(settings, patch);
+    return browser.storage.local.set(patch);
+  }
+
+  function setHeader(count, title) {
+    barCount.hidden = count == null;
+    barCount.textContent = count == null ? "" : String(count);
+    barTitle.textContent = title;
+  }
+
   /* ── Zones (LinkedIn) ────────────────────── */
   //
   // "That thing on the right" is how people describe what they want gone, so
   // for LinkedIn the popup draws a rough wireframe of the page and clicking a
   // region shows just that region's chips.
-  //
-  // `area` places a box in the wireframe: a thin band on top, a
-  // left/main/right row beneath, then a thin band under that. Only sites whose
-  // categories genuinely describe page geometry get this treatment.
 
   let zoneChoice = null; // {siteId: zoneId} once the user has picked one
 
   function zoneSettings(site, zone) {
-    return site.settings.filter(
-      (x) => x.type !== "select" && zone.categories.includes(x.category)
-    );
+    return site.settings.filter((x) => x.type !== "select" && zone.categories.includes(x.category));
   }
 
   // The middle column, not whichever zone is declared first - the feed is what
@@ -167,17 +178,27 @@
   }
 
   function selectZone(site, zoneId) {
-    zoneChoice = zoneChoice || {};
-    zoneChoice[site.id] = zoneId;
+    zoneChoice = Object.assign({}, zoneChoice, { [site.id]: zoneId });
     browser.storage.local.set({ _zoneChoice: zoneChoice });
     renderSite();
+    const btn = body.querySelector('.zone[data-zone="' + zoneId + '"]');
+    if (btn) btn.focus();
   }
 
   const ZONE_ROWS = [["top"], ["left", "main", "right"], ["below"]];
 
+  function paintZoneCount(btn, site, zone) {
+    const on = zoneSettings(site, zone).filter((x) => val(x.key)).length;
+    const num = btn.querySelector(".zone-n");
+    num.textContent = on ? String(on) : "";
+    btn.setAttribute("aria-label", zone.label + ", " + on + " hidden");
+  }
+
   function buildZoneMap(site) {
     const map = document.createElement("div");
     map.className = "zonemap";
+    map.setAttribute("role", "group");
+    map.setAttribute("aria-label", "Page regions");
     const selected = currentZone(site).id;
 
     for (const areas of ZONE_ROWS) {
@@ -185,8 +206,7 @@
       if (!zones.length) continue;
 
       const row = document.createElement("div");
-      row.className = "zone-row";
-      if (areas.length > 1) row.classList.add("zone-row-mid");
+      row.className = "zone-row" + (areas.length > 1 ? " zone-row-mid" : "");
 
       for (const zone of zones) {
         const btn = document.createElement("button");
@@ -198,16 +218,11 @@
         const label = document.createElement("span");
         label.className = "zone-label";
         label.textContent = zone.label;
-
-        // Just the number: the word "hidden" five times over made every box
-        // taller to say the same thing.
         const num = document.createElement("span");
         num.className = "zone-n";
-        const on = zoneSettings(site, zone).filter((x) => val(x.key)).length;
-        num.textContent = on ? String(on) : "";
-        num.setAttribute("aria-label", on + " hidden in " + zone.label);
-
         btn.append(label, num);
+        paintZoneCount(btn, site, zone);
+
         btn.addEventListener("click", () => selectZone(site, zone.id));
         row.appendChild(btn);
       }
@@ -216,64 +231,164 @@
     return map;
   }
 
-  const shortLabel = (s) => s.short || s.label;
-  const val = (key) => settings[key];
+  /* ── Chips ──────────────────────────────────────────── */
 
-  function boolSettings(site) {
-    return site.settings.filter((s) => s.type !== "select");
-  }
+  // A chip is one <button>, or - when it carries a badge - a pill holding two
+  // buttons, so the badge is a keyboard stop of its own rather than a click
+  // target hidden inside another button.
+  function makeChip(label, on, opts) {
+    opts = opts || {};
+    const main = document.createElement("button");
+    main.type = "button";
+    main.setAttribute("aria-pressed", String(on));
+    main.textContent = label;
+    if (opts.title) main.title = opts.title;
+    const extra = opts.extraClass ? " " + opts.extraClass : "";
 
-  function hiddenCount(site) {
-    return boolSettings(site).reduce((n, s) => n + (val(s.key) ? 1 : 0), 0);
-  }
-
-  /* ── Rendering ──────────────────────────────────────── */
-
-  // Trailing chevron signals "there's more behind this" - it's a sub-state
-  // (a cycled value, or a count of bundled settings), not a static label.
-  function setBadgeText(b, text, ariaLabel) {
-    b.textContent = text + " ⌄";
-    b.setAttribute("aria-label", ariaLabel);
-  }
-
-  function chipEl(label, on, opts) {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.className = "chip" + (on ? " on" : "");
-    el.setAttribute("aria-pressed", String(on));
-    el.append(document.createTextNode(label));
-    if (opts && opts.badge) {
-      el.classList.add("has-badge");
-      const b = document.createElement("span");
-      b.className = "badge";
-      setBadgeText(b, opts.badge, opts.badgeLabel || opts.badge);
-      el.appendChild(b);
+    if (!opts.badge) {
+      main.className = "chip" + (on ? " on" : "") + extra;
+      return { root: main, main: main, badge: null };
     }
-    return el;
+
+    const root = document.createElement("span");
+    root.className = "chip has-badge" + (on ? " on" : "") + extra;
+    main.className = "chip-main";
+    const badge = document.createElement("button");
+    badge.type = "button";
+    badge.className = "badge" + (opts.expander ? " expander" : "");
+    root.append(main, badge);
+    return { root: root, main: main, badge: badge };
   }
 
-  function setChipState(el, on) {
-    el.classList.toggle("on", on);
-    el.setAttribute("aria-pressed", String(on));
+  function setChipState(chip, on) {
+    chip.root.classList.toggle("on", on);
+    chip.main.setAttribute("aria-pressed", String(on));
   }
 
-  function save(patch) {
-    Object.assign(settings, patch);
-    return browser.storage.local.set(patch);
+  function buildSingle(site, s) {
+    const selKey = SELECT_ON[s.key];
+    const sel = selKey ? site.settings.find((x) => x.key === selKey) : null;
+    const chip = makeChip(shortLabel(s), !!val(s.key), {
+      badge: !!sel,
+      extraClass: s.kind === "feature" ? "feature" : "",
+      title: s.hint || "",
+    });
+
+    chip.main.addEventListener("click", () => {
+      const on = !val(s.key);
+      save({ [s.key]: on }).then(() => {
+        setChipState(chip, on);
+        refreshCounts();
+      });
+    });
+
+    if (sel) {
+      // Cycles even while the filter is off, so the level can be set first.
+      const current = () => (sel.options.includes(val(selKey)) ? val(selKey) : sel.default);
+      const paint = () => {
+        chip.badge.textContent = current().toUpperCase();
+        chip.badge.setAttribute("aria-label", sel.label + ": " + current() + ". Click to change.");
+        chip.badge.title = sel.label + " — click for " + sel.options.join(" / ");
+      };
+      chip.badge.addEventListener("click", () => {
+        const opts = sel.options;
+        const next = opts[(opts.indexOf(current()) + 1) % opts.length];
+        save({ [selKey]: next }).then(paint);
+      });
+      paint();
+    }
+    return chip.root;
+  }
+
+  function buildCompound(site, c) {
+    const total = c.keys.length;
+    const count = () => c.keys.filter((k) => val(k)).length;
+    const chip = makeChip(c.label, count() > 0, { badge: true, expander: true });
+
+    const subWrap = document.createElement("div");
+    subWrap.className = "sub-chips";
+    subWrap.id = "sub-" + c.id;
+    subWrap.hidden = true;
+    chip.badge.setAttribute("aria-controls", subWrap.id);
+    chip.badge.setAttribute("aria-expanded", "false");
+
+    function sync() {
+      const n = count();
+      setChipState(chip, n > 0);
+      chip.badge.textContent = n + "/" + total;
+      chip.badge.setAttribute("aria-label", n + " of " + total + " hidden. Choose which.");
+      chip.main.title = n === total ? "Show all " + total : "Hide all " + total;
+    }
+
+    const subs = {};
+    for (const key of c.keys) {
+      const s = site.settings.find((x) => x.key === key);
+      const sub = makeChip(shortLabel(s), !!val(key), { extraClass: "sub" });
+      sub.main.addEventListener("click", () => {
+        const on = !val(key);
+        save({ [key]: on }).then(() => {
+          setChipState(sub, on);
+          sync();
+          refreshCounts();
+        });
+      });
+      subs[key] = sub;
+      subWrap.appendChild(sub.root);
+    }
+
+    chip.badge.addEventListener("click", () => {
+      subWrap.hidden = !subWrap.hidden;
+      chip.badge.setAttribute("aria-expanded", String(!subWrap.hidden));
+    });
+
+    chip.main.addEventListener("click", () => {
+      const turnOn = c.keys.some((k) => !val(k));
+      const patch = {};
+      for (const k of c.keys) patch[k] = turnOn;
+      save(patch).then(() => {
+        for (const k of c.keys) setChipState(subs[k], turnOn);
+        sync();
+        refreshCounts();
+      });
+    });
+
+    sync();
+    return [chip.root, subWrap];
+  }
+
+  // Arrow keys move between every button in a group's chip area - additive,
+  // Tab still visits each one.
+  function onChipKeydown(ev) {
+    if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(ev.key)) return;
+    const chips = ev.currentTarget;
+    // Collapsed sub-chips aren't navigation targets - offsetParent is null
+    // inside a hidden ancestor.
+    const all = Array.from(chips.querySelectorAll("button.chip, .chip-main, .badge")).filter(
+      (b) => b.offsetParent !== null
+    );
+    const i = all.indexOf(ev.target);
+    if (i === -1) return;
+    ev.preventDefault();
+    const dir = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : -1;
+    all[(i + dir + all.length) % all.length].focus();
+  }
+
+  function groupHead(nameText) {
+    const head = document.createElement("div");
+    head.className = "group-head";
+    const name = document.createElement("h2");
+    name.className = "group-name";
+    name.textContent = nameText;
+    const count = document.createElement("span");
+    count.className = "group-count";
+    head.append(name, count);
+    return { head: head, count: count };
   }
 
   function buildGroup(site, group) {
     const wrap = document.createElement("section");
     wrap.className = "group";
-
-    const head = document.createElement("div");
-    head.className = "group-head";
-    const name = document.createElement("span");
-    name.className = "group-name";
-    name.textContent = group.name;
-    const count = document.createElement("span");
-    count.className = "group-count";
-    head.append(name, count);
+    const { head } = groupHead(group.name);
 
     const chips = document.createElement("div");
     chips.className = "chips";
@@ -287,157 +402,25 @@
 
     const entries = [];
     for (const s of members) {
-      if (folded.has(s.key)) continue;
-      entries.push({ kind: "single", setting: s, on: !!val(s.key) });
+      if (!folded.has(s.key)) entries.push({ kind: "single", setting: s, on: !!val(s.key) });
     }
     for (const c of compounds) {
-      const inGroup = site.settings.some(
-        (s) => c.keys.includes(s.key) && group.categories.includes(s.category)
-      );
-      if (!inGroup) continue;
-      const n = c.keys.filter((k) => val(k)).length;
-      entries.push({ kind: "compound", compound: c, on: n > 0, n: n });
+      if (!members.some((s) => c.keys.includes(s.key))) continue;
+      entries.push({ kind: "compound", compound: c, on: c.keys.some((k) => val(k)) });
     }
 
-    // Lit first — the state is the point, so what's gone reads as a block —
+    // Lit first - the state is the point, so what's gone reads as a block -
     // then by fixed importance within each of those two clusters.
-    entries.sort((a, b) => {
-      const onDiff = Number(b.on) - Number(a.on);
-      if (onDiff !== 0) return onDiff;
-      return orderOf(a) - orderOf(b);
-    });
+    entries.sort((a, b) => Number(b.on) - Number(a.on) || orderOf(a) - orderOf(b));
 
-    let total = 0;
     for (const e of entries) {
-      if (e.kind === "compound") {
-        total += e.compound.keys.length;
-        const badgeHint = " — tap the badge to choose which";
-        const el = chipEl(e.compound.label, e.on, {
-          badge: e.n + "/" + e.compound.keys.length,
-          badgeLabel: e.n + " of " + e.compound.keys.length + " hidden" + badgeHint,
-        });
-
-        // Individual sub-toggles - collapsed by default, revealed by
-        // tapping the badge. The chip body itself keeps the quick
-        // all-on/all-off gesture; the badge is the way back into choosing.
-        const subWrap = document.createElement("div");
-        subWrap.className = "sub-chips";
-        subWrap.id = "sub-" + e.compound.id;
-        subWrap.hidden = true;
-        el.setAttribute("aria-controls", subWrap.id);
-        el.setAttribute("aria-expanded", "false");
-
-        const subEls = {};
-        for (const key of e.compound.keys) {
-          const subSetting = site.settings.find((x) => x.key === key);
-          const subEl = chipEl(shortLabel(subSetting), !!val(key));
-          subEl.classList.add("sub");
-          subEl.addEventListener("click", () => {
-            const on = !val(key);
-            save({ [key]: on }).then(() => {
-              setChipState(subEl, on);
-              syncCompound();
-              refreshCounts();
-            });
-          });
-          subEls[key] = subEl;
-          subWrap.appendChild(subEl);
-        }
-
-        function syncCompound() {
-          const n = e.compound.keys.filter((k) => val(k)).length;
-          setChipState(el, n > 0);
-          setBadgeText(
-            el.querySelector(".badge"),
-            n + "/" + e.compound.keys.length,
-            n + " of " + e.compound.keys.length + " hidden" + badgeHint
-          );
-        }
-
-        el.addEventListener("click", (ev) => {
-          if (ev.target.classList.contains("badge")) {
-            ev.stopPropagation();
-            subWrap.hidden = !subWrap.hidden;
-            el.setAttribute("aria-expanded", String(!subWrap.hidden));
-            return;
-          }
-          const turnOn = e.compound.keys.some((k) => !val(k));
-          const patch = {};
-          for (const k of e.compound.keys) patch[k] = turnOn;
-          save(patch).then(() => {
-            for (const k of e.compound.keys) setChipState(subEls[k], val(k));
-            syncCompound();
-            refreshCounts();
-          });
-        });
-
-        chips.appendChild(el);
-        chips.appendChild(subWrap);
-        continue;
-      }
-
-      total += 1;
-      const s = e.setting;
-      const selKey = SELECT_ON[s.key];
-      const sel = selKey ? site.settings.find((x) => x.key === selKey) : null;
-      const el = chipEl(
-        shortLabel(s),
-        e.on,
-        sel
-          ? {
-              badge: String(val(selKey) || sel.default).toUpperCase(),
-              badgeLabel: s.label + ": " + (val(selKey) || sel.default),
-            }
-          : null
-      );
-      // Grayscale and the clickbait filter are visual treatments rather than
-      // remove-it toggles, so they get their own colour.
-      if (s.kind === "feature") el.classList.add("feature");
-      if (s.hint) el.title = s.hint;
-
-      el.addEventListener("click", (ev) => {
-        // Tapping the badge cycles the value instead of switching the chip off.
-        if (sel && ev.target.classList.contains("badge")) {
-          ev.stopPropagation();
-          if (!val(s.key)) return;
-          const opts = sel.options;
-          const next = opts[(opts.indexOf(val(selKey) || sel.default) + 1) % opts.length];
-          save({ [selKey]: next }).then(() => {
-            setBadgeText(el.querySelector(".badge"), next.toUpperCase(), s.label + ": " + next);
-          });
-          return;
-        }
-        const on = !val(s.key);
-        save({ [s.key]: on }).then(() => {
-          setChipState(el, on);
-          refreshCounts();
-        });
-      });
-
-      chips.appendChild(el);
+      if (e.kind === "compound") chips.append(...buildCompound(site, e.compound));
+      else chips.appendChild(buildSingle(site, e.setting));
     }
-
-    // Arrow keys move focus between chips in this group - additive, Tab
-    // order (each chip is a real <button>) is untouched.
-    chips.addEventListener("keydown", (ev) => {
-      if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(ev.key)) return;
-      if (!ev.target.classList.contains("chip")) return;
-      ev.preventDefault();
-      // Collapsed sub-chips aren't real navigation targets - offsetParent
-      // is null for anything inside a hidden ancestor.
-      const all = Array.from(chips.querySelectorAll(".chip")).filter((c) => c.offsetParent !== null);
-      const i = all.indexOf(ev.target);
-      if (i === -1) return;
-      const dir = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : -1;
-      all[(i + dir + all.length) % all.length].focus();
-    });
+    chips.addEventListener("keydown", onChipKeydown);
 
     wrap.append(head, chips);
-    wrap.dataset.total = String(total);
-    wrap.dataset.keys = JSON.stringify(
-      members.map((s) => s.key)
-    );
-    count.textContent = "";
+    wrap.dataset.keys = JSON.stringify(members.map((s) => s.key));
     return wrap;
   }
 
@@ -447,22 +430,21 @@
       const on = keys.filter((k) => val(k)).length;
       wrap.querySelector(".group-count").textContent = on + " of " + keys.length + " hidden";
     }
-    for (const btn of body.querySelectorAll(".zone[data-zone]")) {
-      const zone = activeSite.zones.find((z) => z.id === btn.dataset.zone);
-      if (!zone) continue;
-      const on = zoneSettings(activeSite, zone).filter((x) => val(x.key)).length;
-      const num = btn.querySelector(".zone-n");
-      num.textContent = on ? String(on) : "";
-      num.setAttribute("aria-label", on + " hidden in " + zone.label);
+    if (activeSite.zones) {
+      for (const btn of body.querySelectorAll(".zone[data-zone]")) {
+        const zone = activeSite.zones.find((z) => z.id === btn.dataset.zone);
+        if (zone) paintZoneCount(btn, activeSite, zone);
+      }
     }
-    barTitle.textContent = hiddenCount(activeSite) + " hidden on " + activeSite.label;
-    toggleAllBtn.textContent = allDisabled ? "Put it back" : "Show everything again";
+    setHeader(hiddenCount(activeSite), "hidden on " + activeSite.label);
+    toggleAllBtn.textContent = allDisabled ? "Put it all back" : "Show everything again";
     toggleAllBtn.classList.toggle("active", allDisabled);
   }
 
+  /* ── Things you picked (element picker rules) ──────── */
+
   // Old rules were labeled "tag — \"text\"" (developer output leaking into
-  // the UI) - unwrap that for display without touching stored data, so the
-  // rules already sitting in storage clean up too, no migration needed.
+  // the UI) - unwrap that for display without touching stored data.
   function cleanLegacyLabel(label) {
     const m = /^[\w-]+ — "(.*)"$/.exec(label || "");
     return m ? m[1] : label;
@@ -472,192 +454,223 @@
     return rule.customLabel || cleanLegacyLabel(rule.label) || rule.selector;
   }
 
-  function patchRule(ruleId, patch) {
+  // Read-modify-write of one site's rule list, tolerant of whatever an old
+  // import may have left in storage.
+  function updateRules(siteId, fn) {
     return browser.storage.local.get({ _customHides: {} }).then((d) => {
-      const all = d._customHides || {};
-      const list = all[activeSite.id] || [];
-      const rule = list.find((r) => r.id === ruleId);
-      if (!rule) return null;
-      Object.assign(rule, patch);
-      all[activeSite.id] = list;
-      return browser.storage.local.set({ _customHides: all }).then(() => rule);
-    });
-  }
-
-  function removeRule(ruleId) {
-    return browser.storage.local.get({ _customHides: {} }).then((d) => {
-      const all = d._customHides || {};
-      all[activeSite.id] = (all[activeSite.id] || []).filter((r) => r.id !== ruleId);
+      const all = unplugIsPlainObject(d._customHides) ? d._customHides : {};
+      const list = Array.isArray(all[siteId]) ? all[siteId] : [];
+      all[siteId] = fn(list);
       return browser.storage.local.set({ _customHides: all });
     });
   }
 
-  function renderCustomHides() {
-    return browser.storage.local
-      .get({ _customHides: {}, _seenCustomIds: [] })
-      .then((data) => {
-        const rules = (data._customHides && data._customHides[activeSite.id]) || [];
-        const seen = data._seenCustomIds || [];
-
-        const wrap = document.createElement("section");
-        wrap.className = "group";
-        const head = document.createElement("div");
-        head.className = "group-head";
-        const name = document.createElement("span");
-        name.className = "group-name";
-        name.textContent = "Things you picked";
-        const count = document.createElement("span");
-        count.className = "group-count";
-        count.textContent = String(rules.length);
-        head.append(name, count);
-        wrap.appendChild(head);
-
-        if (rules.length === 0) {
-          const empty = document.createElement("p");
-          empty.className = "empty";
-          empty.textContent =
-            "Nothing yet. Point at anything on the page and it joins this list — hidden " +
-            "across all of " + activeSite.label + ", not just where you picked it.";
-          wrap.appendChild(empty);
-          body.appendChild(wrap);
-          return;
-        }
-
-        const list = document.createElement("div");
-        list.className = "picked-list";
-
-        for (const rule of rules) {
-          const enabled = rule.enabled !== false;
-          const row = document.createElement("div");
-          row.className = "picked-row" + (enabled ? "" : " off") + (rule.tier >= 3 ? " unstable" : "");
-          if (!seen.includes(rule.id)) row.classList.add("just-added");
-
-          // Hidden elements can't be seen, so hovering the row reveals it.
-          row.addEventListener("mouseenter", () =>
-            sendToActiveTab({ type: "unplug:preview-start", id: rule.id })
-          );
-          row.addEventListener("mouseleave", () =>
-            sendToActiveTab({ type: "unplug:preview-end" })
-          );
-
-          const main = document.createElement("div");
-          main.className = "picked-main";
-
-          const labelBtn = document.createElement("button");
-          labelBtn.type = "button";
-          labelBtn.className = "picked-label";
-          labelBtn.textContent = displayLabel(rule);
-          labelBtn.title = "Click to rename";
-          labelBtn.addEventListener("click", () => startRename(row, main, labelBtn, rule));
-          main.appendChild(labelBtn);
-
-          const selectorLine = document.createElement("span");
-          selectorLine.className = "picked-selector";
-          selectorLine.textContent = rule.selector;
-          selectorLine.title = rule.tier >= 3 ? rule.selector + " (may break on site updates)" : rule.selector;
-          main.appendChild(selectorLine);
-
-          row.appendChild(main);
-
-          const controls = document.createElement("div");
-          controls.className = "picked-controls";
-
-          const editBtn = document.createElement("button");
-          editBtn.type = "button";
-          editBtn.className = "picked-icon-btn";
-          editBtn.textContent = "✎";
-          editBtn.title = "Rename";
-          editBtn.addEventListener("click", () => startRename(row, main, labelBtn, rule));
-          controls.appendChild(editBtn);
-
-          const toggle = document.createElement("button");
-          toggle.type = "button";
-          toggle.className = "picked-switch" + (enabled ? " on" : "");
-          toggle.setAttribute("aria-pressed", String(enabled));
-          toggle.title = enabled ? "Pause (keeps the rule, stops hiding it)" : "Resume hiding";
-          toggle.addEventListener("click", () => {
-            const next = !toggle.classList.contains("on");
-            patchRule(rule.id, { enabled: next }).then(() => {
-              rule.enabled = next;
-              toggle.classList.toggle("on", next);
-              toggle.setAttribute("aria-pressed", String(next));
-              toggle.title = next ? "Pause (keeps the rule, stops hiding it)" : "Resume hiding";
-              row.classList.toggle("off", !next);
-            });
-          });
-          controls.appendChild(toggle);
-
-          const removeBtn = document.createElement("button");
-          removeBtn.type = "button";
-          removeBtn.className = "picked-icon-btn";
-          removeBtn.textContent = "×";
-          removeBtn.title = "Remove";
-          removeBtn.addEventListener("click", () => {
-            sendToActiveTab({ type: "unplug:preview-end" });
-            removeRule(rule.id).then(() => {
-              row.remove();
-              count.textContent = String(list.children.length);
-              showToast("Removed — it's back on the page");
-            });
-          });
-          controls.appendChild(removeBtn);
-
-          row.appendChild(controls);
-          list.appendChild(row);
-        }
-
-        wrap.appendChild(list);
-        body.appendChild(wrap);
-
-        browser.storage.local.set({ _seenCustomIds: rules.map((r) => r.id) });
-      });
+  function patchRule(siteId, ruleId, patch) {
+    return updateRules(siteId, (list) =>
+      list.map((r) => (r && r.id === ruleId ? Object.assign({}, r, patch) : r))
+    );
   }
 
-  function startRename(row, main, labelBtn, rule) {
+  function removeRule(siteId, ruleId) {
+    return updateRules(siteId, (list) => list.filter((r) => !r || r.id !== ruleId));
+  }
+
+  // Previews only make sense in the tab the rule belongs to.
+  function previewable() {
+    return currentTabSiteId === activeSite.id;
+  }
+
+  let customToken = 0;
+
+  function renderCustomHides() {
+    const token = ++customToken;
+    const site = activeSite;
+    return browser.storage.local.get({ _customHides: {}, _seenCustomIds: [] }).then((data) => {
+      // A newer render (site switch, removal) has started since - drop this one.
+      if (token !== customToken || site !== activeSite) return;
+
+      const all = unplugIsPlainObject(data._customHides) ? data._customHides : {};
+      const rules = unplugSanitizeRules(all[site.id]);
+      const seen = new Set(Array.isArray(data._seenCustomIds) ? data._seenCustomIds : []);
+
+      const section = buildCustomSection(site, rules, seen);
+      const old = body.querySelector("#custom-section");
+      if (old) old.replaceWith(section);
+      else body.appendChild(section);
+
+      // Remember which rules have been shown, so "just added" pulses once.
+      // Kept to ids that still exist on some site, so it can't grow forever.
+      const existing = new Set();
+      for (const list of Object.values(all)) {
+        if (Array.isArray(list)) for (const r of list) if (r && r.id) existing.add(r.id);
+      }
+      const next = new Set([...seen].filter((id) => existing.has(id)));
+      for (const r of rules) next.add(r.id);
+      const changed = next.size !== seen.size || [...next].some((id) => !seen.has(id));
+      if (changed) browser.storage.local.set({ _seenCustomIds: [...next] });
+    });
+  }
+
+  function buildCustomSection(site, rules, seen) {
+    const wrap = document.createElement("section");
+    wrap.className = "group";
+    wrap.id = "custom-section";
+    const { head, count } = groupHead("Things you picked");
+    count.textContent = rules.length ? String(rules.length) : "";
+    wrap.appendChild(head);
+
+    if (!rules.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent =
+        "Nothing yet. Point at anything on the page and it joins this list — hidden " +
+        "across all of " + site.label + ", not just where you picked it.";
+      wrap.appendChild(empty);
+      return wrap;
+    }
+
+    const list = document.createElement("div");
+    list.className = "picked-list";
+    for (const rule of rules) list.appendChild(buildRuleRow(site, rule, seen));
+    wrap.appendChild(list);
+    return wrap;
+  }
+
+  function buildRuleRow(site, rule, seen) {
+    const enabled = rule.enabled !== false;
+    const row = document.createElement("div");
+    row.className = "picked-row" + (enabled ? "" : " off") + (rule.tier >= 3 ? " unstable" : "");
+    if (!seen.has(rule.id)) row.classList.add("just-added");
+
+    // Hidden elements can't be seen, so hovering the row reveals them.
+    row.addEventListener("mouseenter", () => {
+      if (previewable()) sendToActiveTab({ type: "unplug:preview-start", id: rule.id });
+    });
+    row.addEventListener("mouseleave", () => {
+      if (previewable()) sendToActiveTab({ type: "unplug:preview-end" });
+    });
+
+    const main = document.createElement("div");
+    main.className = "picked-main";
+
+    const labelBtn = document.createElement("button");
+    labelBtn.type = "button";
+    labelBtn.className = "picked-label";
+    labelBtn.textContent = displayLabel(rule);
+    labelBtn.title = "Click to rename";
+    labelBtn.addEventListener("click", () => startRename(site, main, labelBtn, rule));
+    main.appendChild(labelBtn);
+
+    const selectorLine = document.createElement("span");
+    selectorLine.className = "picked-selector";
+    selectorLine.textContent = rule.selector;
+    selectorLine.title = rule.tier >= 3 ? rule.selector + " (may break when the site updates)" : rule.selector;
+    main.appendChild(selectorLine);
+    row.appendChild(main);
+
+    const controls = document.createElement("div");
+    controls.className = "picked-controls";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "picked-icon-btn";
+    editBtn.textContent = "✎";
+    editBtn.title = "Rename";
+    editBtn.setAttribute("aria-label", "Rename " + displayLabel(rule));
+    editBtn.addEventListener("click", () => startRename(site, main, labelBtn, rule));
+    controls.appendChild(editBtn);
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    const paintToggle = (on) => {
+      toggle.className = "picked-switch" + (on ? " on" : "");
+      toggle.setAttribute("aria-pressed", String(on));
+      toggle.title = on ? "Pause (keeps the rule, stops hiding it)" : "Resume hiding";
+      toggle.setAttribute("aria-label", (on ? "Pause " : "Resume ") + displayLabel(rule));
+      row.classList.toggle("off", !on);
+    };
+    paintToggle(enabled);
+    toggle.addEventListener("click", () => {
+      const next = !toggle.classList.contains("on");
+      patchRule(site.id, rule.id, { enabled: next }).then(() => {
+        rule.enabled = next;
+        paintToggle(next);
+      });
+    });
+    controls.appendChild(toggle);
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "picked-icon-btn";
+    removeBtn.textContent = "×";
+    removeBtn.title = "Remove";
+    removeBtn.setAttribute("aria-label", "Remove " + displayLabel(rule));
+    removeBtn.addEventListener("click", () => {
+      if (previewable()) sendToActiveTab({ type: "unplug:preview-end" });
+      removeRule(site.id, rule.id).then(() => {
+        renderCustomHides();
+        showToast("Removed — it's back on the page");
+      });
+    });
+    controls.appendChild(removeBtn);
+
+    row.appendChild(controls);
+    return row;
+  }
+
+  function startRename(site, main, labelBtn, rule) {
+    if (!labelBtn.isConnected) return;
     const input = document.createElement("input");
     input.type = "text";
     input.className = "picked-input";
+    input.maxLength = 200;
     input.value = displayLabel(rule);
+    input.setAttribute("aria-label", "New name");
     main.replaceChild(input, labelBtn);
     input.focus();
     input.select();
 
     let done = false;
-    function commit() {
+    function finish(commit) {
       if (done) return;
       done = true;
       const value = input.value.trim();
-      if (value && value !== displayLabel(rule)) {
-        patchRule(rule.id, { customLabel: value }).then(() => {
+      if (commit && value && value !== displayLabel(rule)) {
+        patchRule(site.id, rule.id, { customLabel: value }).then(() => {
           rule.customLabel = value;
           labelBtn.textContent = value;
         });
       }
-      main.replaceChild(labelBtn, input);
-    }
-    function cancelEdit() {
-      if (done) return;
-      done = true;
-      main.replaceChild(labelBtn, input);
+      if (input.isConnected) main.replaceChild(labelBtn, input);
+      labelBtn.focus();
     }
 
-    input.addEventListener("blur", commit);
+    input.addEventListener("blur", () => finish(true));
     input.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") { ev.preventDefault(); commit(); }
-      else if (ev.key === "Escape") { ev.preventDefault(); cancelEdit(); }
+      if (ev.key === "Enter") { ev.preventDefault(); finish(true); }
+      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); }
     });
   }
 
+  /* ── Site tabs ──────────────────────────────────────── */
+
   function renderSiteSwitch() {
     siteSwitch.hidden = false;
-    siteSwitch.innerHTML = "";
+    siteSwitch.textContent = "";
     for (const site of SITES) {
+      const active = site === activeSite;
       const tab = document.createElement("button");
       tab.type = "button";
-      tab.className = "site-tab" + (site === activeSite ? " active" : "");
-      tab.textContent = site.label;
+      tab.className = "site-tab" + (active ? " active" : "") + (site.id === currentTabSiteId ? " here" : "");
+      tab.dataset.site = site.id;
       tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-selected", String(site === activeSite));
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      if (site.id === currentTabSiteId) tab.title = "The site in your current tab";
+      const dot = document.createElement("span");
+      dot.className = "site-dot";
+      dot.setAttribute("aria-hidden", "true");
+      tab.append(dot, document.createTextNode(site.label));
       tab.addEventListener("click", () => {
         if (site !== activeSite) switchSite(site);
       });
@@ -665,16 +678,38 @@
     }
   }
 
+  // Tabs pattern: arrows move between sites (and switch to them), Tab leaves.
+  siteSwitch.addEventListener("keydown", (ev) => {
+    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(ev.key)) return;
+    const i = SITES.indexOf(activeSite);
+    let j = i;
+    if (ev.key === "Home") j = 0;
+    else if (ev.key === "End") j = SITES.length - 1;
+    else j = (i + (ev.key === "ArrowRight" ? 1 : -1) + SITES.length) % SITES.length;
+    ev.preventDefault();
+    const site = SITES[j];
+    switchSite(site).then(() => {
+      const tab = siteSwitch.querySelector('[data-site="' + site.id + '"]');
+      if (tab) tab.focus();
+    });
+  });
+
+  /* ── Views ──────────────────────────────────────────── */
+
   function renderSite() {
-    body.innerHTML = "";
-    bar.hidden = false;
-    foot.hidden = false;
+    disarmReset();
+    body.textContent = "";
     renderSiteSwitch();
+    toggleAllBtn.hidden = false;
+    resetBtn.hidden = false;
 
     barSub.textContent = allDisabled
-      ? "Everything is showing. Put it back when you're done."
-      : "Take back your attention.";
+      ? "Everything is showing until you put it back."
+      : "Highlighted means hidden. Click to switch.";
     body.classList.toggle("disabled", allDisabled);
+    body.setAttribute("role", "tabpanel");
+    body.setAttribute("aria-label", activeSite.label + " settings");
 
     if (activeSite.zones) {
       // One region at a time, chosen from the map. buildGroup is reused as-is
@@ -698,39 +733,68 @@
     updatePickBtn();
   }
 
-  function renderUnsupported(host) {
-    body.innerHTML = "";
+  // A host on a supported site's domain that Unplug doesn't run on - old
+  // Reddit, YouTube Music - deserves a specific explanation, not "nothing to do".
+  function relatedSite(host) {
+    if (!host) return null;
+    return (
+      SITES.find((s) =>
+        s.hosts.some((h) => {
+          const base = h.replace(/^(www|m|mobile|new|sh)\./, "");
+          return host === base || host.endsWith("." + base);
+        })
+      ) || null
+    );
+  }
+
+  function renderUnsupported(tab) {
+    disarmReset();
+    customToken++; // cancel any custom-hides render still in flight
+    body.textContent = "";
+    body.classList.remove("disabled");
+    body.removeAttribute("role");
+    body.removeAttribute("aria-label");
     siteSwitch.hidden = true;
-    barTitle.textContent = "Unplug";
-    barSub.textContent = "Nothing to do on " + host;
+    // Both act on one site, and on this page there isn't one.
+    toggleAllBtn.hidden = true;
+    resetBtn.hidden = true;
+    setHeader(null, "Unplug");
+    barSub.textContent = "Nothing to do on " + tab.host;
 
     const p = document.createElement("p");
-    p.className = "note";
-    p.style.font = "400 12px/1.5 system-ui, sans-serif";
-    p.style.color = "var(--ink-dim)";
-    p.textContent =
-      "Unplug only touches " + siteListText("and") +
-      ". Open one of them and this fills up with what it's hiding.";
+    p.className = "note lead";
+    if (tab.related && tab.host === "old.reddit.com") {
+      p.textContent =
+        "Old Reddit has its own layout, which Unplug doesn't support. It works on www.reddit.com.";
+    } else if (tab.related) {
+      p.textContent =
+        "Unplug doesn't run on " + tab.host + " — only on " + tab.related.hosts[0] + ".";
+    } else {
+      p.textContent =
+        "Unplug only touches " + siteListText("and") +
+        ". Open one of them and this fills up with what it's hiding.";
+    }
 
     const sites = document.createElement("div");
     sites.className = "sites";
-
-    const counts = {};
     for (const site of SITES) {
-      counts[site.id] = boolSettings(site).reduce(
-        (n, s) => n + (settings[s.key] != null ? Number(!!settings[s.key]) : Number(!!s.default)),
+      const disabled = !!settings[site.disabledKey];
+      const n = boolSettings(site).reduce(
+        (sum, s) => sum + (settings[s.key] != null ? Number(!!settings[s.key]) : Number(!!s.default)),
         0
       );
-    }
-
-    for (const site of SITES) {
       const row = document.createElement("button");
       row.type = "button";
       row.className = "site-row";
-      row.append(document.createTextNode(site.label));
-      const n = document.createElement("span");
-      n.textContent = counts[site.id] + " hidden";
-      row.appendChild(n);
+      row.dataset.site = site.id;
+      const dot = document.createElement("span");
+      dot.className = "site-dot";
+      dot.setAttribute("aria-hidden", "true");
+      const count = document.createElement("span");
+      count.className = "site-row-n";
+      count.textContent = disabled ? "Paused" : n + " hidden";
+      row.append(dot, document.createTextNode(site.label), count);
+      row.title = "See " + site.label + " settings";
       row.addEventListener("click", () => switchSite(site));
       sites.appendChild(row);
     }
@@ -749,30 +813,34 @@
       _zoneChoice: null,
     });
     return browser.storage.local.get(keys).then((data) => {
-      zoneChoice = data._zoneChoice || null;
-      // Kept out of `settings`, which holds setting keys only - export reads
-      // from there and this is UI state, not configuration.
-      delete data._zoneChoice;
+      zoneChoice = unplugIsPlainObject(data._zoneChoice) ? data._zoneChoice : null;
+      delete data._zoneChoice; // UI state, not configuration
       settings = data;
       allDisabled = !!data[site.disabledKey];
-      return data;
     });
   }
 
-  function switchSite(site) {
-    activeSite = site;
-    browser.storage.local.set({ _activeTab: site.id });
-    return loadSite(site).then(renderSite);
-  }
+  let switchToken = 0;
 
+  function switchSite(site) {
+    const token = ++switchToken;
+    activeSite = site;
+    return loadSite(site).then(() => {
+      // Fast clicks across tabs: only the last one renders.
+      if (token === switchToken) renderSite();
+    });
+  }
 
   /* ── Picker ─────────────────────────────────────────── */
 
   function sendToActiveTab(message) {
-    return browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-      if (!tabs.length) return;
-      return browser.tabs.sendMessage(tabs[0].id, message).catch(() => {});
-    });
+    return browser.tabs
+      .query({ active: true, currentWindow: true })
+      .then((tabs) => {
+        if (!tabs.length) return undefined;
+        return browser.tabs.sendMessage(tabs[0].id, message);
+      })
+      .catch(() => undefined);
   }
 
   function updatePickBtn() {
@@ -785,12 +853,12 @@
 
   pickBtn.addEventListener("click", () => {
     sendToActiveTab({ type: "unplug:enter-pick-mode" }).then((res) => {
-      if (res) window.close();
-      else showToast("Couldn't start picker — reload the page and try again");
+      if (res && res.ok) window.close();
+      else showToast("Couldn't start the picker — reload the page and try again");
     });
   });
 
-  /* ── Master toggle / reset ──────────────────────────── */
+  /* ── Master toggle / reset / backup ─────────────────── */
 
   toggleAllBtn.addEventListener("click", () => {
     toggleAllForSite(activeSite).then((patch) => {
@@ -800,85 +868,62 @@
     });
   });
 
+  // Two clicks instead of a confirm() dialog - dialogs in a popup are clumsy
+  // and Firefox closes the popup when one opens.
+  let resetTimer = null;
+
+  function disarmReset() {
+    clearTimeout(resetTimer);
+    resetTimer = null;
+    resetBtn.classList.remove("armed");
+    resetBtn.textContent = "Reset to defaults";
+  }
+
   resetBtn.addEventListener("click", () => {
-    if (!window.confirm("Reset all Unplug settings for " + activeSite.label + "? This can't be undone.")) return;
-    const defaults = unplugDefaults(activeSite);
-    defaults[activeSite.disabledKey] = false;
-    defaults[activeSite.savedKey] = null;
-    browser.storage.local.set(defaults).then(() => {
-      settings = defaults;
+    if (!resetTimer) {
+      resetBtn.classList.add("armed");
+      resetBtn.textContent = "Click again to reset " + activeSite.label;
+      resetTimer = setTimeout(disarmReset, 4000);
+      return;
+    }
+    disarmReset();
+    const site = activeSite;
+    const patch = unplugDefaults(site);
+    patch[site.disabledKey] = false;
+    patch[site.savedKey] = null;
+    browser.storage.local.set(patch).then(() => {
+      if (site !== activeSite) return;
+      settings = patch;
       allDisabled = false;
       renderSite();
-      showToast("Back to defaults");
+      showToast(site.label + " is back to its defaults");
     });
   });
 
-  /* ── Import / export ────────────────────────────────── */
+  // Backup and restore live on the options page: Firefox closes a popup the
+  // moment a file picker opens, so a restore button here could never work.
+  backupBtn.addEventListener("click", () => {
+    browser.runtime.openOptionsPage().then(
+      () => window.close(),
+      () => showToast("Couldn't open the backup page")
+    );
+  });
+
+  let toastTimer = null;
 
   function showToast(msg) {
     let toast = document.querySelector(".toast");
     if (!toast) {
       toast = document.createElement("div");
       toast.className = "toast";
+      toast.setAttribute("role", "status");
       document.body.appendChild(toast);
     }
     toast.textContent = msg;
     toast.classList.add("show");
-    setTimeout(() => toast.classList.remove("show"), 1800);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
   }
-
-  exportBtn.addEventListener("click", () => {
-    const allKeys = {};
-    for (const s of UNPLUG_SETTINGS) allKeys[s.key] = s.default;
-    for (const s of REDDIT_SETTINGS) allKeys[s.key] = s.default;
-    allKeys._customHides = {};
-
-    browser.storage.local.get(allKeys).then((data) => {
-      const exportData = { _version: 1 };
-      for (const s of UNPLUG_SETTINGS) exportData[s.key] = data[s.key];
-      for (const s of REDDIT_SETTINGS) exportData[s.key] = data[s.key];
-      exportData._customHides = data._customHides;
-
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "unplug-settings.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("Settings exported");
-    });
-  });
-
-  importBtn.addEventListener("click", () => importFile.click());
-
-  importFile.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(reader.result);
-        const toSet = {};
-        for (const s of UNPLUG_SETTINGS) if (data[s.key] != null) toSet[s.key] = data[s.key];
-        for (const s of REDDIT_SETTINGS) if (data[s.key] != null) toSet[s.key] = data[s.key];
-        if (data._customHides != null) toSet._customHides = data._customHides;
-
-        if (Object.keys(toSet).length === 0) {
-          showToast("No valid settings found");
-          return;
-        }
-        browser.storage.local.set(toSet).then(() => {
-          showToast("Settings imported");
-          switchSite(activeSite);
-        });
-      } catch {
-        showToast("Invalid file");
-      }
-    };
-    reader.readAsText(file);
-    importFile.value = "";
-  });
 
   /* ── Init ───────────────────────────────────────────── */
 
@@ -886,38 +931,41 @@
     return browser.tabs
       .query({ active: true, currentWindow: true })
       .then((tabs) => {
-        if (!tabs.length || !tabs[0].url) return { siteId: null, host: "this page" };
-        const url = tabs[0].url;
-        let host = "this page";
-        try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { /* about: pages */ }
-        if (url.includes("reddit.com")) return { siteId: "reddit", host };
-        if (url.includes("youtube.com")) return { siteId: "youtube", host };
-        if (/(^|\/\/)([^/]*\.)?(x\.com|twitter\.com)/.test(url)) return { siteId: "x", host };
-        if (url.includes("linkedin.com")) return { siteId: "linkedin", host };
-        return { siteId: null, host };
+        let host = "";
+        try {
+          host = new URL(tabs[0].url).hostname.toLowerCase();
+        } catch (e) {
+          host = ""; // no tab, no URL (no access), or an about: page
+        }
+        const site = host ? unplugSiteForHost(host) : null;
+        return {
+          siteId: site ? site.id : null,
+          host: host ? host.replace(/^www\./, "") : "this page",
+          related: site ? null : relatedSite(host),
+        };
       })
-      .catch(() => ({ siteId: null, host: "this page" }));
+      .catch(() => ({ siteId: null, host: "this page", related: null }));
   }
 
   function init() {
-    Promise.all([detectTab(), browser.storage.local.get({ _activeTab: "youtube" })]).then(
-      ([tab, stored]) => {
-        currentTabSiteId = tab.siteId;
+    // Leftover from an older popup that remembered the last tab but never
+    // used it.
+    browser.storage.local.remove("_activeTab");
 
-        if (!tab.siteId) {
-          // Load every site's values so the counts on the standby screen are real.
-          const keys = Object.assign({}, ...SITES.map(unplugDefaults));
-          browser.storage.local.get(keys).then((data) => {
-            settings = data;
-            renderUnsupported(tab.host);
-          });
-          return;
-        }
-
-        const site = SITES.find((s) => s.id === tab.siteId) || SITES[0];
-        switchSite(site);
+    detectTab().then((tab) => {
+      currentTabSiteId = tab.siteId;
+      if (tab.siteId) {
+        switchSite(SITES.find((s) => s.id === tab.siteId));
+        return;
       }
-    );
+      // Every site's values, so the counts on the standby screen are real.
+      const keys = Object.assign({}, ...SITES.map(unplugDefaults));
+      for (const site of SITES) keys[site.disabledKey] = false;
+      browser.storage.local.get(keys).then((data) => {
+        settings = data;
+        renderUnsupported(tab);
+      });
+    });
   }
 
   init();

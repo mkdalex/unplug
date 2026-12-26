@@ -35,6 +35,10 @@
     "default_popup": "popup/popup.html",
     "default_title": "Unplug"
   },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
   "content_scripts": [
     {
       "matches": ["*://www.youtube.com/*", "*://youtube.com/*", "*://m.youtube.com/*"],

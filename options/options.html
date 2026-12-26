@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Unplug – Back up, restore or reset</title>
+  <link rel="icon" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="page">
+    <header class="head">
+      <img class="mark" src="../icons/icon-128.png" alt="" width="44" height="44">
+      <div>
+        <h1>Unplug</h1>
+        <p class="sub">Back up, restore or reset your settings. All of it stays on this device.</p>
+      </div>
+    </header>
+
+    <section class="card" aria-labelledby="h-backup">
+      <h2 id="h-backup">Back up</h2>
+      <p>Saves a file with your settings for <span class="site-list"></span>, plus everything you've hidden with the picker.</p>
+      <div class="row">
+        <button class="btn primary" id="download" type="button">Download backup</button>
+        <span class="status" id="download-status" role="status"></span>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-restore">
+      <h2 id="h-restore">Restore</h2>
+      <p>Loads a backup file, including ones saved with the popup's old Export button. Each site in the file gets its settings and picked elements back; sites the file doesn't cover are left alone.</p>
+      <div class="row">
+        <button class="btn" id="restore" type="button">Choose a backup file…</button>
+        <span class="status" id="restore-status" role="status"></span>
+      </div>
+      <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </section>
+
+    <section class="card" aria-labelledby="h-channels">
+      <h2 id="h-channels">Clickbait filter memory</h2>
+      <p>So repeat offenders get caught sooner, the clickbait filter keeps a running score for each YouTube channel whose titles it has checked. <span id="channel-count"></span></p>
+      <div class="row">
+        <button class="btn" id="clear-channels" type="button">Forget channel scores</button>
+        <span class="status" id="channels-status" role="status"></span>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-reset">
+      <h2 id="h-reset">Start over</h2>
+      <p>Puts every site back to its defaults and removes everything you've hidden with the picker.</p>
+      <div class="row">
+        <button class="btn danger" id="reset-all" type="button">Reset everything</button>
+        <span class="status" id="reset-status" role="status"></span>
+      </div>
+    </section>
+
+    <footer class="foot" id="version"></footer>
+  </main>
+
+  <script src="../lib/browser-polyfill.js"></script>
+  <script src="../lib/settings.js"></script>
+  <script src="../lib/backup.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

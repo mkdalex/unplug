@@ -1,96 +1,191 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* Author display rules beat the UA's [hidden] { display: none }, which left
+   anything with both (the collapsed sub-chips, the site tabs) visible. */
+[hidden] { display: none !important; }
+
 :root {
+  color-scheme: dark;
   --bg: #151729;
   --chrome: #171a30;
   --line: #232748;
   --ink: #e7e8f0;
-  --ink-dim: #9095b8;
-  --ink-faint: #7b80a8;
+  --ink-dim: #9da2c4;
+  --ink-faint: #8287ad;
   --group: #c3c7e0;
-  --lit-bg: #2a3260;
-  --lit-ink: #eef0fa;
-  --chip-border: #333a6a;
-  --feature-border: #5a3a8a;
-  --feature-bg: #3d2a63;
-  --feature-ink: #ecdcff;
+  --lit-bg: #2b3366;
+  --lit-ink: #f1f2fb;
+  --lit-hover: #333c75;
+  --chip-border: #353c6c;
+  --chip-hover: #4650b4;
+  --hover-bg: rgba(255, 255, 255, .05);
+  --feature-border: #5e3e90;
+  --feature-bg: #3f2b66;
+  --feature-ink: #efe2ff;
+  --feature-hover: #4b3577;
+  --badge-bg: #252a54;
   --accent: oklch(0.58 0.17 268);
-  --accent-soft: oklch(0.75 0.11 268);
-  --card: #1b1f3a;
+  --accent-hover: oklch(0.63 0.17 268);
+  --accent-soft: oklch(0.76 0.11 268);
+  --accent-ink: #fff;
+  --card: #1c203d;
+  --card-hover: #222749;
+  --danger: oklch(0.72 0.18 25);
+  --warn: oklch(0.74 0.15 65);
+  --site-youtube: #ff4e45;
+  --site-reddit: #ff6a2b;
+  --site-x: #e7e8f0;
+  --site-linkedin: #5aa5ea;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #f5f6fb;
+    --chrome: #ffffff;
+    --line: #e2e4ef;
+    --ink: #1b1e33;
+    --ink-dim: #4f5475;
+    --ink-faint: #62678a;
+    --group: #2f3459;
+    --lit-bg: #dfe5ff;
+    --lit-ink: #1c2870;
+    --lit-hover: #d2daff;
+    --chip-border: #cdd1e4;
+    --chip-hover: #8f9be8;
+    --hover-bg: rgba(40, 50, 120, .05);
+    --feature-border: #c7b3ea;
+    --feature-bg: #ece2fb;
+    --feature-ink: #47237f;
+    --feature-hover: #e2d4f8;
+    --badge-bg: #e8eaf5;
+    --accent: oklch(0.52 0.19 268);
+    --accent-hover: oklch(0.47 0.19 268);
+    --accent-soft: oklch(0.52 0.16 268);
+    --card: #ffffff;
+    --card-hover: #eef0fa;
+    --danger: oklch(0.55 0.2 25);
+    --warn: oklch(0.6 0.15 60);
+    --site-youtube: #e5281e;
+    --site-reddit: #e8470e;
+    --site-x: #1b1e33;
+    --site-linkedin: #0a66c2;
+  }
+}
+
+/* Small inline icons, drawn with masks so they take the text colour. */
+:root {
+  --icon-eye-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18'/%3E%3Cpath d='M10.6 6.1A10 10 0 0 1 12 6c5 0 8.6 4.1 9.6 6-.5.9-1.4 2.2-2.7 3.4M6.6 6.6C4.6 7.9 3.2 9.9 2.4 12c1 1.9 4.6 6 9.6 6 1.8 0 3.4-.5 4.8-1.3'/%3E%3Cpath d='M9.9 9.9a3 3 0 0 0 4.2 4.2'/%3E%3C/svg%3E");
+  --icon-contrast: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.3' fill='none' stroke='black' stroke-width='2.3'/%3E%3Cpath d='M12 3.7a8.3 8.3 0 0 1 0 16.6z' fill='black'/%3E%3C/svg%3E");
 }
 
 body {
-  width: 340px;
-  max-height: 580px;
+  width: 360px;
+  max-height: 590px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   background: var(--bg);
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 400 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+
+button { font: inherit; color: inherit; }
 
 /* ── Header ───────────────────────────────────────────── */
 .bar {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 13px 15px 11px;
+  gap: 11px;
+  padding: 13px 16px 12px;
   background: var(--chrome);
-  border-bottom: 1px solid var(--line);
 }
-.mark { width: 26px; height: 26px; border-radius: 7px; flex: none; }
-.bar-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.bar-title { font: 700 13.5px/1 system-ui, sans-serif; }
-.bar-sub { font: 400 10.5px/1.25 system-ui, sans-serif; color: var(--ink-dim); }
-/* Three sites don't fit a "switch to the other one" link - segmented
-   control makes the full set visible and one tap away. */
+.mark { width: 30px; height: 30px; border-radius: 8px; flex: none; }
+.bar-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.bar-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 700 14px/1.1 system-ui, sans-serif;
+}
+/* The number is the point of the popup - how much is out of your way. */
+.count {
+  font: 800 22px/1 system-ui, sans-serif;
+  letter-spacing: -.02em;
+  color: var(--accent-soft);
+  font-variant-numeric: tabular-nums;
+}
+.bar-sub { font: 400 11.5px/1.3 system-ui, sans-serif; color: var(--ink-dim); }
+
+/* ── Site tabs ────────────────────────────────────────── */
 .site-switch {
   flex: none;
   display: flex;
-  gap: 3px;
-  padding: 8px 15px 0;
+  gap: 4px;
+  padding: 0 16px 10px;
   background: var(--chrome);
+  border-bottom: 1px solid var(--line);
 }
 .site-tab {
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 7px 0;
   border: 1.5px solid transparent;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   color: var(--ink-dim);
-  font: 600 11.5px/1 system-ui, sans-serif;
+  font: 600 12px/1 system-ui, sans-serif;
   cursor: pointer;
   transition: background .12s, color .12s;
 }
-.site-tab:hover { background: rgba(255,255,255,.05); color: var(--ink); }
+.site-tab:hover { background: var(--hover-bg); color: var(--ink); }
 .site-tab.active { background: var(--lit-bg); color: var(--lit-ink); }
-.site-tab:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.site-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--dot, currentColor);
+  opacity: .9;
+}
+.site-tab[data-site="youtube"], .site-row[data-site="youtube"] { --dot: var(--site-youtube); }
+.site-tab[data-site="reddit"], .site-row[data-site="reddit"] { --dot: var(--site-reddit); }
+.site-tab[data-site="x"], .site-row[data-site="x"] { --dot: var(--site-x); }
+.site-tab[data-site="linkedin"], .site-row[data-site="linkedin"] { --dot: var(--site-linkedin); }
+/* The tab for the site you're actually on gets a small underline. */
+.site-tab.here:not(.active) { box-shadow: inset 0 -2px 0 var(--chip-border); }
 
 /* ── Body ─────────────────────────────────────────────── */
 .body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 15px;
+  padding: 13px 16px 14px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 14px;
   scrollbar-width: thin;
-  scrollbar-color: #2a3260 var(--bg);
+  scrollbar-color: var(--chip-border) transparent;
 }
-.body::-webkit-scrollbar { width: 6px; }
-.body::-webkit-scrollbar-thumb { background: #2a3260; border-radius: 3px; }
 
-.group { display: flex; flex-direction: column; gap: 7px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
 .group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.group-name { font: 600 11px/1 system-ui, sans-serif; color: var(--group); }
-.group-count { font: 500 10px/1 system-ui, sans-serif; color: var(--ink-faint); }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.note { font: 400 10px/1.4 system-ui, sans-serif; color: var(--ink-faint); }
+.group-name {
+  font: 700 11px/1 system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--group);
+}
+.group-count { font: 500 11px/1 system-ui, sans-serif; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.note { font: 400 11px/1.45 system-ui, sans-serif; color: var(--ink-faint); }
+.note.lead { font-size: 12px; color: var(--ink-dim); }
 
-/* -- Zone map: a rough wireframe of the page (LinkedIn) -- */
+/* ── Zone map: a rough wireframe of the page (LinkedIn) ─ */
 /* This has to read as a page at a glance, or it's just buttons with an extra
    click. So: the top and bottom bands stay thin like real bars, the middle row
    is tall like real columns, and main is much wider than its neighbours.
@@ -105,28 +200,28 @@ body {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 20px;
+  min-height: 22px;
   padding: 0 6px;
   border: 1.5px dashed var(--chip-border);
   border-radius: 6px;
   background: transparent;
   color: var(--ink-dim);
   cursor: pointer;
-  font: 600 9.5px/1 system-ui, sans-serif;
+  font: 600 10.5px/1 system-ui, sans-serif;
   white-space: nowrap;
   overflow: hidden;
   transition: background .12s, border-color .12s, color .12s;
 }
-/* Only the middle row is column-shaped. */
 .zone-row-mid .zone {
   flex-direction: column;
   gap: 4px;
-  min-height: 60px;
+  min-height: 62px;
   padding: 0 4px;
+  white-space: normal;
 }
+.zone-row-mid .zone-label { text-align: center; line-height: 1.15; }
 .zone-main { flex: 2.6; }
-.zone:hover { background: rgba(255,255,255,.05); color: var(--ink); border-color: #414ab0; }
-.zone:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+.zone:hover { background: var(--hover-bg); color: var(--ink); border-color: var(--chip-hover); }
 .zone.sel {
   border-style: solid;
   border-color: var(--lit-bg);
@@ -135,64 +230,118 @@ body {
 }
 .zone-label { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* Blank when nothing in the region is hidden, so a quiet region stays quiet. */
-.zone-n { font: 500 9px/1 system-ui, sans-serif; opacity: .65; flex: none; }
+.zone-n { font: 600 10px/1 system-ui, sans-serif; opacity: .7; flex: none; font-variant-numeric: tabular-nums; }
 
 /* ── Chips ────────────────────────────────────────────── */
+/* A plain chip is one <button class="chip">. A chip with a badge is a
+   <span class="chip has-badge"> holding two buttons - the label and the
+   badge - so the badge is its own keyboard stop. */
 .chip {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6.5px 10.5px;
+  gap: 6px;
+  padding: 6px 11px;
   border: 1.5px solid var(--chip-border);
-  border-radius: 8px;
+  border-radius: 9px;
   cursor: pointer;
   background: transparent;
   color: var(--ink);
-  font: 400 11.5px/1 system-ui, sans-serif;
+  font: 400 12px/1.15 system-ui, sans-serif;
   text-align: left;
   transition: background .12s, border-color .12s;
 }
-.chip:hover { background: rgba(255,255,255,.05); border-color: #414ab0; }
-.chip.on { background: var(--lit-bg); border-color: var(--lit-bg); color: var(--lit-ink); font-weight: 500; }
-.chip.on:hover { background: #313a6e; }
-.chip:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
-.chip.has-badge { padding: 5.5px 5px 5.5px 10.5px; }
+.chip:hover { background: var(--hover-bg); border-color: var(--chip-hover); }
+.chip.on { background: var(--lit-bg); border-color: var(--lit-bg); color: var(--lit-ink); font-weight: 550; }
+.chip.on:hover { background: var(--lit-hover); border-color: var(--lit-hover); }
 
-/* Grayscale/clickbait filter aren't remove-it toggles, they're an
-   analysis/visual-treatment feature - distinct color so that reads at a
-   glance instead of blending in with the plain hide/show chips. */
+/* Lit means hidden - the crossed-out eye says so without a legend. */
+.chip.on > .chip-main::before,
+button.chip.on::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  flex: none;
+  margin-left: -2px;
+  background: currentColor;
+  -webkit-mask: var(--icon-eye-off) center / contain no-repeat;
+  mask: var(--icon-eye-off) center / contain no-repeat;
+  opacity: .85;
+}
+/* Grayscale and the clickbait filter change how things look rather than
+   removing them, so they get their own colour and icon. */
 .chip.feature { border-color: var(--feature-border); }
 .chip.feature.on { background: var(--feature-bg); border-color: var(--feature-bg); color: var(--feature-ink); }
-.chip.feature.on:hover { background: #4a3575; }
-.chip.feature.on .badge { background: oklch(0.58 0.17 300); }
+.chip.feature.on:hover { background: var(--feature-hover); border-color: var(--feature-hover); }
+.chip.feature.on > .chip-main::before,
+button.chip.feature.on::before {
+  -webkit-mask-image: var(--icon-contrast);
+  mask-image: var(--icon-contrast);
+}
 
-/* Sub-toggles inside a compound chip (e.g. Channel info's pic/name/subs),
-   revealed by tapping the parent's badge. flex-basis:100% forces it onto
-   its own line within the wrapping .chips row instead of sitting inline. */
+.chip.has-badge { padding: 0; gap: 0; cursor: default; }
+.chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px 6px 11px;
+  border: none;
+  border-radius: 8px 0 0 8px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font-weight: inherit;
+}
+.badge {
+  margin: 3px 3px 3px 0;
+  padding: 4px 7px;
+  border: none;
+  border-radius: 6px;
+  background: var(--badge-bg);
+  color: var(--ink-dim);
+  font: 700 10px/1 system-ui, sans-serif;
+  letter-spacing: .04em;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.badge:not(.expander) { min-width: 5.4em; }
+.badge:hover { filter: brightness(1.15); }
+.chip.on .badge { background: var(--accent); color: var(--accent-ink); }
+.chip.feature.on .badge { background: oklch(0.56 0.17 300); }
+/* Chevron on badges that open something. */
+.badge.expander::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 1px 2px 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform .15s;
+}
+.badge.expander[aria-expanded="true"]::after { transform: translateY(2px) rotate(-135deg); }
+
+/* Sub-toggles of a compound chip (Channel info's pic/name/subs), revealed by
+   its badge. flex-basis:100% puts them on their own line. */
 .sub-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
   flex-basis: 100%;
-  padding: 1px 0 1px 13px;
-  margin-left: 3px;
+  padding: 2px 0 2px 12px;
+  margin-left: 4px;
   border-left: 2px solid var(--chip-border);
 }
-.chip.sub { padding: 5px 9px; font-size: 10.5px; }
+.chip.sub { padding: 5px 9px; font-size: 11.5px; }
+.chip.sub.on::before { width: 12px; height: 12px; }
 
-.badge {
-  padding: 4px 7px;
-  border-radius: 5px;
-  background: #232850;
-  color: var(--ink-dim);
-  font: 600 9.5px/1 system-ui, sans-serif;
-  letter-spacing: .04em;
-  border: none;
-  cursor: pointer;
+.chip:focus-visible, .chip-main:focus-visible, .badge:focus-visible,
+.site-tab:focus-visible, .zone:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
 }
-.chip.on .badge { background: var(--accent); color: #fff; }
 
-/* ── Picked items (element picker results) ───────────────────────── */
+/* ── Picked items (element picker results) ───────────── */
 .picked-list { display: flex; flex-direction: column; gap: 5px; }
 
 .picked-row {
@@ -200,15 +349,15 @@ body {
   align-items: center;
   gap: 6px;
   padding: 7px 6px 7px 11px;
-  border-radius: 8px;
+  border-radius: 9px;
   background: var(--lit-bg);
   border: 1.5px solid transparent;
 }
 .picked-row.off { background: transparent; border-color: var(--chip-border); }
 
-.picked-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.picked-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .picked-label {
-  font: 500 11.5px/1.35 system-ui, sans-serif;
+  font: 550 12px/1.3 system-ui, sans-serif;
   color: var(--lit-ink);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   cursor: pointer;
@@ -216,144 +365,145 @@ body {
 }
 .picked-row.off .picked-label { color: var(--ink); }
 .picked-selector {
-  font: 400 9.5px/1.3 ui-monospace, "SF Mono", Consolas, monospace;
+  font: 400 10.5px/1.3 ui-monospace, "SF Mono", Consolas, monospace;
   color: var(--ink-faint);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .picked-input {
-  font: 500 11.5px/1.3 system-ui, sans-serif;
+  font: 500 12px/1.3 system-ui, sans-serif;
   background: var(--bg); color: var(--ink);
-  border: 1px solid var(--accent-soft); border-radius: 4px;
+  border: 1px solid var(--accent-soft); border-radius: 5px;
   padding: 2px 5px; width: 100%;
 }
 
+/* Fragile selectors (may break when the site updates) get an amber dot. */
 .picked-row.unstable .picked-label::before {
   content: "";
   display: inline-block;
-  width: 5px; height: 5px; margin-right: 5px;
-  border-radius: 5px;
-  background: oklch(0.72 0.15 60);
+  width: 6px; height: 6px; margin: 0 6px 1px 0;
+  border-radius: 6px;
+  background: var(--warn);
 }
 
 .picked-controls { display: flex; align-items: center; gap: 2px; flex: none; }
 .picked-icon-btn {
   background: none; border: none; cursor: pointer;
-  color: #8b91bb; font: 400 13px/1 system-ui, sans-serif;
-  padding: 5px; border-radius: 5px;
+  color: var(--ink-dim); font: 400 14px/1 system-ui, sans-serif;
+  padding: 5px 6px; border-radius: 6px;
 }
-.picked-icon-btn:hover { color: #fff; background: rgba(255,255,255,.08); }
+.picked-icon-btn:hover { color: var(--ink); background: var(--hover-bg); }
 
 .picked-switch {
   position: relative;
-  width: 26px; height: 15px; flex: none;
-  border-radius: 15px;
-  background: rgba(255,255,255,.15);
+  width: 28px; height: 16px; flex: none;
+  border-radius: 16px;
+  background: var(--chip-border);
   border: none; cursor: pointer;
   transition: background .15s;
 }
 .picked-switch::before {
   content: "";
   position: absolute; top: 2px; left: 2px;
-  width: 11px; height: 11px; border-radius: 11px;
-  background: #cfd3ea;
+  width: 12px; height: 12px; border-radius: 12px;
+  background: #f4f5fb;
   transition: transform .15s;
 }
 .picked-switch.on { background: var(--accent); }
-.picked-switch.on::before { transform: translateX(11px); background: #fff; }
+.picked-switch.on::before { transform: translateX(12px); background: #fff; }
 
 .picked-icon-btn:focus-visible, .picked-switch:focus-visible, .picked-label:focus-visible {
   outline: 2px solid var(--accent-soft); outline-offset: 2px;
 }
 
 .empty {
-  font: 400 11px/1.45 system-ui, sans-serif;
+  font: 400 11.5px/1.5 system-ui, sans-serif;
   color: var(--ink-dim);
-  border: 1px dashed #2c3568;
+  border: 1.5px dashed var(--chip-border);
   border-radius: 11px;
   padding: 12px 13px;
 }
 
-/* Unsupported-site state */
+/* ── Unsupported-site state ───────────────────────────── */
 .sites { display: flex; flex-direction: column; gap: 6px; }
 .site-row {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: center; gap: 9px;
   padding: 11px 13px; border-radius: 10px; background: var(--card);
-  border: none; cursor: pointer; width: 100%;
-  font: 500 12.5px/1 system-ui, sans-serif; color: var(--ink);
+  border: 1px solid var(--line); cursor: pointer; width: 100%;
+  font: 600 13px/1 system-ui, sans-serif; color: var(--ink);
+  text-align: left;
 }
-.site-row span { font: 400 11px/1 system-ui, sans-serif; color: var(--ink-dim); }
-.site-row:hover { background: #202547; }
+.site-row .site-dot { width: 8px; height: 8px; }
+.site-row .site-row-n { margin-left: auto; font: 400 11.5px/1 system-ui, sans-serif; color: var(--ink-dim); }
+.site-row:hover { background: var(--card-hover); }
+.site-row:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 
 /* ── Footer ───────────────────────────────────────────── */
 .foot {
   flex: none;
   background: var(--chrome);
   border-top: 1px solid var(--line);
-  padding: 10px 15px;
+  padding: 11px 16px 10px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 .pick {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   width: 100%; padding: 11px 0;
-  border: none; border-radius: 9px;
-  background: var(--accent); color: #fff;
-  font: 600 12px/1 system-ui, sans-serif;
+  border: none; border-radius: 10px;
+  background: var(--accent); color: var(--accent-ink);
+  font: 650 12.5px/1 system-ui, sans-serif;
   cursor: pointer;
+  transition: background .12s;
 }
-.pick:hover:not(:disabled) { background: oklch(0.62 0.17 268); }
-.pick:disabled { background: var(--card); color: var(--ink-faint); cursor: default; }
-.pick-dot { width: 10px; height: 10px; border-radius: 10px; border: 2px solid currentColor; flex: none; }
+.pick:hover:not(:disabled) { background: var(--accent-hover); }
+.pick:disabled { background: var(--card); color: var(--ink-faint); cursor: default; box-shadow: inset 0 0 0 1px var(--line); }
+.pick-dot { width: 11px; height: 11px; border-radius: 11px; border: 2px solid currentColor; flex: none; box-shadow: inset 0 0 0 2px transparent; position: relative; }
+.pick-dot::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: currentColor; }
 
-/* A real second button, not a text link - it's a master control, not a
-   peer of Export/Import. Outlined (not filled) so it doesn't compete with
-   the picker's solid-fill primary CTA above it. */
+/* The master pause. Outlined so it doesn't compete with the picker. */
 .toggle-all-full {
   display: block;
   width: 100%;
-  padding: 8px 0;
+  padding: 9px 0;
   border: 1.5px solid var(--chip-border);
-  border-radius: 9px;
+  border-radius: 10px;
   background: transparent;
   color: var(--ink);
   font: 600 12px/1 system-ui, sans-serif;
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
-.toggle-all-full:hover { background: rgba(255,255,255,.05); border-color: #414ab0; }
+.toggle-all-full:hover { background: var(--hover-bg); border-color: var(--chip-hover); }
 .toggle-all-full.active {
   border-color: var(--accent);
-  background: rgba(74,108,247,.1);
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
   color: var(--accent-soft);
 }
 
-.foot-right { display: flex; justify-content: center; gap: 10px; }
+.foot-links { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 1px 2px 0; }
 .link {
-  background: none; border: none; cursor: pointer; padding: 2px 0;
-  font: 500 10.5px/1 system-ui, sans-serif; color: var(--ink-dim);
+  background: none; border: none; cursor: pointer; padding: 3px 0;
+  font: 500 11.5px/1 system-ui, sans-serif; color: var(--ink-dim);
 }
 .link:hover { color: var(--ink); }
-.pick:focus-visible, .toggle-all-full:focus-visible, .link:focus-visible,
-.site-row:focus-visible {
+.link-danger:hover, .link-danger.armed { color: var(--danger); }
+.link-danger.armed { font-weight: 650; }
+.pick:focus-visible, .toggle-all-full:focus-visible, .link:focus-visible {
   outline: 2px solid var(--accent-soft); outline-offset: 2px;
 }
 
-/* Kept visually separate from Export/Import - destructive action, not an
-   equally-weighted peer. Quiet until you actually reach for it. */
-.foot-danger { display: flex; justify-content: flex-end; padding-top: 1px; }
-.link-danger:hover { color: oklch(0.72 0.18 25); }
-
-/* Everything's paused - make the chip groups themselves read as inert,
-   not just the subtext under the title. */
+/* Everything's paused - the chip groups read as inert. */
 .body.disabled .group { opacity: .45; pointer-events: none; }
 
 /* ── Toast ────────────────────────────────────────────── */
 .toast {
   position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-  background: var(--accent); color: #fff;
-  font: 500 11px/1 system-ui, sans-serif;
-  padding: 8px 14px; border-radius: 7px;
+  max-width: calc(100% - 32px);
+  background: var(--accent); color: var(--accent-ink);
+  font: 550 11.5px/1.3 system-ui, sans-serif;
+  padding: 8px 14px; border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
   opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10;
 }
 .toast.show { opacity: 1; }
@@ -362,9 +512,9 @@ body {
   0%   { box-shadow: 0 0 0 0 var(--accent-soft); }
   100% { box-shadow: 0 0 0 7px transparent; }
 }
-.chip.just-added, .picked-row.just-added { animation: justAdded 1.1s ease-out 2; }
+.picked-row.just-added { animation: justAdded 1.1s ease-out 2; }
 
 @media (prefers-reduced-motion: reduce) {
-  .chip, .toast, .picked-row { transition: none; }
-  .chip.just-added, .picked-row.just-added { animation: none; outline: 2px solid var(--accent-soft); }
+  .chip, .toast, .picked-row, .site-tab, .zone, .badge.expander::after { transition: none; }
+  .picked-row.just-added { animation: none; outline: 2px solid var(--accent-soft); }
 }

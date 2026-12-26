@@ -2,36 +2,33 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="color-scheme" content="dark light">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="bar" id="bar">
     <img class="mark" src="../icons/icon-32.png" alt="">
     <div class="bar-text">
-      <span class="bar-title" id="bar-title">Unplug</span>
-      <span class="bar-sub" id="bar-sub">Loading…</span>
+      <h1 class="bar-title"><span class="count" id="bar-count" hidden></span><span id="bar-title">Unplug</span></h1>
+      <p class="bar-sub" id="bar-sub">Loading…</p>
     </div>
   </header>
 
-  <div class="site-switch" id="site-switch" role="tablist" hidden></div>
+  <nav class="site-switch" id="site-switch" role="tablist" aria-label="Site" hidden></nav>
 
   <main class="body" id="body"></main>
 
   <footer class="foot" id="foot">
     <button class="pick" id="pick-element" type="button">
-      <span class="pick-dot"></span><span id="pick-label">Point at something to hide it</span>
+      <span class="pick-dot" aria-hidden="true"></span><span id="pick-label">Point at something to hide it</span>
     </button>
     <button class="toggle-all-full" id="toggle-all" type="button">Show everything again</button>
-    <div class="foot-right">
-      <button class="link" id="export" type="button">Export</button>
-      <button class="link" id="import" type="button">Import</button>
-    </div>
-    <div class="foot-danger">
+    <div class="foot-links">
+      <button class="link" id="backup" type="button">Back up or restore</button>
       <button class="link link-danger" id="reset" type="button">Reset to defaults</button>
     </div>
   </footer>
 
-  <input type="file" id="import-file" accept=".json" hidden>
   <script src="../lib/browser-polyfill.js"></script>
   <script src="../lib/settings.js"></script>
   <script src="popup.js"></script>
