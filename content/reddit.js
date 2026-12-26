@@ -13,27 +13,7 @@
 (function () {
   "use strict";
 
-  const root = document.documentElement;
   const RE_PROMOTED = /\bpromoted\b|\bsponsored\b/i;
-
-  /* ── Settings sync ────────────────────────────────────────────────── */
-
-  function applySettings(settings) {
-    for (const s of REDDIT_SETTINGS) {
-      const value = settings[s.key] != null ? settings[s.key] : s.default;
-      root.setAttribute("data-unplug-" + s.key, String(value));
-    }
-  }
-
-  function applyDefaults() {
-    for (const s of REDDIT_SETTINGS) {
-      root.setAttribute("data-unplug-" + s.key, String(s.default));
-    }
-  }
-
-  function loadAndApply() {
-    browser.storage.local.get(getRedditDefaults()).then(applySettings);
-  }
 
   /* ── Helper: walk up to a meaningful container ────────────────────── */
 
@@ -375,23 +355,9 @@
     });
   }
 
-  /* ── Apply / remove grayscale on images ───────────────────────────── */
-
-  function applyGrayscale() {
-    const enabled = root.getAttribute("data-unplug-redditGrayThumbnails") === "true";
-    const imgs = document.querySelectorAll([
-      "shreddit-post img",
-      "article img",
-      "faceplate-img img",
-    ].join(", "));
-
-    for (const img of imgs) {
-      if (img.width > 0 && img.width < 40) continue; // skip tiny avatars/icons
-      img.style.filter = enabled ? "grayscale(100%)" : "";
-    }
-  }
-
   /* ── Run all marking functions ────────────────────────────────────── */
+  //
+  // Grayscale is pure CSS (content/reddit.css) - no JS pass needed.
 
   function scanAll() {
     markPromoted();
@@ -404,44 +370,10 @@
     markVoting();
     markAwards();
     markShare();
-    applyGrayscale();
   }
 
-  /* ── MutationObserver (debounced with rAF) ────────────────────────── */
-
-  function startObserver() {
-    let pending = false;
-    const observer = new MutationObserver(() => {
-      if (pending) return;
-      pending = true;
-      requestAnimationFrame(() => {
-        pending = false;
-        scanAll();
-      });
-    });
-    observer.observe(document.body || document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-  }
-
-  /* ── Init ──────────────────────────────────────────────────────────── */
-
-  applyDefaults();
-  loadAndApply();
-
-  browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
-    loadAndApply();
+  unplugStartSite({
+    site: unplugSiteById("reddit"),
+    scan: scanAll,
   });
-
-  if (document.body) {
-    scanAll();
-    startObserver();
-  } else {
-    document.addEventListener("DOMContentLoaded", () => {
-      scanAll();
-      startObserver();
-    });
-  }
 })();

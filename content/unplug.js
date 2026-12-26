@@ -1,13 +1,12 @@
 /**
- * Unplug - Content Script
+ * Unplug - YouTube Content Script
  *
- * Reads user settings from browser.storage.local and mirrors them
- * as data-unplug-* attributes on <html>. The CSS file uses these
- * attributes to hide/show elements.
- *
- * Also uses a MutationObserver to:
+ * lib/site-runtime.js mirrors the settings onto data-unplug-* attributes on
+ * <html>, which content/unplug.css keys off. This script adds what CSS can't
+ * do on its own:
  * - Mark Shorts in the feed (YouTube doesn't give them a simple CSS class)
- * - Apply grayscale to thumbnails (CSS can't reach shadow DOM img elements)
+ * - Redirect /shorts/ links to the normal player
+ * - Score titles for the clickbait filter
  */
 
 (function () {
@@ -15,23 +14,13 @@
 
   const root = document.documentElement;
 
-  // Apply settings as data attributes on <html>
-  function applySettings(settings) {
-    for (const s of UNPLUG_SETTINGS) {
-      const value = settings[s.key] != null ? settings[s.key] : s.default;
-      root.setAttribute("data-unplug-" + s.key, String(value));
-    }
-    applyGrayscale();
-    redirectShortsUrl();
-  }
-
   // Feed-level hiding does nothing for a direct link straight into the
   // vertical-scroll Shorts player (a shared link, a bookmark, someone
   // else's link) - redirect to the normal watch page for the same video
   // instead, since it's the same content either way, just without the
   // swipe-to-next-video feed wrapped around it.
   function redirectShortsUrl() {
-    if (root.getAttribute("data-unplug-hideShorts") !== "true") return;
+    if (!unplugIsOn("hideShorts")) return;
     const idMatch = location.pathname.match(/^\/shorts\/([^/?]+)/);
     if (idMatch) {
       location.replace("https://www.youtube.com/watch?v=" + idMatch[1]);
@@ -39,34 +28,6 @@
     }
     if (/^\/shorts\/?$/.test(location.pathname)) {
       location.replace("https://www.youtube.com/");
-    }
-  }
-
-  // Apply defaults immediately (synchronous - no flash of unstyled content)
-  function applyDefaults() {
-    for (const s of UNPLUG_SETTINGS) {
-      root.setAttribute("data-unplug-" + s.key, String(s.default));
-    }
-  }
-
-  // Load saved settings and apply (overrides defaults)
-  function loadAndApply() {
-    browser.storage.local.get(getDefaultSettings()).then(applySettings);
-  }
-
-  // Apply/remove grayscale on thumbnail elements via JS
-  // Targets both new view-model components and legacy ytd-thumbnail
-  function applyGrayscale() {
-    const enabled = root.getAttribute("data-unplug-grayThumbnails") === "true";
-    const thumbs = document.querySelectorAll([
-      "yt-thumbnail-view-model",
-      "ytd-thumbnail",
-      "ytd-compact-video-renderer #thumbnail",
-    ].join(", "));
-
-    for (const el of thumbs) {
-      if (el.closest("ytd-player, #movie_player")) continue;
-      el.style.filter = enabled ? "grayscale(100%)" : "";
     }
   }
 
@@ -104,15 +65,18 @@
     return el ? el.textContent.trim() : null;
   }
 
+  function clearClickbaitMarks() {
+    for (const el of document.querySelectorAll("[data-unplug-clickbait-scanned]")) {
+      el.removeAttribute("data-unplug-clickbait-scanned");
+    }
+    for (const el of document.querySelectorAll("[data-unplug-clickbait]")) {
+      el.removeAttribute("data-unplug-clickbait");
+    }
+  }
+
   // Scan video titles and mark clickbait videos
   function scanClickbait() {
-    const enabled = root.getAttribute("data-unplug-clickbaitFilter") === "true";
-    if (!enabled) {
-      // Remove any previously-applied clickbait marks
-      const marked = document.querySelectorAll("[data-unplug-clickbait]");
-      for (const el of marked) el.removeAttribute("data-unplug-clickbait");
-      return;
-    }
+    if (!unplugIsOn("clickbaitFilter")) return;
 
     // Read sensitivity and compute threshold
     const sensitivity = root.getAttribute("data-unplug-clickbaitSensitivity") || "medium";
@@ -219,66 +183,23 @@
     }
   }
 
-  // Watch for new elements being added to the page (infinite scroll, SPA nav)
-  // Debounced with requestAnimationFrame to batch rapid mutations into one scan
-  function startObserver() {
-    let pendingScan = false;
-    const observer = new MutationObserver(() => {
-      if (pendingScan) return;
-      pendingScan = true;
-      requestAnimationFrame(() => {
-        pendingScan = false;
-        markShorts();
-        applyGrayscale();
+  // YouTube is a SPA - a Shorts link clicked inside the app never reloads
+  // the page, so re-check the redirect on every in-app navigation.
+  document.addEventListener("yt-navigate-finish", redirectShortsUrl);
+
+  unplugStartSite({
+    site: unplugSiteById("youtube"),
+    onApply(changed) {
+      redirectShortsUrl();
+      // Re-scan from scratch when the filter or its sensitivity changes.
+      if (changed && (changed.includes("clickbaitFilter") || changed.includes("clickbaitSensitivity"))) {
+        clearClickbaitMarks();
         scanClickbait();
-      });
-    });
-    observer.observe(document.body || document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-  }
-
-  // Set defaults IMMEDIATELY so CSS rules work before storage loads
-  applyDefaults();
-
-  // Then load actual saved settings (overrides defaults if user changed them)
-  loadAndApply();
-
-  // Listen for setting changes from the popup (real-time toggle)
-  browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
-    loadAndApply();
-    // Re-scan clickbait when the filter or sensitivity changes (clear scanned markers)
-    if (changes.clickbaitFilter || changes.clickbaitSensitivity) {
-      const scanned = document.querySelectorAll("[data-unplug-clickbait-scanned]");
-      for (const el of scanned) el.removeAttribute("data-unplug-clickbait-scanned");
-      const marked = document.querySelectorAll("[data-unplug-clickbait]");
-      for (const el of marked) el.removeAttribute("data-unplug-clickbait");
-      scanClickbait();
-    }
-  });
-
-  // YouTube is a SPA - re-apply on navigation
-  document.addEventListener("yt-navigate-finish", () => {
-    loadAndApply();
-    markShorts();
-    applyGrayscale();
-    scanClickbait();
-  });
-
-  // Start the observer once the body exists
-  if (document.body) {
-    markShorts();
-    applyGrayscale();
-    scanClickbait();
-    startObserver();
-  } else {
-    document.addEventListener("DOMContentLoaded", () => {
+      }
+    },
+    scan() {
       markShorts();
-      applyGrayscale();
       scanClickbait();
-      startObserver();
-    });
-  }
+    },
+  });
 })();

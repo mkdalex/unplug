@@ -34,38 +34,12 @@
 (function () {
   "use strict";
 
-  const root = document.documentElement;
-
-  const on = (key) => root.getAttribute("data-unplug-" + key) === "true";
+  const on = unplugIsOn;
 
   // Normalized visible text: aria-label wins (it's what the user is really
   // pointing at), digits stripped so an unread badge baked into the same
   // element doesn't spoil the comparison.
-  function labelOf(el) {
-    const aria = el.getAttribute && el.getAttribute("aria-label");
-    const text = aria || el.textContent || "";
-    return text.replace(/\d+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-  }
-
-  /* ── Settings sync ────────────────────────────────────────────────── */
-
-  function applySettings(settings) {
-    for (const s of LINKEDIN_SETTINGS) {
-      const value = settings[s.key] != null ? settings[s.key] : s.default;
-      root.setAttribute("data-unplug-" + s.key, String(value));
-    }
-    sortFeedByRecent();
-  }
-
-  function applyDefaults() {
-    for (const s of LINKEDIN_SETTINGS) {
-      root.setAttribute("data-unplug-" + s.key, String(s.default));
-    }
-  }
-
-  function loadAndApply() {
-    browser.storage.local.get(getLinkedInDefaults()).then(applySettings);
-  }
+  const labelOf = (el) => unplugLabel(el);
 
   /* ── Force the "Recent" feed sort ─────────────────────────────────── */
   //
@@ -366,11 +340,7 @@
 
   // Nav aria-labels read "Home, 1 new notification" / "Jobs, 0 new
   // notifications", so the name is everything before the first comma.
-  function navName(el) {
-    const aria = el.getAttribute("aria-label") || "";
-    const text = aria || el.textContent || "";
-    return text.split(",")[0].replace(/\d+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-  }
+  const navName = (el) => unplugLabel(el, { beforeComma: true });
 
   // Path tests. "/feed" is deliberately absent: the "Unlock Premium" link in
   // the nav is href="/feed/#", which would match it, and real Home is a
@@ -662,41 +632,9 @@
     sortFeedByRecent();
   }
 
-  /* ── MutationObserver (debounced with rAF) ────────────────────────── */
-
-  function startObserver() {
-    let pending = false;
-    const observer = new MutationObserver(() => {
-      if (pending) return;
-      pending = true;
-      requestAnimationFrame(() => {
-        pending = false;
-        scanAll();
-      });
-    });
-    observer.observe(document.body || document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-  }
-
-  /* ── Init ──────────────────────────────────────────────────────────── */
-
-  applyDefaults();
-  loadAndApply();
-
-  browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
-    loadAndApply();
+  unplugStartSite({
+    site: unplugSiteById("linkedin"),
+    onApply: () => sortFeedByRecent(),
+    scan: scanAll,
   });
-
-  if (document.body) {
-    scanAll();
-    startObserver();
-  } else {
-    document.addEventListener("DOMContentLoaded", () => {
-      scanAll();
-      startObserver();
-    });
-  }
 })();

@@ -20,7 +20,7 @@ html[data-unplug-xHideForYouTab="true"] [role="tablist"] [role="presentation"]:f
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   3. GRAYSCALE IMAGES (CSS fallback — JS also applies inline styles)
+   2. GRAYSCALE IMAGES
    ══════════════════════════════════════════════════════════════════════════ */
 /* :empty matters. A filter turns an element into a containing block for
    absolutely-positioned descendants, and X's multi-image grid is built from

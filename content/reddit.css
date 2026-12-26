@@ -35,7 +35,7 @@ html[data-unplug-redditHideAds="true"] .promotedlink {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   4. GRAYSCALE IMAGES (CSS fallback — JS also applies inline styles)
+   4. GRAYSCALE IMAGES
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditGrayThumbnails="true"] shreddit-post img,
 html[data-unplug-redditGrayThumbnails="true"] shreddit-post video,

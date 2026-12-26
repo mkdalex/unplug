@@ -15,29 +15,6 @@
 (function () {
   "use strict";
 
-  const root = document.documentElement;
-
-  /* ── Settings sync ────────────────────────────────────────────────── */
-
-  function applySettings(settings) {
-    for (const s of X_SETTINGS) {
-      const value = settings[s.key] != null ? settings[s.key] : s.default;
-      root.setAttribute("data-unplug-" + s.key, String(value));
-    }
-    applyGrayscale();
-    forceFollowingFeed();
-  }
-
-  function applyDefaults() {
-    for (const s of X_SETTINGS) {
-      root.setAttribute("data-unplug-" + s.key, String(s.default));
-    }
-  }
-
-  function loadAndApply() {
-    browser.storage.local.get(getXDefaults()).then(applySettings);
-  }
-
   /* ── Force the Following feed ─────────────────────────────────────── */
   //
   // The complaint isn't that a "For You" tab exists, it's that X keeps
@@ -45,7 +22,7 @@
   // this actively switches to Following when For You is the live tab.
 
   function forceFollowingFeed() {
-    if (root.getAttribute("data-unplug-xForceFollowing") !== "true") return;
+    if (!unplugIsOn("xForceFollowing")) return;
     // Only the home timeline has these tabs.
     if (location.pathname !== "/home") return;
 
@@ -141,12 +118,8 @@
   ];
 
   // "13Notifications" -> "notifications": the unread badge sits inside the
-  // same element, so strip digits before comparing.
-  function navLabel(el) {
-    const aria = el.getAttribute("aria-label") || "";
-    const text = aria || el.textContent || "";
-    return text.replace(/\d+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-  }
+  // same element, so unplugLabel strips digits before comparing.
+  const navLabel = (el) => unplugLabel(el);
 
   const ALL_NAV_LABELS = NAV_MARKS.reduce((all, m) => all.concat(m.labels), []);
 
@@ -228,73 +201,20 @@
     }
   }
 
-  /* ── Grayscale images ─────────────────────────────────────────────── */
-
-  // X paints the visible image as a background-image div and keeps a
-  // near-invisible <img> beside it, so filtering only the <img> changes
-  // nothing on screen - both have to be covered.
-  //
-  // Only :empty background-image divs though: a filter makes an element a
-  // containing block for absolutely-positioned descendants, and X's image
-  // grid is built from absolutely-positioned layers, so filtering a wrapper
-  // collapses a grid cell. Leaf painters have no descendants to disturb.
-  function applyGrayscale() {
-    const enabled = root.getAttribute("data-unplug-xGrayImages") === "true";
-    const targets = document.querySelectorAll(
-      'article img, article video, [data-testid="tweetPhoto"] img, ' +
-      '[data-testid="card.wrapper"] img, article div[style*="background-image"]:empty'
-    );
-    for (const el of targets) {
-      if (el.tagName === "IMG" && el.width > 0 && el.width < 40) continue; // skip icons
-      el.style.filter = enabled ? "grayscale(100%)" : "";
-    }
-  }
-
   /* ── Run all marking ──────────────────────────────────────────────── */
+  //
+  // Grayscale is pure CSS (content/x.css) - no JS pass needed.
 
   function scanAll() {
     markSidebarModules();
     markNavItems();
     markReplies();
-    applyGrayscale();
     forceFollowingFeed();
   }
 
-  /* ── MutationObserver (debounced with rAF) ────────────────────────── */
-
-  function startObserver() {
-    let pending = false;
-    const observer = new MutationObserver(() => {
-      if (pending) return;
-      pending = true;
-      requestAnimationFrame(() => {
-        pending = false;
-        scanAll();
-      });
-    });
-    observer.observe(document.body || document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-  }
-
-  /* ── Init ──────────────────────────────────────────────────────────── */
-
-  applyDefaults();
-  loadAndApply();
-
-  browser.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
-    loadAndApply();
+  unplugStartSite({
+    site: unplugSiteById("x"),
+    onApply: forceFollowingFeed,
+    scan: scanAll,
   });
-
-  if (document.body) {
-    scanAll();
-    startObserver();
-  } else {
-    document.addEventListener("DOMContentLoaded", () => {
-      scanAll();
-      startObserver();
-    });
-  }
 })();

@@ -26,39 +26,24 @@
   const importBtn = document.getElementById("import");
   const importFile = document.getElementById("import-file");
 
-  const SITES = [
-    {
-      id: "youtube",
-      label: "YouTube",
-      settings: UNPLUG_SETTINGS,
-      getDefaults: getDefaultSettings,
-      disabledKey: "_allDisabled",
-      savedKey: "_savedSettings",
+  // Presentation only: how each site's categories are grouped in the popup,
+  // plus its footnote. Everything about the settings themselves - labels,
+  // chip text, order, hints - lives in the registry (lib/settings.js).
+  const SITE_UI = {
+    youtube: {
       groups: [
         { name: "When you're browsing", categories: ["Homepage & Feed", "Navigation", "Top Bar"] },
         { name: "When you're watching", categories: ["Video Page", "Player"] },
       ],
     },
-    {
-      id: "reddit",
-      label: "Reddit",
-      settings: REDDIT_SETTINGS,
-      getDefaults: getRedditDefaults,
-      disabledKey: "_redditAllDisabled",
-      savedKey: "_redditSavedSettings",
+    reddit: {
       groups: [
         { name: "When you're browsing", categories: ["Feed", "Navigation", "Sidebar", "Distractions"] },
         { name: "When you're reading a post", categories: ["Post Page"] },
       ],
       note: "No clickbait filter here — it only scores YouTube titles.",
     },
-    {
-      id: "x",
-      label: "X",
-      settings: X_SETTINGS,
-      getDefaults: getXDefaults,
-      disabledKey: "_xAllDisabled",
-      savedKey: "_xSavedSettings",
+    x: {
       groups: [
         { name: "When you're browsing", categories: ["Feed", "Right Sidebar"] },
         { name: "Left sidebar", categories: ["Left Sidebar"] },
@@ -66,13 +51,7 @@
       ],
       note: "X renames its internals often — if a chip stops working, the picker still will.",
     },
-    {
-      id: "linkedin",
-      label: "LinkedIn",
-      settings: LINKEDIN_SETTINGS,
-      getDefaults: getLinkedInDefaults,
-      disabledKey: "_linkedinAllDisabled",
-      savedKey: "_linkedinSavedSettings",
+    linkedin: {
       // Zones rather than groups: LinkedIn's toggles map cleanly onto page
       // geometry, so the popup can draw a wireframe and let you click the
       // region you mean. The other three sites keep the grouped list - their
@@ -87,65 +66,27 @@
       ],
       note: "Jobs and Messaging stay put unless you turn them off — only the algorithmic layer goes by default.",
     },
-  ];
-
-  // Chip labels are read at a glance, so they're shorter than the row labels.
-  const SHORT = {
-    hideFeed: "Homepage feed", hideChipBar: "Topic chips", grayThumbnails: "Grayscale",
-    clickbaitFilter: "Clickbait filter", hideShorts: "Shorts", hideExplore: "Explore",
-    hideYouBtn: '"You" button', hideCreateBtn: "Create button", hideNotifBell: "Bell",
-    hideSidebar: "Up next", hideSubscribeBtn: "Subscribe", hideLikeDislike: "Likes",
-    hideShareBtn: "Share", hideMoreBtn: "More actions", hideDescription: "Description",
-    hideAiSummary: "AI summary", hideComments: "Comments", hideMerch: "Merch",
-    hideLiveChat: "Live chat", hideEndCards: "End cards", hideAutoplay: "Autoplay",
-    hideVideoWall: "Video wall",
-    redditHideFeed: "Home feed", redditHidePopular: "Popular tab", redditHideAds: "Promoted posts",
-    redditGrayThumbnails: "Grayscale images", redditHideExplore: "Explore", redditHideChat: "Chat",
-    redditHideNotifs: "Notifications", redditHideCreatePost: "Create post",
-    redditHideSidebar: "Right sidebar", redditHideTrending: "Trending today",
-    redditHideRecommended: "Recommended communities", redditHideComments: "Comments",
-    redditHideVoting: "Voting", redditHideAwards: "Awards", redditHideShareBtn: "Share",
-    redditHideCommentActions: "Comment actions", redditHideReplies: "Nested replies",
-    redditHideRelated: "Related posts", redditHideJoinBtns: "Join buttons",
-    redditHideLoginNag: "Login prompts",
-    xForceFollowing: "Stay on Following", xHideForYouTab: "For You tab",
-    xGrayImages: "Grayscale images", xHideTrending: "Trending / News", xHideWhoToFollow: "Who to follow",
-    xHidePremiumNag: "Premium upsells", xHideMetrics: "Engagement counts", xHideReplies: "Replies",
-    xHideNotifBadge: "Notification badge", xHideNavHome: "Home", xHideNavExplore: "Explore",
-    xHideNavNotifs: "Notifications", xHideNavChat: "Chat", xHideNavGrok: "Grok",
-    xHideNavHistory: "History", xHideNavCreator: "Creator Studio", xHideNavPremium: "Premium",
-    xHideNavCommunities: "Communities", xHideNavBookmarks: "Bookmarks",
-    xHideNavProfile: "Profile", xHideNavMore: "More", xHideNavPost: "Post button",
-    linkedinSortRecent: "Sort by Recent", linkedinHideReactionPosts: "\"Liked this\" posts",
-    linkedinHidePromoted: "Promoted posts", linkedinHideSuggested: "Suggested posts",
-    linkedinHideFeed: "Home feed", linkedinHideComposer: "Post box",
-    linkedinGrayImages: "Grayscale images", linkedinHideNews: "LinkedIn News",
-    linkedinHideDiscover: "Add to your feed", linkedinHidePremiumNag: "Premium upsells",
-    linkedinHideAds: "Sidebar ads", linkedinHideGames: "Games",
-    linkedinHideProfileCard: "Profile card", linkedinHideProfileStats: "Profile stats",
-    linkedinHidePremiumBtn: "Try Premium", linkedinHideNotifBadges: "Notification badges",
-    linkedinHideNavHome: "Home", linkedinHideNavNetwork: "My Network",
-    linkedinHideNavJobs: "Jobs", linkedinHideNavMessaging: "Messaging",
-    linkedinHideNavNotifs: "Notifications", linkedinHideNavMe: "Me",
-    linkedinHideNavBusiness: "For Business", linkedinHideMetrics: "Reaction counts",
-    linkedinHideReactionBar: "Reaction bar", linkedinHideComments: "Comments",
-    linkedinHideMsgOverlay: "Messaging bubble",
   };
+
+  const SITES = UNPLUG_SITES.map((site) => Object.assign({}, site, SITE_UI[site.id]));
 
   // Settings that only make sense together get one chip with an n/total badge.
   // Tapping the chip flips the whole bundle; tapping the badge expands it so
-  // individual members can still be picked off one at a time.
+  // individual members can still be picked off one at a time. `order` places
+  // the chip among the registry's per-setting orders.
   const COMPOUND = [
     {
       id: "channelInfo",
       label: "Channel info",
       siteId: "youtube",
+      order: 19,
       keys: ["hideChannelPic", "hideChannelName", "hideChannelSubs"],
     },
     {
       id: "xLeftSidebar",
       label: "Whole sidebar",
       siteId: "x",
+      order: 0, // the bulk toggle leads its group
       keys: [
         "xHideNavHome", "xHideNavExplore", "xHideNavNotifs", "xHideNavChat",
         "xHideNavGrok", "xHideNavHistory", "xHideNavCreator", "xHideNavPremium",
@@ -157,6 +98,7 @@
       id: "linkedinNav",
       label: "Whole nav bar",
       siteId: "linkedin",
+      order: 0,
       // Destinations only. "Try Premium" is left out on purpose - it's a nag
       // that's off by default, not somewhere you were trying to go.
       keys: [
@@ -167,74 +109,14 @@
     },
   ];
 
-  // Fixed display order within a group, most-wanted first - most people
-  // installing this want Shorts and the algorithmic feed gone before
-  // anything else. Unlisted keys sort after everything here, in whatever
-  // order they were declared in (sort is stable).
-  const PRIORITY = {
-    hideShorts: 0, hideSidebar: 1, hideFeed: 2, hideAutoplay: 3, hideExplore: 4,
-    hideEndCards: 5, hideVideoWall: 6, hideChipBar: 7, hideAiSummary: 8, hideMerch: 9,
-    hideComments: 10, clickbaitFilter: 11, grayThumbnails: 12, hideLiveChat: 13,
-    hideSubscribeBtn: 14, hideLikeDislike: 15, hideShareBtn: 16, hideMoreBtn: 17,
-    hideDescription: 18, channelInfo: 19, hideYouBtn: 20, hideCreateBtn: 21, hideNotifBell: 22,
-
-    redditHideAds: 0, redditHideFeed: 1, redditHideTrending: 2, redditHideRecommended: 3,
-    redditHideCommentActions: 4, redditHideReplies: 5, redditHideRelated: 6, redditHideLoginNag: 7, redditHidePopular: 8,
-    redditHideJoinBtns: 9, redditGrayThumbnails: 10, redditHideAwards: 11, redditHideShareBtn: 12,
-    redditHideExplore: 13, redditHideChat: 14, redditHideNotifs: 15, redditHideCreatePost: 16, redditHideSidebar: 17,
-    redditHideVoting: 18, redditHideComments: 19,
-
-    xForceFollowing: 0, xHideForYouTab: 1, xHideTrending: 2, xHideWhoToFollow: 3,
-    xHidePremiumNag: 4, xHideMetrics: 5, xHideReplies: 6, xGrayImages: 7,
-    // Left sidebar: the bulk toggle first, then items as the nav reads
-    // top to bottom.
-    xLeftSidebar: 0, xHideNotifBadge: 1, xHideNavHome: 2, xHideNavExplore: 3,
-    xHideNavNotifs: 4, xHideNavChat: 5, xHideNavGrok: 6, xHideNavHistory: 7,
-    xHideNavCreator: 8, xHideNavPremium: 9, xHideNavCommunities: 10,
-    xHideNavBookmarks: 11, xHideNavProfile: 12, xHideNavMore: 13, xHideNavPost: 14,
-
-    // Main area.
-    linkedinSortRecent: 0, linkedinHideReactionPosts: 1, linkedinHidePromoted: 2,
-    linkedinHideSuggested: 3, linkedinHideComposer: 4, linkedinGrayImages: 5,
-    linkedinHideMetrics: 6, linkedinHideReactionBar: 7, linkedinHideComments: 8,
-    linkedinHideFeed: 9,
-    // Right sidebar.
-    linkedinHideNews: 0, linkedinHideDiscover: 1, linkedinHideAds: 2, linkedinHideGames: 3,
-    // Left sidebar.
-    linkedinHidePremiumNag: 0, linkedinHideProfileCard: 1, linkedinHideProfileStats: 2,
-    // Nav bar: the bulk toggle first, then items as the bar reads left to right.
-    linkedinNav: 0, linkedinHidePremiumBtn: 1, linkedinHideNotifBadges: 2,
-    linkedinHideNavHome: 3, linkedinHideNavNetwork: 4, linkedinHideNavJobs: 5,
-    linkedinHideNavMessaging: 6, linkedinHideNavNotifs: 7, linkedinHideNavMe: 8,
-    linkedinHideNavBusiness: 9,
-    // Popups.
-    linkedinHideMsgOverlay: 0,
+  // Fixed display order within a group, most-wanted first (the registry's
+  // `order`): most people installing this want Shorts and the algorithmic
+  // feed gone before anything else. Entries without one sort last, in
+  // declaration order (sort is stable).
+  const orderOf = (entry) => {
+    const o = entry.kind === "compound" ? entry.compound.order : entry.setting.order;
+    return Number.isFinite(o) ? o : 999;
   };
-  const priorityOf = (key) => (key in PRIORITY ? PRIORITY[key] : 999);
-
-  // Longer explanations for chips whose behaviour isn't obvious from a
-  // two-word label. Shown on hover.
-  const HINTS = {
-    xForceFollowing:
-      "Switches you to the Following tab whenever X puts you on For You - " +
-      "including if you click For You yourself. Turn this off to browse For You.",
-    xHideForYouTab: "Only hides the tab. Use \"Always Stay on Following\" to actually switch feeds.",
-    clickbaitFilter: "Scores video titles and dims the worst offenders. Tap the badge to change sensitivity.",
-    linkedinSortRecent:
-      "Switches the feed off LinkedIn's algorithmic \"Top\" sort and onto Recent. " +
-      "It keeps enforcing this, so picking Top yourself won't stick - turn this off first.",
-    linkedinHideReactionPosts:
-      "Hides posts that only reached you because someone in your network reacted to them " +
-      "(\"Jane Doe likes this\"). Real reposts are left alone.",
-  };
-
-  // Grayscale/clickbait-filter aren't simple remove-it toggles - they're
-  // an analysis/visual-treatment feature, so they get their own color to
-  // read as a different kind of thing, not just another block switch.
-  const FEATURE_KEYS = new Set([
-    "grayThumbnails", "clickbaitFilter", "redditGrayThumbnails",
-    "xGrayImages", "linkedinGrayImages",
-  ]);
 
   // clickbaitSensitivity rides on its parent chip as a tappable badge.
   const SELECT_ON = { clickbaitFilter: "clickbaitSensitivity" };
@@ -334,7 +216,7 @@
     return map;
   }
 
-  const shortLabel = (s) => SHORT[s.key] || s.label;
+  const shortLabel = (s) => s.short || s.label;
   const val = (key) => settings[key];
 
   function boolSettings(site) {
@@ -422,9 +304,7 @@
     entries.sort((a, b) => {
       const onDiff = Number(b.on) - Number(a.on);
       if (onDiff !== 0) return onDiff;
-      const aKey = a.kind === "compound" ? a.compound.id : a.setting.key;
-      const bKey = b.kind === "compound" ? b.compound.id : b.setting.key;
-      return priorityOf(aKey) - priorityOf(bKey);
+      return orderOf(a) - orderOf(b);
     });
 
     let total = 0;
@@ -510,8 +390,10 @@
             }
           : null
       );
-      if (FEATURE_KEYS.has(s.key)) el.classList.add("feature");
-      if (HINTS[s.key]) el.title = HINTS[s.key];
+      // Grayscale and the clickbait filter are visual treatments rather than
+      // remove-it toggles, so they get their own colour.
+      if (s.kind === "feature") el.classList.add("feature");
+      if (s.hint) el.title = s.hint;
 
       el.addEventListener("click", (ev) => {
         // Tapping the badge cycles the value instead of switching the chip off.
@@ -861,7 +743,7 @@
   /* ── Site switching ─────────────────────────────────── */
 
   function loadSite(site) {
-    const keys = Object.assign({}, site.getDefaults(), {
+    const keys = Object.assign({}, unplugDefaults(site), {
       [site.disabledKey]: false,
       [site.savedKey]: null,
       _zoneChoice: null,
@@ -920,7 +802,7 @@
 
   resetBtn.addEventListener("click", () => {
     if (!window.confirm("Reset all Unplug settings for " + activeSite.label + "? This can't be undone.")) return;
-    const defaults = activeSite.getDefaults();
+    const defaults = unplugDefaults(activeSite);
     defaults[activeSite.disabledKey] = false;
     defaults[activeSite.savedKey] = null;
     browser.storage.local.set(defaults).then(() => {
@@ -1024,9 +906,7 @@
 
         if (!tab.siteId) {
           // Load every site's values so the counts on the standby screen are real.
-          const keys = Object.assign(
-            {}, getDefaultSettings(), getRedditDefaults(), getXDefaults(), getLinkedInDefaults()
-          );
+          const keys = Object.assign({}, ...SITES.map(unplugDefaults));
           browser.storage.local.get(keys).then((data) => {
             settings = data;
             renderUnsupported(tab.host);
