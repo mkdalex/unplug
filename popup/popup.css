@@ -3,12 +3,16 @@
 /* The browser decides how tall the popup may be: 600px, or less where there's
    less room under the toolbar, as on a small laptop. popup.js makes the body
    that tall. The plan gives way first; when that's as small as it can be read,
-   the middle scrolls and the top and bottom stay put. */
+   the middle scrolls and the top and bottom stay put.
+
+   Firefox's overflow menu is wider than this: the popup sits in the middle. */
 body {
   display: flex;
   flex-direction: column;
+  position: relative;
   width: 400px;
   height: 600px;
+  margin: 0 auto;
   padding: 12px 16px 16px;
 }
 
