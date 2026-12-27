@@ -10,7 +10,7 @@ All of this stays on your device, inside your own browser profile. It is never t
 
 ## Network requests
 
-The only network activity Unplug ever initiates is fetching a video's own thumbnail image directly from YouTube's image servers (`i.ytimg.com` and its numbered mirrors, such as `i9.ytimg.com`), used solely to analyze thumbnail colors locally in your browser as part of the clickbait filter, and only while that filter is on. The request carries no cookies. The image is processed entirely on your device; nothing about it, or about you, is sent anywhere else.
+The only network activity Unplug ever initiates is fetching the thumbnail image of a video whose title is borderline, directly from YouTube's image servers (`i.ytimg.com` and its numbered mirrors, such as `i9.ytimg.com`), used solely to analyze thumbnail colors locally in your browser as part of the clickbait filter, and only while that filter is on. The request carries no cookies. The image is processed entirely on your device; nothing about it, or about you, is sent anywhere else.
 
 ## Permissions
 

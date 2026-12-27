@@ -32,7 +32,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
-| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). Also factors in channel reputation and thumbnail analysis. Acronyms like NASA or BBC NEWS don't count as shouting. |
+| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). For a title that's borderline, a loud thumbnail or a channel's track record can settle it, but a harmless title is never dimmed for its picture. Acronyms like NASA or BBC NEWS don't count as shouting. |
 | **Comments** | Hides the entire comment section |
 | **Subscribe / Like / Dislike / Share** | Hides individual action buttons under the video |
 | **Notification Bell** | Removes the bell icon from the top bar |
@@ -166,7 +166,7 @@ The extension uses CSS attribute selectors driven by `data-unplug-*` attributes 
 
 The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density) and per-channel reputation tracking. Calm Titles rewrites titles with a handful of rules (which words are shouting, which are names) — no server, no AI, no crowd-sourced database.
 
-No data leaves your browser. No analytics. The only network request Unplug makes is the clickbait filter fetching thumbnails from YouTube's own image server (`i.ytimg.com`), without cookies, to check their colors locally.
+No data leaves your browser. No analytics. The only network request Unplug makes is the clickbait filter fetching the thumbnails of borderline titles from YouTube's own image server (`i.ytimg.com`), without cookies, to check their colors locally. It looks for alert reds, yellow lettering and neon, never at faces.
 
 ### Permissions
 

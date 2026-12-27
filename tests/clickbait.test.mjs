@@ -48,6 +48,30 @@ test("curly apostrophes score like straight ones", () => {
   assert.equal(score("\u201CINSANE\u201D trick nobody tells you"), score('"INSANE" trick nobody tells you'));
 });
 
+// A picture as RGBA pixels: [colour, share] pairs, shares adding up to 1.
+const picture = (...parts) => parts.flatMap(([hex, share]) => {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return Array.from({ length: Math.round(share * 1000) }, () => [...rgb, 255]).flat();
+});
+const pixels = (...parts) => run(`scoreClickbaitPixels(${JSON.stringify(picture(...parts))})`);
+
+test("a face counts for nothing, whoever's it is", () => {
+  const MONK_SKIN_TONES = ["#f6ede4", "#f3e7db", "#f7ead0", "#eadaba", "#d7bd96", "#a07e56", "#825c43", "#604134", "#3a312a", "#292420"];
+  for (const tone of MONK_SKIN_TONES) {
+    assert.equal(pixels([tone, 1]), 0, tone);
+    assert.equal(pixels([tone, 0.5], ["#6b7c8d", 0.5]), 0, tone + " filling half the picture");
+  }
+});
+
+test("a picture made to shout still scores", () => {
+  assert.equal(pixels(["#6b7c8d", 1]), 0, "plain gray-blue");
+  assert.ok(pixels(["#ff1020", 0.1], ["#6b7c8d", 0.9]) >= 20, "a red arrow");
+  assert.ok(pixels(["#ffe000", 0.05], ["#6b7c8d", 0.95]) >= 10, "yellow lettering");
+  assert.ok(pixels(["#ff20d0", 0.07], ["#6b7c8d", 0.93]) >= 15, "neon pink");
+  assert.equal(pixels(["#ff1020", 0.4], ["#ff20d0", 0.4], ["#000000", 0.2]), 30, "never more than 30");
+  assert.equal(run("scoreClickbaitPixels([])"), 0);
+});
+
 test("odd input doesn't throw", () => {
   for (const title of ["", "   ", "!!!", "\u{1F631}\u{1F631}\u{1F631}", "a".repeat(5000)]) {
     assert.equal(typeof score(title), "number");

@@ -272,7 +272,10 @@
           continue;
         }
 
-        // Thumbnail analysis (async) can still tip a borderline video over.
+        // For a title that's suspicious but not enough, the picture can
+        // settle it (async). A harmless title is left alone whatever its
+        // picture looks like, which also saves fetching most of them.
+        if (titleScore < CLICKBAIT_PICTURE_FROM) continue;
         const thumbUrl = getThumbnailUrl(renderer, videoId);
         if (!thumbUrl) continue;
         scoreThumbnail(thumbUrl).then((thumbScore) => {
