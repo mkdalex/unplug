@@ -29,7 +29,7 @@
   const SITE_UI = {
     youtube: {
       groups: [
-        { name: "When you're browsing", categories: ["Homepage & Feed", "Navigation", "Top Bar"] },
+        { name: "When you're browsing", categories: ["Homepage & Feed", "Search", "Navigation", "Top Bar"] },
         { name: "When you're watching", categories: ["Video Page", "Player"] },
       ],
     },
