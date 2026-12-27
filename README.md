@@ -28,7 +28,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Sponsored** | Hides the ad cards mixed into the home page, search results and "Up next". Ads inside the video player are left to your ad blocker |
 | **Search Clutter** | Removes the "People also watched", "For you" and "Channels new to you" shelves from search results |
 | **Calm Titles** | Turns SHOUTED TITLES!!! back into normal ones and drops the emoji, right in your browser. Names and acronyms keep their capitals, and hovering over a title shows the original |
-| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, and individual Shorts in feeds. Visiting a `/shorts/` link directly redirects to the normal video player instead. |
+| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead. |
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
@@ -185,7 +185,7 @@ Tests use Node's built-in runner (Node 20 or newer), no install needed:
 node --test tests/
 ```
 
-They check that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, and the background script.
+They check that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, the Shorts redirect, and the background script.
 
 Where things live:
 
