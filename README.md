@@ -50,16 +50,20 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 
 | Feature | What It Does |
 |---------|-------------|
+| **Always Open on Following** | Opens the home page on Following, the communities you joined, instead of the For You feed that Reddit picks. Go to For You yourself and it leaves you there until you next come back to the home page |
 | **Home Feed** | Swaps the feed on the home page for a search box that also takes you straight to a community (type `r/` and its name). Subreddits, Popular and search are left alone |
 | **Promoted Posts** | Removes sponsored/promoted posts and ads |
-| **Trending Today** | Hides the trending news carousel |
+| **Trending Today** | Hides the trending news carousel. What a community's moderators pinned to the top stays |
 | **Recommended Communities** | Removes "Communities you might like" suggestions |
 | **Right Sidebar** | Hides the entire sidebar |
 | **Popular Tab** | Removes the Popular link from navigation |
+| **Explore / Communities** | Removes the Explore link and the list of your communities from the left sidebar |
 | **Chat** | Hides the chat button and panel |
 | **Notifications** | Removes the notification icon |
 | **Create Post** | Hides the create post button |
 | **Comments** | Hides comment sections on posts |
+| **Nested Replies** | Keeps the top-level comments and hides the replies under them |
+| **Comment Actions** | Hides the row of buttons under each comment (vote, reply, share) |
 | **Voting** | Removes upvote/downvote buttons and counts |
 | **Awards** | Hides award buttons |
 | **Share Button** | Removes the share button on posts |
@@ -72,7 +76,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 
 | Feature | What It Does |
 |---------|-------------|
-| **Always Stay on Following** | Switches you to the Following tab whenever X puts you on "For You" — the actual fix, since hiding the tab alone doesn't stop X putting you back there. Note it keeps enforcing this, so clicking "For You" yourself will bounce you back; turn it off to browse For You. |
+| **Always Stay on Following** | Switches you to the Following tab whenever X puts you on "For You" — the actual fix, since hiding the tab alone doesn't stop X putting you back there. Note it keeps enforcing this, so clicking "For You" yourself will bounce you back; turn it off to browse For You. X sorts Following by what's popular as well: for the newest posts first, press the tab again and pick Recent |
 | **For You Tab** | Hides the algorithmic tab on the home timeline (cosmetic — it doesn't switch feeds on its own). Profile, Explore and Notifications tabs are untouched |
 | **Trending / Today's News** | Removes the trending and news sidebar modules |
 | **Who to Follow** | Removes follow suggestions |
@@ -87,7 +91,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 
 | Feature | What It Does |
 |---------|-------------|
-| **Always Sort Feed by Recent** | Switches the feed off LinkedIn's algorithmic "Top" ranking and onto Recent every time you open it — LinkedIn quietly puts you back otherwise. Pick Top yourself and it leaves you there until you next open the feed. |
+| **Always Sort Feed by Recent** | Switches the feed off LinkedIn's algorithmic "Top" ranking and onto Recent every time you open it — LinkedIn quietly puts you back otherwise. Pick Top yourself and it leaves you there until you next open the feed. Some accounts no longer have the sort menu: there, Settings > General preferences > Preferred feed view in LinkedIn does it for good |
 | **Posts Resurfaced by Reactions** | Hides posts that only reached you because someone in your network liked or commented on them ("Jane Doe likes this"). Genuine reposts are left alone. |
 | **Promoted Posts** | Removes sponsored posts from the feed |
 | **Suggested Posts** | Removes algorithmically injected "suggested" content |
@@ -115,7 +119,7 @@ dopamine layer is switched on out of the box.
 
 - **See what a button does** — open the popup on one of the four sites and its buttons say how many things they hide on the page you're on. Point at one and the page outlines those things, bringing back what's hidden for as long as you point. The number at the top is everything hidden on the page right now
 - **Point at something to hide it** — for anything the buttons don't cover. Unplug says in words what you've chosen and outlines everything that would go, before it saves anything. Take a bigger or smaller part with the arrow keys, or everything like it, then press Enter. Undo is right there, and everything you've picked is listed in the popup, where you can rename it, switch it off for a while or remove it
-- **Levels** — Gentle, Balanced or Strict, for one site in the popup or for all of them on the settings page. A mix you've put together yourself is kept under "Yours" while you try the others
+- **Levels** — Gentle, Balanced or Strict, for one site in the popup or for all of them on the settings page. A mix you've put together yourself is kept under "Yours" while you try the others. When an update brings a new switch, it follows the level you picked
 - **Pause** — shows everything on a site for 5 minutes, 15 minutes, an hour, or until you resume. It ends by itself, your settings don't change, and the toolbar icon is gray in the meantime
 - **Peek** — where a feed is hidden, one click brings back just that feed for 5 minutes
 - **Per-site settings** — each site's toggles are independent
@@ -154,8 +158,9 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 - Additional toggles for existing sites as they update their UI
 
 ### Known Limitations
-- These sites change their DOM frequently — some selectors may break and need updating. X is the most volatile of the four
-- Some toggles find things by their English text (X's sidebar modules, LinkedIn's sort menu and sidebar headings, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. Stay on Following on X falls back to the tabs' positions
+- These sites change their pages often, and a switch may stop working until Unplug catches up. X changes the most: it's replacing its web app with a rebuilt one, country by country, and Unplug handles both
+- YouTube is tested on the real site. Reddit, X and LinkedIn need an account or turn automated browsers away, so they're tested on stand-in pages written from what's known about the real ones. If a button's count stays empty while the thing it hides is right there on the page, please open an issue
+- Some toggles find things by their English text (LinkedIn's sort menu and sidebar headings, Reddit's trending and recommendation boxes, some of X's sidebar, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. The Following tabs on X and Reddit are then found by their position
 - Things you point at are found again by the names the site gives them. Some of those names are in the site's language, and a part with no name is found by its position, so either can come back one day. The picker warns you about the second kind
 - Reddit and YouTube seal off the inside of some parts of their pages. Those can only be hidden whole; the picker says so
 - Old Reddit (old.reddit.com) is a different design and isn't supported; the popup says so
@@ -195,7 +200,7 @@ npm run package        # unplug.zip for the stores, from the last commit
 
 The quick checks make sure that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), and cover the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, and how the picker names things.
 
-The browser tests load the extension into a real browser, press its toolbar button and use its mouse and keyboard, on stand-in pages served at the sites' own addresses. They turn every switch on by itself: it has to hide what the page marks as its own (`data-hidden-by="hideShorts"`) and nothing else, so a new switch needs an example in `tests/browser/pages/`. YouTube's stand-in follows the real site's markup. The other three are written from what's known about it, so check those sites by hand when you change something there. Set `BROWSER_PATH` to use a particular browser.
+The browser tests load the extension into a real browser, press its toolbar button and use its mouse and keyboard, on stand-in pages served at the sites' own addresses. They turn every switch on by itself: it has to hide what the page marks as its own (`data-hidden-by="hideShorts"`) and nothing else, so a new switch needs an example in `tests/browser/pages/`. YouTube's stand-in follows the real site's markup. The other three are written from what's known about it, so check those sites by hand when you change something there. X has two, one for each version of its site. Set `BROWSER_PATH` to use a particular browser.
 
 Where things live:
 
