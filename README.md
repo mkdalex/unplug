@@ -16,6 +16,11 @@ Pair it with an ad blocker like [uBlock Origin](https://addons.mozilla.org/en-US
 
 Click Unplug on one of these sites and you get a plan of the page you're on, with every part that can go where it really is. What's red wants your time, what's blue wants a reaction, what's yellow wants your money. Click a part and it's gone from the page. Click its outline to bring it back.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/popup-dark.png">
+  <img src="docs/popup-light.png" width="400" alt="Unplug's popup on a YouTube video. It's a plan of the page, in which Up next, Shorts, ads and autoplay are only outlines, because they're hidden.">
+</picture>
+
 In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest extras, **Balanced** (the default) also hides recommendations, trending and suggestions, and **Strict** makes each site as quiet as it gets.
 
 ## Features
@@ -197,6 +202,7 @@ With Node 22 or newer, and nothing to install:
 npm test               # quick checks in Node
 npm run test:browser   # the real extension in Chrome or Edge, offline
 npm run package        # unplug.zip for the stores, from the last commit
+npm run pictures       # the pictures in docs/, for this page and the stores
 ```
 
 The quick checks make sure that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), and cover the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, and how the picker names things.
