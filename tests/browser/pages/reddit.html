@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!--
+  Stands in for www.reddit.com. Reddit turns automated browsers away, so this is
+  written from what's known of its markup rather than copied from a live page.
+  See stand-in.js.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reddit (stand-in)</title>
+<style>
+  :not(:defined) { display: block; }
+  body { margin: 0; font: 14px/1.4 sans-serif; }
+  header { display: flex; gap: 12px; height: 56px; align-items: center; }
+  #layout { display: flex; gap: 24px; }
+  #left-sidebar-container { width: 240px; }
+  main { width: 640px; }
+  aside { width: 300px; }
+  shreddit-post { padding: 12px; border-bottom: 1px solid #ccc; }
+  shreddit-post img { width: 200px; height: 120px; background: #cde; }
+  svg { width: 16px; height: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/" id="logo" aria-label="Home">reddit</a>
+  <button data-hidden-by="redditHideChat" id="header-action-item-chat-button" aria-label="Open chat">💬</button>
+  <a data-hidden-by="redditHideCreatePost" href="/submit">Create</a>
+  <button data-hidden-by="redditHideNotifs" aria-label="Open inbox">🔔</button>
+  <!-- The way in, for people who want it. -->
+  <a href="/login">Log In</a> <a href="/app">Get the app</a>
+</header>
+<div id="layout">
+  <div id="left-sidebar-container"><reddit-sidebar-nav><ul>
+    <li><a href="/">Home</a></li>
+    <li data-hidden-by="redditHidePopular"><a href="/r/popular/">Popular</a></li>
+    <li data-hidden-by="redditHideExplore"><a href="/explore/">Explore</a></li>
+    <li><a href="/r/ChatGPT/">r/ChatGPT</a></li>
+    <li><a href="/subreddits/create">Create a community</a></li>
+    <li><a href="/r/news/">r/news</a></li>
+  </ul></reddit-sidebar-nav></div>
+
+  <main id="main-content">
+    <template data-at="^/$">
+      <community-highlight-carousel data-hidden-by="redditHideTrending">Community highlights</community-highlight-carousel>
+      <shreddit-feed data-hidden-by="redditHideFeed">
+        <article><shreddit-post id="ordinary">
+          <a slot="title" href="/r/test/comments/1/x/">How to create a budget for chat apps</a>
+          <div slot="text-body"><div class="md"><h2>Trending in my town</h2><p><strong>Recommended</strong> reading</p></div></div>
+          <a data-testid="post_author_link" href="/user/someone">u/someone</a>
+          <img alt="A budget" data-restyled-by="redditGrayThumbnails">
+          <shreddit-join-button data-hidden-by="redditHideJoinBtns"><button>Join</button></shreddit-join-button>
+          <div class="vote-box" data-hidden-by="redditHideVoting"><button aria-label="Upvote">▲</button><faceplate-number>41</faceplate-number><button aria-label="Downvote">▼</button></div>
+          <award-button data-hidden-by="redditHideAwards"><button aria-label="Give award">🏅</button></award-button>
+          <shreddit-post-share-button data-hidden-by="redditHideShareBtn"><button aria-label="Share">Share</button></shreddit-post-share-button>
+        </shreddit-post></article>
+        <article><shreddit-post data-hidden-by="redditHideAds"><a slot="title" href="https://example.com/">Buy things</a> <span>Promoted</span></shreddit-post></article>
+        <shreddit-ad-post data-hidden-by="redditHideAds">Buy more things</shreddit-ad-post>
+        <article><shreddit-post>
+          <a slot="title" href="/r/test/comments/3/y/">Why do promoted posts exist?</a>
+          <div slot="text-body"><div class="md"><p>I hate how things get promoted.</p></div></div>
+        </shreddit-post></article>
+      </shreddit-feed>
+    </template>
+
+    <template data-at="^/r/[^/]+/$">
+      <shreddit-feed><article><shreddit-post id="in-a-community"><a slot="title" href="/r/test/comments/4/z/">Somebody asked something</a></shreddit-post></article></shreddit-feed>
+    </template>
+
+    <template data-at="/comments/">
+      <shreddit-post><a slot="title" href="/r/test/comments/1/x/">How to create a budget for chat apps</a></shreddit-post>
+      <shreddit-comment-tree data-hidden-by="redditHideComments">
+        <shreddit-comment depth="0">
+          <div slot="comment"><div class="md"><p><strong>Recommended</strong>: read the docs</p><h3>Related work</h3></div></div>
+          <shreddit-comment-action-row data-hidden-by="redditHideCommentActions"><button data-hidden-by="redditHideVoting" aria-label="Upvote">▲</button> <button>Reply</button></shreddit-comment-action-row>
+          <shreddit-comment depth="1" data-hidden-by="redditHideReplies"><div slot="comment"><p>I did. It wasn't in there.</p></div></shreddit-comment>
+        </shreddit-comment>
+      </shreddit-comment-tree>
+      <shreddit-related-posts data-hidden-by="redditHideRelated">More posts like this one</shreddit-related-posts>
+    </template>
+
+    <div data-hidden-by="redditHideLoginNag"><p>Join the conversation</p><button>Log In</button> <button>Sign Up</button></div>
+  </main>
+
+  <aside data-hidden-by="redditHideSidebar">
+    <div data-hidden-by="redditHideTrending"><h2>Trending today</h2><div>a</div><div>b</div><div>c</div></div>
+    <div data-hidden-by="redditHideRecommended"><h3>Popular Communities</h3><div>r/a</div><div>r/b</div><div>r/c</div></div>
+    <div role="region" aria-label="r/news community info"><p>About r/news</p></div>
+  </aside>
+</div>
+<script src="/stand-in.js"></script>
+</body>
+</html>

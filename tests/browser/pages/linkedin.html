@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--
+  Stands in for www.linkedin.com. LinkedIn needs a login, so this is written
+  from what's known of its markup rather than copied from a live page. See
+  stand-in.js.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LinkedIn (stand-in)</title>
+<style>
+  body { margin: 0; font: 14px/1.4 sans-serif; }
+  nav ul { display: flex; gap: 16px; list-style: none; }
+  #layout { display: flex; gap: 24px; }
+  aside { width: 230px; }
+  main { width: 560px; }
+  [role="listitem"] { padding: 12px; border-bottom: 1px solid #ccc; }
+  [role="listitem"] img { width: 200px; height: 120px; background: #cde; }
+  .bar { display: flex; gap: 24px; }
+  svg { width: 16px; height: 16px; }
+  #msg-overlay { position: fixed; right: 24px; bottom: 0; }
+</style>
+</head>
+<body>
+<header>
+  <nav data-testid="primary-nav"><ul>
+    <li data-hidden-by="linkedinHideNavHome"><button aria-label="Home, 1 new notification">Home</button></li>
+    <li data-hidden-by="linkedinHideNavNetwork"><a href="/mynetwork/">My Network</a></li>
+    <li data-hidden-by="linkedinHideNavJobs"><a href="/jobs/">Jobs</a></li>
+    <li data-hidden-by="linkedinHideNavMessaging"><a href="/messaging/">Messaging</a></li>
+    <li data-hidden-by="linkedinHideNavNotifs"><a href="/notifications/"><span data-hidden-by="linkedinHideNotifBadges">3</span> <span>Notifications</span></a></li>
+    <li data-hidden-by="linkedinHideNavMe"><button>Me</button></li>
+    <li data-hidden-by="linkedinHideNavBusiness"><button>For Business</button></li>
+    <li data-hidden-by="linkedinHidePremiumBtn"><a href="/premium/products/">Try Premium for $0</a></li>
+  </ul></nav>
+</header>
+
+<div id="layout">
+  <!-- Three cards that nothing but their contents tells apart. -->
+  <aside aria-label="Sidebar"><div>
+    <div data-hidden-by="linkedinHideProfileCard">
+      <a href="/in/me-myself/">Me Myself</a>
+      <div>Builder of things</div>
+      <a data-hidden-by="linkedinHideProfileStats" href="/me/profile-views/">Profile viewers 12</a>
+      <a data-hidden-by="linkedinHidePremiumNag" href="/premium/products/">Try Premium for free</a>
+    </div>
+    <div data-hidden-by="linkedinHidePremiumNag"><h3>Unlock Premium</h3><p>Four times the profile views</p></div>
+    <div><h3 id="recent-heading">Recent</h3><a href="/groups/1/">Some group</a> <a href="/newsletters/">Newsletters</a></div>
+  </div></aside>
+
+  <main>
+    <template data-at="^/feed/$">
+      <div data-testid="mainFeed" role="list" data-hidden-by="linkedinHideFeed">
+        <div role="listitem" data-hidden-by="linkedinHideComposer"><div>Start a post</div></div>
+        <div role="listitem"><div id="sort"><span>Sort by: </span><span id="sort-value">Top</span></div></div>
+        <div role="listitem" data-hidden-by="linkedinHideReactionPosts">
+          <div>Feed post</div><div>Anjali Sharma likes this</div><div>Someone Else</div><div>A stranger's post.</div>
+        </div>
+        <div role="listitem" data-hidden-by="linkedinHidePromoted">
+          <div>Feed post</div><div>Acme Corp</div><div>12,345 followers</div><div>Promoted</div><div>Buy our thing.</div>
+        </div>
+        <div role="listitem" data-hidden-by="linkedinHideSuggested">
+          <div>Feed post</div><div>Suggested</div><div>Big Influencer</div><div>Thought leadership.</div>
+        </div>
+        <div role="listitem" id="friend">
+          <div>Feed post</div><div>A Friend</div><div>• 1st</div><div>Product designer</div><div>2h •</div>
+          <div>Today I commented on a thread and my dog likes this. Also, sort by: price, my favourite button.</div>
+          <img alt="My dog" data-restyled-by="linkedinGrayImages">
+          <span data-hidden-by="linkedinHideMetrics">3 comments</span>
+          <div class="bar" data-hidden-by="linkedinHideReactionBar">
+            <button><svg><circle r="6"/></svg></button><span data-hidden-by="linkedinHideMetrics">7</span>
+            <button><svg id="comment-small"><circle r="6"/></svg></button><button><svg id="repost-small"><circle r="6"/></svg></button>
+          </div>
+          <div id="urn:li:comment:(1,2)" data-hidden-by="linkedinHideComments">Good dog.</div>
+        </div>
+      </div>
+      <!-- Names with "ad" and "ads-container" in them that aren't adverts. -->
+      <section class="lead-banner">Know someone who'd like this?</section>
+      <section class="uploads-container">Your uploads</section>
+    </template>
+    <template data-at="^/in/"><section id="someone"><h1>Someone Else</h1><a href="/in/someone-else/">Contact info</a></section></template>
+    <template data-at="^/search/"><p id="results">Search results</p></template>
+  </main>
+
+  <aside aria-label="Aside">
+    <div id="feedRightNavNewsComponentRef" data-hidden-by="linkedinHideNews"><h2>LinkedIn News</h2><h3>Top stories</h3><ul><li>Story one</li><li>Story two</li></ul></div>
+    <div id="feedRightNavDiscoverComponentRef" data-hidden-by="linkedinHideDiscover"><h2>Add to your feed</h2><a href="/in/big-influencer/">Big Influencer</a></div>
+    <div id="feedRightNavGamesComponentRef" data-hidden-by="linkedinHideGames"><a href="/games/queens/">Queens</a></div>
+    <div><div data-hidden-by="linkedinHideAds"><iframe title="advertisement"></iframe></div><footer><a href="/about">About</a></footer></div>
+    <section class="ad-banner-container" data-hidden-by="linkedinHideAds">An advert from an older version of the site</section>
+  </aside>
+</div>
+<div id="msg-overlay" data-hidden-by="linkedinHideMsgOverlay">Messaging</div>
+
+<script>
+  // The menu behind "Sort by", which takes a moment to open.
+  window.pressed = [];
+  document.addEventListener("click", (e) => {
+    const thing = e.target.closest("[id]");
+    if (thing) window.pressed.push(thing.id);
+    if (e.target.closest("#sort")) {
+      const open = document.getElementById("sort-menu");
+      if (open) return open.remove();
+      setTimeout(() => {
+        const menu = document.createElement("div");
+        menu.id = "sort-menu";
+        menu.setAttribute("role", "menu");
+        menu.innerHTML = '<div role="menuitem">Top</div><div role="menuitem">Recent</div>';
+        document.body.append(menu);
+      }, 100);
+    }
+    const choice = e.target.closest("#sort-menu [role=menuitem]");
+    if (choice) {
+      document.getElementById("sort-value").textContent = choice.textContent;
+      choice.parentElement.remove();
+    }
+  });
+</script>
+<script src="/stand-in.js"></script>
+</body>
+</html>

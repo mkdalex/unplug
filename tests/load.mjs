@@ -10,6 +10,10 @@ export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."
 
 export const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 
+// The files and folders that make up the extension: what "npm run package"
+// packs.
+export const PACKED = JSON.parse(read("package.json")).scripts.package.split(" HEAD ")[1].split(" ");
+
 // Returns run(expression), evaluated inside the sandbox. Values come back
 // from another realm, so compare them through plain() rather than directly.
 export function loadScripts(files, globals = {}) {

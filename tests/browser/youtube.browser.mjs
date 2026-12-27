@@ -1,0 +1,121 @@
+/**
+ * YouTube, in a real browser. See driver.mjs.
+ */
+
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { startBrowser } from "./driver.mjs";
+import { checkSwitches } from "./switches.mjs";
+
+const HOME = "https://www.youtube.com/";
+const SEARCH = "https://www.youtube.com/results?search_query=bread";
+const WATCH = "https://www.youtube.com/watch?v=search00001";
+const SHORT = "https://www.youtube.com/shorts/abc-DEF_123";
+
+let unplug;
+before(async () => { unplug = await startBrowser(); });
+after(() => unplug.close());
+
+const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("each switch hides its own things and nothing else", () =>
+  checkSwitches(unplug, "youtube", "content/unplug.css", [HOME, SEARCH, WATCH, "https://www.youtube.com/@bakery/videos"]));
+
+test("a Short opens in the normal player, however it's reached", async () => {
+  await unplug.reset("hideShorts");
+  const page = await unplug.open(SHORT);
+  await page.until(() => location.pathname === "/watch" && location.search === "?v=abc-DEF_123");
+
+  // From inside YouTube the address changes without a page being loaded.
+  await page.goto(SEARCH);
+  await page.run(() => window.go("/shorts/xyz_98765-4"));
+  await page.until(() => location.search === "?v=xyz_98765-4");
+
+  // A channel's page of Shorts becomes its page of videos.
+  await page.goto("https://www.youtube.com/@bakery/shorts");
+  await page.until(() => location.pathname === "/@bakery/videos" && document.getElementById("channel-videos"));
+});
+
+test("with Shorts allowed, a Short stays open", async () => {
+  await unplug.reset();
+  const page = await unplug.open(SHORT);
+  await settled(500);
+  assert.equal(await page.run(() => location.pathname), "/shorts/abc-DEF_123");
+});
+
+test("autoplay is switched off, not just hidden", async () => {
+  await unplug.reset("hideAutoplay");
+  const page = await unplug.open(WATCH);
+  // The player ignores the first press.
+  await page.until(() => document.querySelector(".ytp-autonav-toggle-button").getAttribute("aria-checked") === "false");
+  assert.equal(await page.run(() => window.autoplayPresses), 2);
+});
+
+const LOUD = '[title^="YOU WON\'T"]';
+const isDimmed = (css) => !!document.querySelector(css).closest("[data-unplug-clickbait]");
+
+test("a tile that shows another video is looked at again", async () => {
+  await unplug.reset("hideShorts", "clickbaitFilter");
+  const page = await unplug.open(SEARCH);
+  await page.until(isDimmed, LOUD);
+  assert.equal(await page.run(isDimmed, "#first-video #video-title"), false);
+
+  // Another search: YouTube puts new videos in the elements it has.
+  await page.run((css) => {
+    const fill = (link, id, title) => {
+      link.href = "/watch?v=" + id;
+      link.title = title;
+      link.querySelector("yt-formatted-string").textContent = title;
+    };
+    const calm = document.querySelector("#first-video #video-title");
+    const bait = document.querySelector(css);
+    bait.id = "video-title";
+    fill(bait, "other000001", "Rye bread, step by step");
+    fill(calm, "other000002", "YOU WON'T BELIEVE THIS SECRET TRICK!!! (SHOCKING)");
+    document.body.append(document.createElement("i"));
+  }, LOUD);
+  await page.until(() => document.querySelector("#first-video[data-unplug-clickbait]"));
+  assert.equal(await page.run(() => document.querySelectorAll("[data-unplug-clickbait]").length), 1);
+});
+
+test("a harmless title isn't dimmed for who posted it", async () => {
+  await unplug.reset("clickbaitFilter");
+  // Nothing but clickbait from the channel that also has the harmless one.
+  await unplug.set({ clickbaitSensitivity: "high", _channelScores: { "The Bakery": { total: 400, count: 5 } } });
+  const page = await unplug.open(SEARCH);
+  await page.until(isDimmed, LOUD);
+  assert.equal(await page.run(isDimmed, "#first-video #video-title"), false);
+});
+
+test("the clickbait filter works without its memory of channels", async () => {
+  await unplug.reset();
+  const page = await unplug.open(SEARCH);
+  await page.inside(() => {
+    browser.storage.local.get = () => Promise.reject(new Error("The disk is gone"));
+  });
+  await unplug.set({ clickbaitFilter: true });
+  await page.until(isDimmed, LOUD);
+  await settled(2300); // it saves what it learned after two seconds
+  assert.deepEqual(page.errors, []);
+});
+
+test("calm titles are rewritten in place, and put back", async () => {
+  await unplug.reset("calmTitles");
+  const page = await unplug.open(SEARCH);
+  const title = () => page.run(() => [...document.querySelectorAll("#video-title")][1].textContent);
+  await page.until(() => ![...document.querySelectorAll("#video-title")][1].textContent.includes("YOU"));
+  assert.equal(await title(), "You Won't Believe What Happened Next! (Gone Wrong)");
+  await unplug.set({ calmTitles: false });
+  await page.until(() => [...document.querySelectorAll("#video-title")][1].textContent === "YOU WON'T BELIEVE WHAT HAPPENED NEXT!!! (GONE WRONG)");
+});
+
+test("the only pictures Unplug asks for are the ones it needs to judge", async () => {
+  await unplug.reset("clickbaitFilter");
+  const page = await unplug.open(SEARCH);
+  await page.until(() => document.querySelector("[data-unplug-clickbait]"));
+  await settled(300);
+  const elsewhere = page.asked.filter((url) => !url.startsWith("https://www.youtube.com/"));
+  assert.ok(elsewhere.every((url) => url.startsWith("https://i.ytimg.com/vi/")), elsewhere.join("\n"));
+  // Nothing in a harmless title for a picture to settle.
+  assert.ok(!elsewhere.some((url) => url.includes("search00001")), elsewhere.join("\n"));
+});

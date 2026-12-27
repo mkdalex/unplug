@@ -3,7 +3,8 @@
 // These tests keep the three in step.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScripts, read, plain } from "./load.mjs";
+import path from "node:path";
+import { PACKED, loadScripts, read, plain } from "./load.mjs";
 
 const run = loadScripts(["lib/settings.js"]);
 const SITES = plain(run("UNPLUG_SITES"));
@@ -27,6 +28,23 @@ test("every site has a content script block matching exactly its hosts", () => {
     assert.deepEqual(block.css, [STYLE[site.id]]);
     assert.equal(block.run_at, "document_start");
   }
+});
+
+test("the package holds what the extension uses, and nothing else", () => {
+  const pages = [manifest.action.default_popup, manifest.options_ui.page];
+  const used = [
+    "manifest.json",
+    manifest.background.service_worker,
+    ...manifest.background.scripts,
+    ...Object.values(manifest.icons),
+    ...manifest.content_scripts.flatMap((block) => [...block.js, ...block.css]),
+    ...pages,
+    ...pages.flatMap((page) =>
+      [...read(page).matchAll(/(?:src|href)="([^":#]+)"/g)].map(([, link]) => path.posix.join(path.posix.dirname(page), link))
+    ),
+  ];
+  for (const file of used) assert.ok(read(file), file + " is empty");
+  assert.deepEqual([...PACKED].sort(), [...new Set(used.map((file) => file.split("/")[0]))].sort());
 });
 
 test("permissions stay minimal", () => {

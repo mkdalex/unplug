@@ -1,0 +1,13 @@
+{
+  "name": "unplug",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:browser": "node --test --test-concurrency=2 \"tests/browser/*.browser.mjs\"",
+    "package": "git archive --format=zip --output=unplug.zip HEAD manifest.json background content icons lib options popup"
+  }
+}

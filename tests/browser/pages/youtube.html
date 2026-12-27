@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<!--
+  Stands in for www.youtube.com. The markup follows the real site's as of
+  December 2026, signed out, cut down to what Unplug looks at. See stand-in.js.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YouTube (stand-in)</title>
+<style>
+  :not(:defined) { display: block; }
+  body { margin: 0; font: 14px/1.4 sans-serif; }
+  ytd-masthead, #center, #end, #actions-inner, ytd-menu-renderer, #top-level-buttons-computed, #owner { display: flex; align-items: center; gap: 8px; }
+  ytd-masthead { height: 56px; justify-content: space-between; }
+  ytd-guide-renderer { position: absolute; top: 56px; left: 0; width: 220px; }
+  ytd-guide-entry-renderer { height: 40px; }
+  ytd-page-manager { margin-left: 240px; width: 1100px; }
+  ytd-thumbnail, yt-thumbnail-view-model { width: 246px; height: 138px; background: #ddd; }
+  #dismissible { display: flex; gap: 16px; }
+  .text-wrapper { flex: 1; }
+  ytd-video-renderer, ytd-rich-item-renderer { margin-bottom: 16px; }
+  .yt-lockup-metadata-view-model__heading, h3 { margin: 0; }
+  #columns { display: flex; gap: 24px; }
+  ytd-watch-flexy #primary { width: 700px; }
+  ytd-watch-flexy #secondary { width: 370px; }
+  #movie_player { position: relative; width: 700px; height: 394px; background: #222; color: #fff; }
+  #filter-button, #voice-search-button, ytd-button-renderer, yt-button-shape, yt-button-view-model, button-view-model { width: max-content; }
+  button { display: block; min-width: 40px; height: 40px; }
+  ytd-guide-entry-renderer > a { display: block; height: 40px; }
+  svg { width: 24px; height: 24px; }
+  #avatar { width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+<ytd-app>
+  <ytd-masthead id="masthead">
+    <div id="start"><ytd-topbar-logo-renderer><a id="logo" href="/" title="YouTube Home">YouTube</a></ytd-topbar-logo-renderer></div>
+    <div id="center">
+      <yt-searchbox><input name="search_query" placeholder="Search" aria-label="Search"></yt-searchbox>
+      <div id="voice-search-button"><ytd-button-renderer><yt-button-shape><button aria-label="Search with your voice"><svg><circle r="8"/></svg></button></yt-button-shape></ytd-button-renderer></div>
+    </div>
+    <div id="end">
+      <ytd-topbar-menu-button-renderer data-hidden-by="hideCreateBtn"><button aria-label="Create">Create</button></ytd-topbar-menu-button-renderer>
+      <ytd-notification-topbar-button-renderer data-hidden-by="hideNotifBell"><button aria-label="Notifications">9+</button></ytd-notification-topbar-button-renderer>
+      <ytd-button-renderer><a href="https://accounts.google.com/ServiceLogin" aria-label="Sign in">Sign in</a></ytd-button-renderer>
+    </div>
+  </ytd-masthead>
+
+  <ytd-guide-renderer>
+    <div id="sections">
+      <ytd-guide-section-renderer><div id="items">
+        <ytd-guide-entry-renderer><a id="endpoint" href="/" title="Home"><tp-yt-paper-item>Home</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+        <ytd-guide-entry-renderer data-hidden-by="hideShorts"><a id="endpoint" title="Shorts"><tp-yt-paper-item><svg viewBox="0 0 24 24"><path d="m13.467 1.19-8 4.7a5 5 0 0 0 .3 8.7"/></svg>Shorts</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+        <ytd-guide-entry-renderer><a id="endpoint" href="/feed/subscriptions" title="Subscriptions"><tp-yt-paper-item>Subscriptions</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+        <ytd-guide-entry-renderer data-hidden-by="hideYouBtn"><a id="endpoint" href="/feed/you" title="You"><tp-yt-paper-item>You</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+        <ytd-guide-entry-renderer data-hidden-by="hideExplore"><a id="endpoint" href="/feed/storefront?bp=ogUCKAU%3D" title="Movies &amp; TV"><tp-yt-paper-item>Movies &amp; TV</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+        <ytd-guide-entry-renderer><a id="endpoint" href="/premium" title="YouTube Premium"><tp-yt-paper-item>YouTube Premium</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+      </div></ytd-guide-section-renderer>
+      <ytd-guide-section-renderer data-hidden-by="hideExplore"><h3>Explore</h3><div id="items">
+        <ytd-guide-entry-renderer><a id="endpoint" href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ" title="Music"><tp-yt-paper-item>Music</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+        <ytd-guide-entry-renderer><a id="endpoint" href="/gaming" title="Gaming"><tp-yt-paper-item>Gaming</tp-yt-paper-item></a></ytd-guide-entry-renderer>
+      </div></ytd-guide-section-renderer>
+    </div>
+  </ytd-guide-renderer>
+
+  <ytd-page-manager id="page-manager">
+
+    <template data-at="^/$">
+      <ytd-browse page-subtype="home"><ytd-rich-grid-renderer>
+        <div id="header" data-hidden-by="hideFeed"><ytd-feed-filter-chip-bar-renderer data-hidden-by="hideChipBar">All Music Gaming Live</ytd-feed-filter-chip-bar-renderer></div>
+        <div id="masthead-ad" data-hidden-by="hideSponsored">A very wide advertisement</div>
+        <div id="contents" data-hidden-by="hideFeed">
+          <ytd-rich-item-renderer><yt-lockup-view-model>
+            <yt-thumbnail-view-model data-restyled-by="grayThumbnails"><img alt=""></yt-thumbnail-view-model>
+            <yt-lockup-metadata-view-model><h3><a href="/watch?v=home0000001">Sourdough for beginners</a></h3></yt-lockup-metadata-view-model>
+          </yt-lockup-view-model></ytd-rich-item-renderer>
+          <ytd-rich-item-renderer data-hidden-by="hideSponsored"><ytd-ad-slot-renderer>Sponsored: a mattress</ytd-ad-slot-renderer></ytd-rich-item-renderer>
+          <ytd-rich-section-renderer data-hidden-by="hideShorts"><ytd-rich-shelf-renderer is-shorts><h2 id="title-text">Shorts</h2><a href="/shorts/home0000002">A Short</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+          <ytd-rich-section-renderer><ytd-rich-shelf-renderer><h2 id="title-text">Breaking news</h2><a href="/watch?v=home0000003">Something happened</a></ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+        </div>
+      </ytd-rich-grid-renderer></ytd-browse>
+    </template>
+
+    <template data-at="^/@[^/]+/videos$">
+      <ytd-browse page-subtype="channels">
+        <yt-tab-shape tab-title="Videos">Videos</yt-tab-shape>
+        <yt-tab-shape tab-title="Shorts" data-hidden-by="hideShorts">Shorts</yt-tab-shape>
+        <p id="channel-videos">This channel's videos</p>
+      </ytd-browse>
+    </template>
+
+    <template data-at="^/shorts/|/shorts$">
+      <ytd-shorts><p id="shorts-player">A Short, and another one after it</p></ytd-shorts>
+    </template>
+
+    <template data-at="^/results$">
+      <ytd-search>
+        <ytd-search-header-renderer>
+          <div id="chip-bar" data-hidden-by="hideChipBar"><yt-chip-cloud-renderer>All Shorts Unwatched Videos</yt-chip-cloud-renderer></div>
+          <div id="filter-button"><ytd-button-renderer><yt-button-shape><button aria-label="Search filters">Filters</button></yt-button-shape></ytd-button-renderer></div>
+        </ytd-search-header-renderer>
+        <div id="primary"><ytd-section-list-renderer>
+          <div id="contents">
+            <!-- What a search about suicide or self-harm gets. No switch may touch it. -->
+            <ytd-item-section-renderer><div id="contents">
+              <ytd-info-panel-content-renderer id="crisis">The following results may be about suicide or self-harm. <button>Show anyway</button></ytd-info-panel-content-renderer>
+            </div></ytd-item-section-renderer>
+            <ytd-item-section-renderer><div id="contents">
+              <ytd-search-pyv-renderer data-hidden-by="hideSponsored"><ytd-ad-slot-renderer>Sponsored: a phone</ytd-ad-slot-renderer></ytd-search-pyv-renderer>
+              <ytd-info-panel-container-renderer data-hidden-by="hideInfoPanels"><ytd-info-panel-content-renderer>Flat Earth. Wikipedia: Flat Earth is a scientifically disproven conception</ytd-info-panel-content-renderer></ytd-info-panel-container-renderer>
+
+              <ytd-video-renderer id="first-video"><div id="dismissible">
+                <ytd-thumbnail data-restyled-by="grayThumbnails"><a id="thumbnail" href="/watch?v=search00001"><img alt=""></a></ytd-thumbnail>
+                <div class="text-wrapper">
+                  <div id="meta"><h3 class="title-and-badge"><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00001" title="How bread rises"><yt-formatted-string>How bread rises</yt-formatted-string></a></h3></div>
+                  <div id="channel-info"><ytd-channel-name id="channel-name"><div id="text-container"><yt-formatted-string id="text"><a class="yt-simple-endpoint" href="/@bakery">The Bakery</a></yt-formatted-string></div></ytd-channel-name></div>
+                  <div class="metadata-snippet-container"><yt-formatted-string class="metadata-snippet-text">Why dough grows, explained by someone who makes a lot of it.</yt-formatted-string></div>
+                  <ytd-expandable-metadata-renderer has-video-summary data-hidden-by="hideAiSummary">Summary: yeast makes gas</ytd-expandable-metadata-renderer>
+                </div>
+              </div></ytd-video-renderer>
+              <ytd-video-renderer data-restyled-by="clickbaitFilter"><div id="dismissible">
+                <ytd-thumbnail data-restyled-by="grayThumbnails"><a id="thumbnail" href="/watch?v=search00002"><img alt=""></a></ytd-thumbnail>
+                <div class="text-wrapper">
+                  <div id="meta"><h3 class="title-and-badge"><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00002" title="YOU WON'T BELIEVE WHAT HAPPENED NEXT!!! (GONE WRONG)"><yt-formatted-string>YOU WON'T BELIEVE WHAT HAPPENED NEXT!!! (GONE WRONG)</yt-formatted-string></a></h3></div>
+                  <div id="channel-info"><ytd-channel-name id="channel-name"><div id="text-container"><yt-formatted-string id="text"><a class="yt-simple-endpoint" href="/@loud">Loud</a></yt-formatted-string></div></ytd-channel-name></div>
+                  <div class="metadata-snippet-container"><yt-formatted-string class="metadata-snippet-text">You really won't.</yt-formatted-string></div>
+                </div>
+              </div></ytd-video-renderer>
+              <ytd-video-renderer id="chapters-video"><div id="dismissible">
+                <ytd-thumbnail data-restyled-by="grayThumbnails"><a id="thumbnail" href="/watch?v=search00003"><img alt=""></a></ytd-thumbnail>
+                <div class="text-wrapper">
+                  <div id="meta"><h3 class="title-and-badge"><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00003" title="Learn to juggle"><yt-formatted-string>Learn to juggle</yt-formatted-string></a></h3></div>
+                  <ytd-horizontal-card-list-renderer><ytd-macro-markers-list-item-renderer>Chapter 1: one ball</ytd-macro-markers-list-item-renderer></ytd-horizontal-card-list-renderer>
+                </div>
+              </div></ytd-video-renderer>
+
+              <grid-shelf-view-model data-hidden-by="hideShorts"><h2>Shorts</h2><ytm-shorts-lockup-view-model><h3><a href="/shorts/search00004">A Short</a></h3></ytm-shorts-lockup-view-model></grid-shelf-view-model>
+              <ytd-video-renderer data-hidden-by="hideShorts"><div id="dismissible">
+                <ytd-thumbnail data-restyled-by="grayThumbnails"><a id="thumbnail" href="/shorts/search00005"><img alt=""></a></ytd-thumbnail>
+                <div class="text-wrapper"><h3><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/shorts/search00005" title="A Short among the results">A Short among the results</a></h3></div>
+              </div></ytd-video-renderer>
+              <!-- Only its badge gives this one away. -->
+              <ytd-video-renderer data-hidden-by="hideShorts"><div id="dismissible">
+                <ytd-thumbnail data-restyled-by="grayThumbnails"><a id="thumbnail" href="/watch?v=search00006"><img alt=""></a><ytd-thumbnail-overlay-time-status-renderer overlay-style="SHORTS">SHORTS</ytd-thumbnail-overlay-time-status-renderer></ytd-thumbnail>
+                <div class="text-wrapper"><h3><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00006" title="A Short in disguise">A Short in disguise</a></h3></div>
+              </div></ytd-video-renderer>
+
+              <!-- Answers the search, so it stays. -->
+              <ytd-shelf-renderer id="health"><h2><span id="title">From health sources</span></h2><span id="subtitle"></span><ytd-grid-video-renderer><h3><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00007">Signs of a heart attack</a></h3></ytd-grid-video-renderer></ytd-shelf-renderer>
+              <ytd-shelf-renderer id="news"><h2><span id="title">Top news</span></h2><ytd-grid-video-renderer><h3><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00008">Tonight's headlines</a></h3></ytd-grid-video-renderer></ytd-shelf-renderer>
+              <ytd-shelf-renderer data-hidden-by="hideSearchShelves"><h2><span id="title">People also watched</span></h2><ytd-video-renderer><h3><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00009">Something else entirely</a></h3></ytd-video-renderer></ytd-shelf-renderer>
+              <ytd-shelf-renderer data-hidden-by="hideSearchShelves"><h2><span id="title">bread machine</span></h2><span id="subtitle">People also search for</span><ytd-grid-video-renderer><h3><ytd-badge-supported-renderer></ytd-badge-supported-renderer><a id="video-title" href="/watch?v=search00010">Ten bread machines</a></h3></ytd-grid-video-renderer></ytd-shelf-renderer>
+              <ytd-horizontal-card-list-renderer data-hidden-by="hideSearchShelves">Explore more: rye, spelt, naan</ytd-horizontal-card-list-renderer>
+            </div></ytd-item-section-renderer>
+          </div>
+        </ytd-section-list-renderer></div>
+      </ytd-search>
+    </template>
+
+    <template data-at="^/watch$">
+      <ytd-watch-flexy><div id="columns">
+        <div id="primary">
+          <div id="movie_player" class="html5-video-player">
+            <div class="ytp-ce-element" data-hidden-by="hideEndCards">Watch this next</div>
+            <div class="html5-endscreen" data-hidden-by="hideVideoWall">Twelve more videos</div>
+            <button class="ytp-button ytp-cards-button" data-hidden-by="hideEndCards" aria-label="Info cards">i</button>
+            <button class="ytp-button ytp-autonav-toggle" data-hidden-by="hideAutoplay" aria-label="Autoplay is on"><div class="ytp-autonav-toggle-button" aria-checked="true">▶</div></button>
+            <button class="ytp-button ytp-fullscreen-button" aria-label="Full screen">⛶</button>
+          </div>
+          <ytd-watch-metadata>
+            <div id="title"><h1><yt-formatted-string>How bread rises</yt-formatted-string></h1></div>
+            <div id="top-row">
+              <div id="owner">
+                <ytd-video-owner-renderer>
+                  <a class="yt-simple-endpoint" href="/@bakery"><yt-img-shadow id="avatar" data-hidden-by="hideChannelPic"><svg><circle r="20"/></svg></yt-img-shadow></a>
+                  <div id="upload-info">
+                    <ytd-channel-name id="channel-name" data-hidden-by="hideChannelName"><yt-formatted-string id="text"><a href="/@bakery">The Bakery</a></yt-formatted-string></ytd-channel-name>
+                    <yt-formatted-string id="owner-sub-count" data-hidden-by="hideChannelSubs">4.57K subscribers</yt-formatted-string>
+                  </div>
+                </ytd-video-owner-renderer>
+                <!-- The bell in here is part of being subscribed, not the one in the top bar. -->
+                <div id="subscribe-button" data-hidden-by="hideSubscribeBtn"><ytd-subscribe-button-renderer><div id="notification-preference-button"><button aria-label="Current setting is personalized notifications">Subscribed</button></div></ytd-subscribe-button-renderer></div>
+              </div>
+              <div id="actions"><div id="actions-inner"><div id="menu"><ytd-menu-renderer>
+                <div id="top-level-buttons-computed">
+                  <segmented-like-dislike-button-view-model data-hidden-by="hideLikeDislike"><button aria-label="like this video">19K</button><button aria-label="Dislike this video">👎</button></segmented-like-dislike-button-view-model>
+                  <yt-button-view-model data-hidden-by="hideShareBtn"><button-view-model><button aria-label="Share"><svg><path d="M10 3.158V7.51c-5.428.223-8.27 3.75-8.875 11.199"/></svg></button></button-view-model></yt-button-view-model>
+                </div>
+                <div id="flexible-item-buttons"><yt-button-view-model><button-view-model><button aria-label="Save to playlist"><svg><rect width="18" height="4"/></svg></button></button-view-model></yt-button-view-model></div>
+                <yt-button-shape data-hidden-by="hideMoreBtn"><button aria-label="More actions">⋯</button></yt-button-shape>
+              </ytd-menu-renderer></div></div></div>
+            </div>
+            <div id="bottom-row"><div id="description" data-hidden-by="hideDescription"><ytd-watch-info-text><div id="info-container"><yt-formatted-string id="info">1.8M views, 2 years ago</yt-formatted-string></div></ytd-watch-info-text><p>Everything about yeast.</p></div></div>
+          </ytd-watch-metadata>
+          <div id="expandable-metadata" data-hidden-by="hideAiSummary">Summary: yeast makes gas</div>
+          <ytd-info-panel-container-renderer data-hidden-by="hideInfoPanels"><ytd-info-panel-content-renderer>Yeast. Wikipedia: a single-celled microorganism</ytd-info-panel-content-renderer></ytd-info-panel-container-renderer>
+          <ytd-merch-shelf-renderer data-hidden-by="hideMerch">Buy the apron</ytd-merch-shelf-renderer>
+          <ytd-comments id="comments" data-hidden-by="hideComments">
+            <ytd-comment-thread-renderer><yt-formatted-string id="content-text">Mine never rises.</yt-formatted-string></ytd-comment-thread-renderer>
+            <ytd-comment-thread-renderer><yt-formatted-string id="content-text">Have you tried yeast?</yt-formatted-string></ytd-comment-thread-renderer>
+          </ytd-comments>
+        </div>
+        <div id="secondary">
+          <ytd-live-chat-frame id="chat" data-hidden-by="hideLiveChat">Live chat</ytd-live-chat-frame>
+          <div id="player-ads" data-hidden-by="hideSponsored">Sponsored: flour</div>
+          <div id="related" data-hidden-by="hideSidebar">
+            <yt-lockup-view-model><yt-thumbnail-view-model data-restyled-by="grayThumbnails"><img alt=""></yt-thumbnail-view-model><yt-lockup-metadata-view-model><h3><a href="/watch?v=next0000001">Kneading, or not</a></h3></yt-lockup-metadata-view-model></yt-lockup-view-model>
+          </div>
+        </div>
+      </div></ytd-watch-flexy>
+    </template>
+
+  </ytd-page-manager>
+</ytd-app>
+<script>
+  // The player switches autoplay when its button is pressed, once it's ready:
+  // the real one ignores presses while it's still setting itself up.
+  window.autoplayPresses = 0;
+  document.addEventListener("click", (e) => {
+    const button = e.target.closest(".ytp-autonav-toggle");
+    if (!button) return;
+    window.autoplayPresses++;
+    if (window.autoplayPresses < 2) return;
+    const toggle = button.querySelector("[aria-checked]");
+    toggle.setAttribute("aria-checked", String(toggle.getAttribute("aria-checked") !== "true"));
+  });
+</script>
+<script src="/stand-in.js"></script>
+</body>
+</html>
