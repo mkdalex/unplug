@@ -90,6 +90,60 @@ for (const [address, what, spot, keys, gone] of SPOTS) {
   });
 }
 
+// Started from the popup, as people do: that's how the picker gets to know what
+// Unplug's own switches hide.
+async function startFromPopup(address, ...off) {
+  await unplug.set(Object.fromEntries(off.map((key) => [key, false])));
+  const page = await unplug.open(address);
+  const popup = await unplug.popup(page);
+  await popup.click("#point");
+  await page.until(() => document.querySelector("div[data-unplug-ui]"));
+  return page;
+}
+
+// What's pointed at, the switch it should find, and what the bar says first.
+const KNOWN = [
+  [WATCH, "the Subscribe button", "#subscribe-button button", "hideSubscribeBtn", "Hide “Subscribe”?"],
+  [SEARCH, "a Short among the results, by its title", "ytd-video-renderer[data-hidden-by=hideShorts] #video-title", "hideShorts", "Hide “Shorts”?"],
+  ["https://www.reddit.com/", "an ad, by its title", "shreddit-post[data-hidden-by=redditHideAds] a", "redditHideAds", "Hide “Promoted posts”?"],
+  ["https://x.com/home?new", "a box, by its title", "#who-to-follow h2", "xHideWhoToFollow", "Hide “Who to follow”?"],
+  ["https://x.com/home?new", "one of two such boxes", "#happening h2", "xHideTrending", "Hide “Trending”?"],
+  ["https://www.linkedin.com/feed/", "an ad, by a line in it", "[data-hidden-by=linkedinHidePromoted] div:nth-child(5)", "linkedinHidePromoted", "Hide “Promoted posts”?"],
+];
+
+for (const [address, what, spot, key, title] of KNOWN) {
+  test("pointing at something Unplug has a switch for uses the switch: " + what, async () => {
+    const page = await startFromPopup(address, key);
+    await page.click(spot);
+    const bar = await page.inside(drawn);
+    assert.equal(bar.title, title);
+    assert.match(bar.note, /switch/);
+    await page.press("Enter");
+    await page.until((css) => !document.querySelector(css).checkVisibility(), spot);
+    assert.equal(await unplug.get(key), true);
+    assert.equal(await unplug.get("_customHides"), undefined);
+    const { toast, rect } = await page.inside(drawn);
+    assert.match(toast, /^Hid “/);
+    await page.click(rect);
+    await page.until((css) => document.querySelector(css).checkVisibility(), spot);
+    assert.equal(await unplug.get(key), false);
+    assert.deepEqual(page.errors, []);
+  });
+}
+
+test("a link among those a switch covers can go by itself, or with the rest", async () => {
+  const page = await startFromPopup(SEARCH, "hideExplore");
+  await page.click("[title=Gaming]");
+  assert.equal((await page.inside(drawn)).title, "Hide “Gaming”?");
+  await page.press("ArrowRight");
+  assert.equal((await page.inside(drawn)).title, "Hide “Explore”?");
+  await page.press("ArrowLeft");
+  await page.press("Enter");
+  assert.match((await saved(page)).selector, /gaming/);
+  assert.equal(await unplug.get("hideExplore"), false);
+  assert.equal(await page.run(() => document.querySelector("[title=Music]").checkVisibility()), true);
+});
+
 test("bigger and smaller", async () => {
   const page = await unplug.open(SEARCH);
   await start(page);
@@ -129,6 +183,24 @@ test("Esc leaves everything as it was", async () => {
   await page.click("#filter-button button");
   assert.equal(await page.run(() => window.clicks), 1);
   assert.deepEqual(await rules(), []);
+});
+
+test("the page holds still while you point", async () => {
+  const page = await unplug.open(SEARCH);
+  const spot = "#first-video #video-title";
+  await page.run((css) => {
+    window.noticed = [];
+    const types = ["pointerover", "pointerenter", "pointermove", "mouseover", "mouseenter", "mousemove"];
+    for (const type of types) document.querySelector(css).addEventListener(type, () => window.noticed.push(type));
+  }, spot);
+  await start(page);
+  await page.point({ x: 2, y: 2 });
+  await page.point(spot);
+  assert.deepEqual(await page.run(() => window.noticed), []);
+  await page.press("Escape");
+  await page.point({ x: 2, y: 2 });
+  await page.point(spot);
+  assert.equal(await page.run(() => new Set(window.noticed).size), 6);
 });
 
 test("the page can't pick or confirm anything by itself", async () => {

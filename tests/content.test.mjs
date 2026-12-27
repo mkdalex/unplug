@@ -80,6 +80,7 @@ function startSite(stored, passes, { answer = (d) => d, onApply } = {}) {
     clearTimeout() {},
     console: { warn() {}, error: (...a) => errors.push(a.join(" ")) },
     unplugShowMe: (page) => ((shared.page = page), { refresh() {} }),
+    unplugPicker() {},
     browser: {
       runtime: { id: "test", sendMessage: () => Promise.resolve(), onMessage: listen },
       storage: { ...storage.browser.storage, onChanged: { addListener: (fn) => listeners.push(fn), removeListener() {} } },
