@@ -8,6 +8,7 @@
  * - Redirect /shorts/ links to the normal player
  * - Switch autoplay off (hiding its switch alone left it on)
  * - Score titles for the clickbait filter
+ * - Rewrite shouted titles (lib/calm-titles.js)
  * - Put a calm card (lib/calm-card.js) where the home feed was
  */
 
@@ -138,6 +139,57 @@
     return name ? name.slice(0, 100) : null;
   }
 
+  // ── Calm titles ──
+  //
+  // Rewritten in place: YouTube keeps every title in a single text node and
+  // writes to it only when the video changes, at which point it's simply
+  // looked at again. The tooltip isn't touched, so hovering shows the original.
+  const TITLES = "#video-title, yt-lockup-metadata-view-model h3, ytm-shorts-lockup-view-model h3, ytd-watch-metadata h1";
+  const calmed = new WeakMap(); // text node -> { from, to }
+  let anyCalmed = false;
+
+  function titleTextNode(el) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let found = null;
+    while (walker.nextNode()) {
+      if (!walker.currentNode.data.trim()) continue;
+      if (found) return null; // in pieces - leave it as it is
+      found = walker.currentNode;
+    }
+    return found;
+  }
+
+  function calmTitles() {
+    const on = unplugIsOn("calmTitles");
+    if (!on && !anyCalmed) return;
+    anyCalmed = on;
+    for (const el of document.querySelectorAll(TITLES)) {
+      const node = titleTextNode(el);
+      if (!node) continue;
+      const done = calmed.get(node);
+      if (done && done.to === node.data) {
+        if (on) continue;
+        calmed.delete(node);
+        node.data = done.from;
+      } else if (on) {
+        const from = node.data;
+        const to = unplugCalmTitle(from);
+        calmed.set(node, { from, to });
+        if (to !== from) node.data = to;
+      }
+    }
+  }
+
+  // The title as YouTube wrote it. The clickbait filter scores this one: a
+  // calmed title would look far more innocent than it is.
+  function originalTitle(el) {
+    const node = titleTextNode(el);
+    const done = node && calmed.get(node);
+    return done && done.to === node.data ? done.from : el.getAttribute("title") || el.textContent || "";
+  }
+
+  // ── Clickbait filter ──
+
   function clearClickbaitMarks() {
     for (const el of document.querySelectorAll("[data-unplug-clickbait-scanned]")) {
       el.removeAttribute("data-unplug-clickbait-scanned");
@@ -166,7 +218,7 @@
         const titleEl = renderer.querySelector("#video-title, #video-title-link, h3 a, h3");
         if (!titleEl) continue;
 
-        const title = (titleEl.getAttribute("title") || titleEl.textContent || "").replace(/\s+/g, " ").trim();
+        const title = originalTitle(titleEl).replace(/\s+/g, " ").trim();
         if (!title) continue;
 
         // Only mark as scanned once we have a real title to score
@@ -274,6 +326,7 @@
     scan() {
       markShorts();
       disableAutoplay();
+      calmTitles();
       scanClickbait();
     },
   });
