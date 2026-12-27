@@ -26,9 +26,9 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 |---------|-------------|
 | **Homepage Feed** | Swaps the home page's recommendations for a search box and shortcuts to your subscriptions, Watch later, history and playlists |
 | **Sponsored** | Hides the ad cards mixed into the home page, search results and "Up next". Ads inside the video player are left to your ad blocker |
-| **Search Clutter** | Removes the "People also watched", "For you" and "Channels new to you" shelves from search results |
+| **Search Clutter** | Removes the "People also watched", "For you" and "People also search for" shelves from search results. Shelves that answer your search, like "From health sources", "Top news" or a channel's latest videos, stay |
 | **Calm Titles** | Turns SHOUTED TITLES!!! back into normal ones and drops the emoji, right in your browser. Names and acronyms keep their capitals, and hovering over a title shows the original |
-| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead. |
+| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, channels' Shorts tabs, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead. |
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
@@ -40,10 +40,11 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **End Screen Cards & Video Wall** | Removes overlay cards and the end-of-video recommendation grid |
 | **Autoplay** | Turns autoplay off on every video and hides the switch |
 | **AI Summary** | Hides YouTube's AI-generated video summaries |
-| **Merch & Info Cards** | Removes merch shelves, donation prompts, and info panels |
+| **Merch & Donations** | Removes merch shelves, donation prompts and offers |
+| **Fact-check Panels** | Off by default. Hides the notes from Wikipedia and others that YouTube puts by videos on disputed topics. Help for people in a crisis is never hidden |
 | **Live Chat** | Hides the live chat panel on streams |
 | **Channel Info** | Options to hide channel profile pic, name, and subscriber count |
-| **Explore / Trending** | Removes Explore and Trending links from the sidebar |
+| **Explore Links** | Removes the sidebar's links to browse: Music, Movies, Gaming, News, Podcasts, Charts and Playables |
 
 ### Reddit
 
@@ -153,7 +154,7 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 
 ### Known Limitations
 - These sites change their DOM frequently — some selectors may break and need updating. X is the most volatile of the four
-- Some toggles find things by their English text (X's sidebar modules, LinkedIn's sort menu and sidebar headings), so on a site set to another language they may do nothing. Stay on Following on X falls back to the tabs' positions
+- Some toggles find things by their English text (X's sidebar modules, LinkedIn's sort menu and sidebar headings, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. Stay on Following on X falls back to the tabs' positions
 - Old Reddit (old.reddit.com) is a different design and isn't supported; the popup says so
 - LinkedIn is moving accounts to a new page layout. The messaging bubble toggle only knows the old one
 - Temporary add-on installs don't persist across browser restarts (use AMO version once approved)

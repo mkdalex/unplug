@@ -68,12 +68,25 @@ test("a Shorts link opens in the normal player", () => {
   }
 });
 
+test("a channel's Shorts tab opens its other videos instead of a blank page", () => {
+  for (const [from, to] of [
+    ["/@MrBeast/shorts", "/@MrBeast/videos"],
+    ["/@MrBeast/shorts/", "/@MrBeast/videos"],
+    ["/channel/UC123/shorts", "/channel/UC123/videos"],
+    ["/c/name/shorts", "/c/name/videos"],
+  ]) {
+    const page = youtube(from);
+    page.open();
+    assert.deepEqual(page.sentTo, ["https://www.youtube.com" + to], from);
+  }
+});
+
 test("nothing is redirected when Shorts are allowed, or on other pages", () => {
   const allowed = youtube("/shorts/abc123", []);
   allowed.open();
   allowed.scan();
   assert.deepEqual(allowed.sentTo, []);
-  for (const path of ["/", "/watch", "/@shorts/videos", "/shortsfilm"]) {
+  for (const path of ["/", "/watch", "/@shorts/videos", "/@shorts", "/shortsfilm", "/hashtag/cats/shorts"]) {
     const page = youtube(path);
     page.open();
     page.scan();

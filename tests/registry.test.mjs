@@ -62,6 +62,17 @@ test("every toggle is wired to its site's code", () => {
   }
 });
 
+// YouTube puts "Show anyway" and other help for searches about suicide and
+// self-harm in the inner part of a fact-check panel, without the container.
+test("no switch can hide help for people in a crisis", () => {
+  const rules = read(STYLE.youtube).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!rules.includes("ytd-info-panel-content-renderer"));
+  assert.deepEqual([...rules.matchAll(/data-unplug-(\w+)="true"\]\s+ytd-info-panel/g)].map((m) => m[1]), ["hideInfoPanels"]);
+  const youtube = SITES.find((s) => s.id === "youtube");
+  assert.equal(youtube.settings.find((s) => s.key === "hideInfoPanels").default, false);
+  assert.ok(![...youtube.gentle, ...youtube.strict].includes("hideInfoPanels"), "fact-check panels are in no level");
+});
+
 test("every setting the CSS keys off exists", () => {
   for (const site of SITES) {
     const own = new Set(site.settings.map((s) => s.key));

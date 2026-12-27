@@ -4,7 +4,8 @@
  * lib/site-runtime.js mirrors the settings onto data-unplug-* attributes on
  * <html>, which content/unplug.css keys off. This script adds what CSS can't
  * do on its own:
- * - Mark Shorts that only a badge identifies
+ * - Mark Shorts that only a badge or a name identifies
+ * - Mark the search shelves that aren't about your search
  * - Redirect /shorts/ links to the normal player
  * - Switch autoplay off (hiding its switch alone left it on)
  * - Score titles for the clickbait filter
@@ -32,9 +33,20 @@
   let shortsWait = 0;
   let shortsRetry = null;
 
+  // Where a page that's nothing but Shorts goes instead: the video in the
+  // normal player, or a channel's other videos. Null for any other page.
+  function withoutShorts(path) {
+    const channel = /^(\/(?:@[^/]+|(?:channel|c|user)\/[^/]+))\/shorts\/?$/.exec(path);
+    if (channel) return channel[1] + "/videos";
+    if (!/^\/shorts(\/|$)/.test(path)) return null;
+    const id = path.split("/")[2];
+    return id ? "/watch?v=" + encodeURIComponent(id) : "/";
+  }
+
   function redirectShortsUrl() {
     const path = location.pathname;
-    if (!unplugIsOn("hideShorts") || !/^\/shorts(\/|$)/.test(path)) return;
+    const instead = unplugIsOn("hideShorts") ? withoutShorts(path) : null;
+    if (!instead) return;
     if (shortsRetry && path === shortsPath) return;
     shortsWait = path === shortsPath ? shortsWait * 2 : 8000;
     shortsPath = path;
@@ -43,9 +55,8 @@
       shortsRetry = null;
       redirectShortsUrl();
     }, shortsWait);
-    const id = path.split("/")[2];
     // Same origin as the page, so m.youtube.com stays on mobile.
-    location.replace(location.origin + (id ? "/watch?v=" + encodeURIComponent(id) : "/"));
+    location.replace(location.origin + instead);
   }
 
   // Hiding the autoplay switch used to be all "Autoplay" did, so the next
@@ -275,19 +286,53 @@
     });
   }
 
-  // Marks Shorts that only a "SHORTS" badge or a "Shorts" heading identifies.
-  // Anything that links to /shorts/ is hidden by CSS alone (content/unplug.css).
+  // What Shorts are called in the language YouTube is in ("ショート" in
+  // Japanese), read off the sidebar's Shorts entry, which its icon gives away.
+  function shortsName() {
+    const link = document.querySelector('ytd-guide-entry-renderer a[title]:has(path[d^="m13.467 1.19-8 4.7"])');
+    return (link && link.title) || "Shorts";
+  }
+
+  // Marks Shorts that only a "SHORTS" badge or their name identifies: tiles,
+  // shelves and a channel's Shorts tab. Anything that links to /shorts/ is
+  // hidden by CSS alone (content/unplug.css).
   function markShorts() {
     const shorts = new Set();
+    const name = shortsName();
     for (const badge of document.querySelectorAll('ytd-thumbnail-overlay-time-status-renderer[overlay-style="SHORTS"]')) {
       const tile = badge.closest(VIDEO_TILES);
       if (tile) shorts.add(tile);
     }
     const SHELF = ":is(ytd-rich-shelf-renderer, ytd-rich-section-renderer)";
     for (const title of document.querySelectorAll(SHELF + " #title-text")) {
-      if (title.textContent.trim() === "Shorts") shorts.add(title.closest(SHELF));
+      if (title.textContent.trim() === name) shorts.add(title.closest(SHELF));
+    }
+    for (const tab of document.querySelectorAll("yt-tab-shape[tab-title]")) {
+      if (tab.getAttribute("tab-title") === name) shorts.add(tab);
     }
     unplugMark("data-unplug-is-short", shorts);
+  }
+
+  // ── Search clutter ──
+  //
+  // A shelf in the search results either answers the search ("From health
+  // sources", "Top news", "Latest from BBC News") or suggests something else.
+  // YouTube builds both from the same element. Results of a different search
+  // say so in a subtitle ("People also search for"), which the useful ones
+  // don't have; the rest go by title, so in other languages they stay.
+  const CLUTTER_TITLES = new Set([
+    "people also watched", "for you", "channels new to you", "previously watched", "related to your search",
+  ]);
+
+  function markSearchClutter() {
+    const clutter = new Set();
+    const text = (el) => (el ? el.textContent.trim().toLowerCase() : "");
+    for (const shelf of document.querySelectorAll("ytd-search ytd-shelf-renderer")) {
+      if (text(shelf.querySelector("#subtitle")) || CLUTTER_TITLES.has(text(shelf.querySelector("#title")))) {
+        clutter.add(shelf);
+      }
+    }
+    unplugMark("data-unplug-search-clutter", clutter);
   }
 
   // What the home page shows instead of recommendations. YouTube keeps the
@@ -327,6 +372,7 @@
     scan() {
       redirectShortsUrl();
       markShorts();
+      markSearchClutter();
       disableAutoplay();
       calmTitles();
       scanClickbait();

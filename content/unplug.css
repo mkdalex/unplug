@@ -54,14 +54,17 @@ html[data-unplug-hideSponsored="true"] ytd-watch-flexy #player-ads {
 }
 
 /* ==========================================================================
-   1c. SEARCH RESULT CLUTTER ("People also watched", "For you", "Channels
-       new to you", "Searches related to..." - shelves of things you didn't
-       search for). Shorts shelves are left to the Shorts setting.
+   1c. SEARCH RESULT CLUTTER ("People also watched", "For you", "People also
+       search for" - shelves of things you didn't search for). Our JS marks
+       them, because the same component also holds shelves that answer the
+       search: "From health sources", "Top news", "Latest from <channel>".
+       Shorts shelves are left to the Shorts setting.
    ========================================================================== */
 
-html[data-unplug-hideSearchShelves="true"] ytd-search ytd-shelf-renderer,
-html[data-unplug-hideSearchShelves="true"] ytd-search ytd-horizontal-card-list-renderer,
-html[data-unplug-hideSearchShelves="true"] ytd-search grid-shelf-view-model:not(:has(a[href^="/shorts/"], ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2)) {
+html[data-unplug-hideSearchShelves="true"] ytd-search [data-unplug-search-clutter="true"],
+/* Cards for related searches. Only as a row of their own: inside a result
+   the same component lists the video's chapters. */
+html[data-unplug-hideSearchShelves="true"] ytd-search ytd-item-section-renderer > #contents > ytd-horizontal-card-list-renderer {
   display: none !important;
 }
 
@@ -93,8 +96,8 @@ html[data-unplug-grayThumbnails="true"] ytd-compact-video-renderer #thumbnail {
    4. SHORTS
    ========================================================================== */
 
-/* Shelves, tiles and pages YouTube itself labels as Shorts, plus tiles our
-   JS marked from a "SHORTS" badge */
+/* Shelves, tiles and pages YouTube itself labels as Shorts, plus what our JS
+   marked: tiles with a "SHORTS" badge, shelves and channel tabs called that */
 html[data-unplug-hideShorts="true"] ytd-reel-shelf-renderer,
 html[data-unplug-hideShorts="true"] ytd-rich-shelf-renderer[is-shorts],
 html[data-unplug-hideShorts="true"] [data-unplug-is-short="true"],
@@ -112,19 +115,31 @@ html[data-unplug-hideShorts="true"] :is(ytd-rich-item-renderer, ytd-video-render
   display: none !important;
 }
 
-/* Shorts entry in the full and mini sidebar */
-html[data-unplug-hideShorts="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[href^="/shorts"], a[title="Shorts"]),
+/* Shorts entry in the full and mini sidebar. In the full one it has no
+   address, and some languages translate the word, but its icon is the same
+   everywhere. */
+html[data-unplug-hideShorts="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[href^="/shorts"], a[title="Shorts"], path[d^="m13.467 1.19-8 4.7"]),
 html[data-unplug-hideShorts="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer)[aria-label="Shorts"] {
   display: none !important;
 }
 
 /* ==========================================================================
-   5. EXPLORE / TRENDING
+   5. EXPLORE (the sidebar's links to things to browse)
    ========================================================================== */
 
-/* Explore/Trending links in the full and mini sidebar */
-html[data-unplug-hideExplore="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(a[href="/feed/explore"], a[href="/feed/trending"], a[title="Explore"], a[title="Trending"]),
-html[data-unplug-hideExplore="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):is([aria-label="Explore"], [aria-label="Trending"]) {
+/* When they have a section of their own, all of it: the heading goes too.
+   Home marks the section that holds everything else. */
+html[data-unplug-hideExplore="true"] ytd-guide-section-renderer:has(a[href="/gaming"]):not(:has(a[href="/"])),
+/* Otherwise one by one, by address, which is the same in every language.
+   The channels are YouTube's own Music, Live, News, Learning, Fashion &
+   Beauty and Movies & TV pages. */
+html[data-unplug-hideExplore="true"] :is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer):has(
+  a[href="/feed/explore"], a[href="/feed/trending"], a[href="/feed/charts"], a[href^="/feed/storefront"],
+  a[href="/gaming"], a[href="/podcasts"], a[href="/playables"],
+  a[href="/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ"], a[href="/channel/UC4R8DWoMoI7CAwX8_LjQHig"],
+  a[href="/channel/UCYfdidRxbB8Qhf0Nx7ioOYw"], a[href="/channel/UCtFRv9O2AHqOZjjynzrv-xg"],
+  a[href="/channel/UCrpQ4p1Ql_hG8rKXIKM1MOQ"], a[href="/channel/UClgRkhTL3_hImCAmdLfDE4g"]
+) {
   display: none !important;
 }
 
@@ -149,11 +164,11 @@ html[data-unplug-hideCreateBtn="true"] ytd-button-renderer#button:has(a[aria-lab
 }
 
 /* ==========================================================================
-   8. NOTIFICATION BELL (top bar + next to subscribe)
+   8. NOTIFICATION BELL (top bar only: under a video, the bell is part of the
+      "Subscribed" button)
    ========================================================================== */
 
-html[data-unplug-hideNotifBell="true"] ytd-notification-topbar-button-renderer,
-html[data-unplug-hideNotifBell="true"] #notification-preference-button {
+html[data-unplug-hideNotifBell="true"] ytd-notification-topbar-button-renderer {
   display: none !important;
 }
 
@@ -186,9 +201,10 @@ html[data-unplug-hideLikeDislike="true"] ytd-segmented-like-dislike-button-rende
 }
 
 /* ==========================================================================
-   12. SHARE BUTTON
+   12. SHARE BUTTON (by its icon, which every language shares, or its name)
    ========================================================================== */
 
+html[data-unplug-hideShareBtn="true"] ytd-watch-metadata #actions yt-button-view-model:has(path[d^="M10 3.158"]),
 html[data-unplug-hideShareBtn="true"] ytd-watch-metadata button-view-model:has(button[aria-label="Share"]),
 html[data-unplug-hideShareBtn="true"] ytd-watch-metadata ytd-button-renderer:has(button[aria-label="Share"]),
 html[data-unplug-hideShareBtn="true"] #top-level-buttons-computed button-view-model:has(button[aria-label="Share"]) {
@@ -196,11 +212,11 @@ html[data-unplug-hideShareBtn="true"] #top-level-buttons-computed button-view-mo
 }
 
 /* ==========================================================================
-   13. MORE ACTIONS (...)
+   13. MORE ACTIONS (...) - the button itself. The menu element around it
+       holds the whole row: Like, Share and Save as well.
    ========================================================================== */
 
-html[data-unplug-hideMoreBtn="true"] ytd-watch-metadata ytd-menu-renderer,
-html[data-unplug-hideMoreBtn="true"] ytd-watch-metadata button-view-model:has(button[aria-label="More actions"]) {
+html[data-unplug-hideMoreBtn="true"] ytd-watch-metadata #actions ytd-menu-renderer > :is(yt-button-shape, yt-icon-button) {
   display: none !important;
 }
 
@@ -260,14 +276,24 @@ html[data-unplug-hideComments="true"] ytd-engagement-panel-section-list-renderer
 }
 
 /* ==========================================================================
-   20. MERCH & INFO CARDS
+   20. MERCH (shops, donations and offers)
    ========================================================================== */
 
 html[data-unplug-hideMerch="true"] ytd-merch-shelf-renderer,
-html[data-unplug-hideMerch="true"] ytd-info-panel-container-renderer,
-html[data-unplug-hideMerch="true"] ytd-info-panel-content-renderer,
 html[data-unplug-hideMerch="true"] ytd-donation-shelf-renderer,
 html[data-unplug-hideMerch="true"] ytd-offer-module-renderer {
+  display: none !important;
+}
+
+/* ==========================================================================
+   20b. FACT-CHECK PANELS (Wikipedia and the like, by disputed topics)
+
+   Only ever the panel with its container. On its own, the inner element
+   (ytd-info-panel-content-renderer) is part of the help YouTube shows for
+   searches about suicide or self-harm, and nothing here may hide that.
+   ========================================================================== */
+
+html[data-unplug-hideInfoPanels="true"] ytd-info-panel-container-renderer {
   display: none !important;
 }
 
