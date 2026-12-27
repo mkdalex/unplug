@@ -18,10 +18,13 @@ api.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     api.tabs.create({ url: api.runtime.getURL("options/options.html#welcome") });
   }
-  // Up to 1.6 the clickbait filter kept a score for every YouTube channel it
-  // came across. It never changed what got dimmed, and names of channels
-  // somebody has seen aren't Unplug's to keep.
-  if (details.reason === "update") api.storage.local.remove("_channelScores").catch(() => {});
+  // What older versions kept and nothing reads any more. The first is a score
+  // for every YouTube channel the clickbait filter came across, up to 1.6: it
+  // never changed what got dimmed, and names of channels somebody has seen
+  // aren't Unplug's to keep. The others remembered where you were in the popup.
+  if (details.reason === "update") {
+    api.storage.local.remove(["_channelScores", "_zoneChoice", "_seenCustomIds", "_activeTab"]).catch(() => {});
+  }
 });
 
 function iconPaths(name) {

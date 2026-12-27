@@ -193,14 +193,16 @@ class Page {
   }
 
   // Where the middle of the first element matching a selector is, having
-  // scrolled it into view.
+  // scrolled it into view. Its top left corner if something else is there.
   spot(selector) {
     return this.until((css) => {
       const el = document.querySelector(css);
       if (!el || !el.checkVisibility()) return null;
       el.scrollIntoView({ block: "center", behavior: "instant" });
       const r = el.getBoundingClientRect();
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const middle = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      const hit = document.elementFromPoint(middle.x, middle.y);
+      return !hit || el.contains(hit) ? middle : { x: r.left + 6, y: r.top + 6 };
     }, selector);
   }
 
@@ -220,6 +222,16 @@ class Page {
     await this.#mouse("mouseReleased", where, { button: "left", clickCount: 1 });
   }
 
+  // Presses at the first place, goes past the others, and lets go at the last.
+  async drag(...places) {
+    const spots = [];
+    for (const at of places) spots.push(await this.spot(at));
+    await this.#mouse("mouseMoved", spots[0]);
+    await this.#mouse("mousePressed", spots[0], { button: "left", clickCount: 1 });
+    for (const at of spots.slice(1)) await this.#mouse("mouseMoved", at, { button: "left", buttons: 1 });
+    await this.#mouse("mouseReleased", spots.at(-1), { button: "left", clickCount: 1 });
+  }
+
   async press(key) {
     const codes = { Enter: 13, Escape: 27, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Tab: 9 };
     const event = { key, code: key, windowsVirtualKeyCode: codes[key], text: key === "Enter" ? "\r" : undefined };
@@ -236,7 +248,7 @@ class Page {
 class Browser {
   pages = [];
 
-  static async start({ storageDelay }) {
+  static async start({ storageDelay, screen = "1600x1200" }) {
     const browser = new Browser();
     browser.dir = fs.mkdtempSync(path.join(os.tmpdir(), "unplug-test-"));
     browser.child = spawn(
@@ -247,6 +259,7 @@ class Browser {
         "--enable-unsafe-extension-debugging",
         "--user-data-dir=" + path.join(browser.dir, "profile"),
         "--window-size=1400,1000",
+        `--screen-info={${screen}}`,
         "--no-first-run",
         "--no-default-browser-check",
         "--mute-audio",
@@ -331,7 +344,7 @@ class Browser {
     await this.send("Extensions.triggerAction", { id: this.id, targetId });
     const popup = await this.#attach(await this.#target((t) => t.url === this.origin + "/popup/popup.html"));
     this.pages.push(popup);
-    await popup.until(() => document.querySelector(".chip, .site-row"));
+    await popup.until(() => document.querySelector(".chip, .sites button"));
     return popup;
   }
 

@@ -32,14 +32,32 @@ async function restore(contents) {
   await page.send("DOM.setFileInputFiles", { nodeId, files: [file] });
 }
 
+const strictSites = (n) => document.querySelectorAll(".site-levels [data-level=strict][aria-pressed=true]").length === n;
+
 test("a level is set for every site, or for one", async () => {
-  await page.click(".level-card[data-level=strict]");
-  await page.until(() => document.querySelectorAll(".level-row .level[data-level=strict][aria-pressed=true]").length === 4);
+  await page.click("#all-sites [data-level=strict]");
+  await page.until(strictSites, 4);
   assert.equal(await unplug.get("redditHideFeed"), true);
-  await page.click(".level-row:nth-child(2) .level[data-level=gentle]");
-  await page.until(() => document.querySelectorAll(".level-row .level[data-level=strict][aria-pressed=true]").length === 3);
+  await page.click(".site[data-site=reddit] [data-level=gentle]");
+  await page.until(strictSites, 3);
   assert.equal(await unplug.get("redditHideFeed"), false);
   assert.equal(await unplug.get("hideFeed"), true);
+});
+
+test("pointing at a level shows on the plans what it would hide, and changes nothing", async () => {
+  const hidden = () => [...document.querySelectorAll(".site")].map((site) => site.querySelectorAll(".plan .gone").length);
+  await unplug.set({ hideComments: true }); // a mix of your own
+  await page.until(() => document.querySelectorAll(".site[data-site=youtube] .plan .gone").length === 1);
+  const before = await everything();
+  await page.point(".site[data-site=youtube] [data-level=balanced]");
+  const [youtube, ...others] = await page.run(hidden);
+  assert.ok(youtube > 5, "only " + youtube);
+  assert.deepEqual(others, [0, 0, 0]);
+  await page.point("#all-sites [data-level=strict]");
+  assert.ok((await page.run(hidden)).every((n) => n > 5));
+  await page.point("h1");
+  assert.deepEqual(await page.run(hidden), [1, 0, 0, 0]);
+  assert.deepEqual(await everything(), before);
 });
 
 test("a page that's open goes by your level too, for a switch that isn't stored", async () => {

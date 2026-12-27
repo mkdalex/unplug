@@ -1,8 +1,9 @@
 /**
  * Unplug - Settings Page
  *
- * Levels for every site, backup and restore, and starting over - and, straight
- * after installing, a short welcome.
+ * Levels for every site, with a plan (lib/plan.js) of what each one leaves of
+ * it, backup and restore, and starting over. Straight after installing, a
+ * welcome as well.
  *
  * Backup and restore live in a tab rather than the popup because Firefox
  * closes a popup the moment a file picker opens.
@@ -23,49 +24,74 @@
     return n + " " + (n === 1 ? one : many);
   }
 
-  // "YouTube, Reddit, X and LinkedIn"
-  const labels = UNPLUG_SITES.map((s) => s.label);
-  const siteList = labels.length > 1 ? labels.slice(0, -1).join(", ") + " and " + labels[labels.length - 1] : labels[0];
-  for (const el of document.querySelectorAll(".site-list")) el.textContent = siteList;
-
   $("version").textContent = "Unplug " + browser.runtime.getManifest().version;
-  $("welcome-card").hidden = location.hash !== "#welcome";
-  unplugMarkTestCopy($("dev-pill"));
+  unplugMarkTestCopy($("test-copy"));
+
+  /* ── Welcome ── */
+
+  if (location.hash === "#welcome") {
+    const [youtube] = UNPLUG_SITES;
+    const [watching] = unplugPlans(youtube).pages;
+    $("before").prepend(unplugPicture(youtube, watching, {}, true));
+    $("after").prepend(unplugPicture(youtube, watching, unplugDefaults(youtube), true));
+    $("welcome-card").hidden = false;
+  }
 
   /* ── How much to hide ── */
 
-  const allCards = UNPLUG_LEVELS.map((level) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "level-card";
-    btn.dataset.level = level.id;
-    const name = document.createElement("strong");
-    name.textContent = level.label;
-    const text = document.createElement("span");
-    text.textContent = level.text;
-    btn.append(name, text);
-    btn.addEventListener("click", () => setLevel(UNPLUG_SITES, level.id));
-    $("level-cards").appendChild(btn);
-    return btn;
+  const YOURS = { id: "yours", label: "Yours", text: "The mix you put together yourself. It's kept while you try the others." };
+
+  let trying = null; // { sites, level } while the pointer is on a level
+
+  function levelButton(sites, level, ...content) {
+    const b = unplugMake("button");
+    b.dataset.level = level.id;
+    b.append(...content);
+    b.addEventListener("click", () => setLevel(sites, level.id));
+    // The plans show what a level would do before you choose it.
+    const tryOut = (on) => () => {
+      trying = on ? { sites, level: level.id } : null;
+      drawPlans();
+    };
+    b.addEventListener("pointerenter", tryOut(true));
+    b.addEventListener("pointerleave", tryOut(false));
+    b.addEventListener("focus", () => b.matches(":focus-visible") && tryOut(true)());
+    b.addEventListener("blur", tryOut(false));
+    return b;
+  }
+
+  const forAll = UNPLUG_LEVELS.map((level) =>
+    levelButton(UNPLUG_SITES, level, unplugMake("strong", "", level.label), unplugMake("span", "", level.text))
+  );
+  $("all-sites").append(...forAll);
+
+  const cards = UNPLUG_SITES.map((site) => {
+    const root = unplugMake("div", "site");
+    root.dataset.site = site.id;
+    const count = unplugMake("p", "site-count");
+    const plan = unplugMake("div");
+    const levels = unplugMake("div", "site-levels");
+    levels.setAttribute("role", "group");
+    levels.setAttribute("aria-label", "How much to hide on " + site.label);
+    const buttons = UNPLUG_LEVELS.concat(YOURS).map((level) => {
+      const b = levelButton([site], level, level.label);
+      b.title = level.text;
+      return b;
+    });
+    levels.append(...buttons);
+    root.append(unplugMake("h3", "", site.label), count, plan, levels);
+    $("sites").appendChild(root);
+    return { site, count, plan, buttons, values: {}, mix: null, paused: false };
   });
 
-  const rows = UNPLUG_SITES.map((site) => {
-    const row = document.createElement("div");
-    row.className = "level-row";
-    const name = document.createElement("span");
-    name.className = "level-site";
-    name.dataset.site = site.id;
-    const dot = document.createElement("span");
-    dot.className = "site-dot";
-    dot.setAttribute("aria-hidden", "true");
-    name.append(dot, site.label);
-    const count = document.createElement("span");
-    count.className = "level-count";
-    const buttons = unplugLevelButtons(site, (level) => setLevel([site], level));
-    row.append(name, count, buttons.root);
-    $("level-rows").appendChild(row);
-    return { site, count, buttons };
-  });
+  function drawPlans() {
+    for (const card of cards) {
+      const { site, values, mix, paused } = card;
+      const level = trying && trying.sites.includes(site) ? trying.level : null;
+      const shown = !level ? (paused ? {} : values) : level === "yours" ? mix || values : unplugLevelValues(site, level);
+      card.plan.replaceChildren(unplugPicture(site, unplugPlans(site).pages[0], shown));
+    }
+  }
 
   function setLevel(sites, level) {
     // One after another: each site's change also updates the mixes they share.
@@ -82,18 +108,21 @@
     return Promise.all([
       Promise.all(UNPLUG_SITES.map(unplugLoadSite)),
       browser.storage.local.get({ [UNPLUG_MIXES_KEY]: {} }),
-    ]).then(([all, d]) => {
-      const levels = rows.map(({ site, count, buttons }, i) => {
-        const level = unplugLevelOf(site, all[i].values);
-        buttons.paint(level, !!unplugCleanMix(site, d[UNPLUG_MIXES_KEY]));
-        count.textContent = unplugPauseInfo(all[i].pause, Date.now()).paused
-          ? "Paused"
-          : unplugHiddenCount(site, all[i].values) + " hidden";
+    ]).then(([all, stored]) => {
+      const levels = cards.map((card, i) => {
+        const { site, count, buttons } = card;
+        const { values, pause } = all[i];
+        const level = unplugLevelOf(site, values) || "yours";
+        Object.assign(card, { values, mix: unplugCleanMix(site, stored[UNPLUG_MIXES_KEY]), paused: unplugPauseInfo(pause, Date.now()).paused });
+        count.textContent = card.paused ? "Paused" : unplugHiddenCount(site, values) + " hidden";
+        for (const b of buttons) {
+          b.setAttribute("aria-pressed", String(b.dataset.level === level));
+          if (b.dataset.level === "yours") b.hidden = level !== "yours" && !card.mix;
+        }
         return level;
       });
-      for (const btn of allCards) {
-        btn.setAttribute("aria-pressed", String(levels.every((l) => l === btn.dataset.level)));
-      }
+      for (const b of forAll) b.setAttribute("aria-pressed", String(levels.every((l) => l === b.dataset.level)));
+      drawPlans();
     });
   }
 
@@ -109,7 +138,7 @@
         button.onclick = () => {
           button.hidden = true;
           putBack(before).then(
-            () => setStatus(status, "Everything's back how it was.", "ok"),
+            () => setStatus(status, "Everything's back how it was."),
             () => setStatus(status, "Couldn't undo that.", "err")
           );
         };
@@ -145,7 +174,7 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
         const rules = Object.values(data._customHides).reduce((n, list) => n + list.length, 0);
-        setStatus(backupStatus, "Saved — settings for every site" + (rules ? " and " + plural(rules, "picked element", "picked elements") : "") + ".", "ok");
+        setStatus(backupStatus, "Saved — settings for every site" + (rules ? " and " + plural(rules, "picked element", "picked elements") : "") + ".");
       })
       .catch(() => setStatus(backupStatus, "Couldn't create the backup.", "err"));
   });
@@ -181,7 +210,7 @@
         if (res.settings) parts.push(plural(res.settings, "setting", "settings"));
         if (res.rules) parts.push(plural(res.rules, "picked element", "picked elements"));
         const what = parts.length ? parts.join(" and ") : "an empty picked-elements list";
-        setStatus(backupStatus, "Restored " + what + " for " + res.sites.join(", ") + ".", "ok");
+        setStatus(backupStatus, "Restored " + what + " for " + res.sites.join(", ") + ".");
       })
       .catch((err) => {
         const msg =
@@ -234,9 +263,9 @@
       patch[site.disabledKey] = false;
       patch[site.savedKey] = null;
     }
-    const gone = ["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY, UNPLUG_MIXES_KEY, UNPLUG_PICKED_KEY];
+    const gone = ["_customHides", UNPLUG_PEEKS_KEY, UNPLUG_MIXES_KEY, UNPLUG_PICKED_KEY];
     undoably($("undo-reset"), status, () => browser.storage.local.set(patch).then(() => browser.storage.local.remove(gone)))
-      .then(() => setStatus(status, "Done — every site is back to Balanced.", "ok"))
+      .then(() => setStatus(status, "Done — every site is back to Balanced."))
       .catch(() => setStatus(status, "Couldn't reset.", "err"));
   });
 })();

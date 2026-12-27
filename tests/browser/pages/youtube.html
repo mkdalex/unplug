@@ -233,6 +233,7 @@
   // changes size.
   addEventListener("resize", () => {
     const player = document.getElementById("movie_player");
+    if (!player) return;
     const { width, paddingRight } = getComputedStyle(player.parentElement);
     player.style.width = parseFloat(width) - parseFloat(paddingRight) + "px";
   });

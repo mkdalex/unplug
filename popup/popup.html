@@ -2,48 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="light dark">
+  <title>Unplug</title>
   <link rel="stylesheet" href="../lib/ui.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="top">
-    <header class="bar" id="bar">
-      <img class="mark" src="../icons/icon.svg" alt="">
-      <h1 class="bar-title"><span class="count" id="bar-count" hidden></span><span id="bar-title">Unplug</span></h1>
-      <span class="dev-pill" id="dev-pill" hidden title="This copy was loaded from a folder. Its settings are separate from any copy installed from a store.">Test copy</span>
-      <p class="bar-sub" id="bar-sub">Loading…</p>
-    </header>
+  <p class="test-copy" id="test-copy" hidden>Test copy, loaded from a folder. Its settings are its own.</p>
 
-    <nav class="site-switch" id="site-switch" role="tablist" aria-label="Site" hidden></nav>
-  </div>
+  <header class="head">
+    <h1><button class="site" id="site" type="button" aria-expanded="false" aria-controls="menu"><span id="site-name">Unplug</span> <span class="level" id="level"></span></button></h1>
+    <div class="pages" id="pages" role="group" aria-label="Page"></div>
+  </header>
+  <div class="menu" id="menu" hidden></div>
 
-  <main class="body" id="body"></main>
+  <main class="main" id="main" hidden>
+    <div class="notice" id="notice" role="alert" hidden></div>
+    <p class="ask" id="ask"></p>
+    <div class="wants" id="wants" role="group" aria-labelledby="ask"></div>
+    <div class="plan-box" id="plan" role="group" aria-label="Parts of the page"></div>
+    <p class="say" id="say"></p>
+    <div class="also" id="also" role="group" aria-label="Also"></div>
+  </main>
+  <section class="picked" id="picked" aria-labelledby="picked-title" hidden></section>
+  <section class="elsewhere" id="elsewhere" hidden></section>
 
-  <footer class="foot" id="foot">
-    <button class="pick" id="pick-element" type="button">
-      <span class="pick-dot" aria-hidden="true"></span><span id="pick-label">Point at something to hide it</span>
-    </button>
-    <div class="pause" id="pause">
-      <button class="pause-btn" id="pause-btn" type="button" aria-expanded="false" aria-controls="pause-menu">
-        <span class="pause-icon" aria-hidden="true"></span><span id="pause-label">Pause</span><span class="pause-left" id="pause-left"></span>
-      </button>
-      <div class="pause-menu" id="pause-menu" role="group" aria-label="Show everything for" hidden>
-        <button type="button" data-minutes="5">5 min</button>
-        <button type="button" data-minutes="15">15 min</button>
-        <button type="button" data-minutes="60">1 hour</button>
-        <button type="button" data-minutes="">Until I resume</button>
-      </div>
-    </div>
-    <div class="foot-links">
-      <button class="link" id="settings" type="button">All settings and backup</button>
+  <footer class="foot" id="foot" hidden>
+    <button class="point" id="point" type="button">Point at something else</button>
+    <button class="quiet" id="picked-open" type="button" aria-controls="picked" hidden></button>
+    <button class="quiet" id="pause" type="button" aria-expanded="false" aria-controls="pause-for">Pause</button>
+    <div class="pause-for" id="pause-for" role="group" aria-label="Show everything for" hidden>
+      <button type="button" data-minutes="5">5 min</button>
+      <button type="button" data-minutes="15">15 min</button>
+      <button type="button" data-minutes="60">1 hour</button>
+      <button type="button" data-minutes="">Until I resume</button>
+      <button class="close" id="pause-close" type="button" aria-label="Don't pause">×</button>
     </div>
   </footer>
+  <p class="toast" id="toast" role="status"></p>
 
   <script src="../lib/browser-polyfill.js"></script>
   <script src="../lib/settings.js"></script>
   <script src="../lib/selectors.js"></script>
+  <script src="../lib/plan.js"></script>
   <script src="../lib/ui.js"></script>
+  <script src="picked.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

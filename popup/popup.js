@@ -1,281 +1,151 @@
 /**
- * Unplug - Popup Script
+ * Unplug - Popup
  *
- * Chip model: every setting is a chip. Lit = hidden, dim = still showing.
- * Chips are grouped by where you are on the site (browsing / watching),
- * not by DOM location. Custom hides from the element picker sit in their
- * own group.
+ * A plan of the page you're on (lib/plan.js), where every part that can be
+ * hidden is a button. What a part is after gives it its colour, and the three
+ * big switches above the plan take everything that's after the same thing off
+ * the page at once.
  *
- * On one of the sites, the page itself says how many things each chip hides
- * there, and outlines them while you point at it (lib/show-me.js).
+ * On one of the sites the page itself says how many of each thing it has, and
+ * outlines them while you point at a switch (lib/show-me.js). So a part that
+ * isn't on this very page looks pale, and the numbers are true.
  *
- * Everything about the settings themselves - labels, chip text, order, hints
- * - comes from the registry in lib/settings.js. This file only lays it out.
+ * Everything about the switches - names, defaults, what they're after - comes
+ * from lib/settings.js. This file draws it and saves what you change.
  */
 
 (function () {
   "use strict";
 
-  const barCount = document.getElementById("bar-count");
-  const barTitle = document.getElementById("bar-title");
-  const barSub = document.getElementById("bar-sub");
-  const siteSwitch = document.getElementById("site-switch");
-  const body = document.getElementById("body");
-  const pickBtn = document.getElementById("pick-element");
-  const pickLabel = document.getElementById("pick-label");
-  const pauseBtn = document.getElementById("pause-btn");
-  const pauseLabel = document.getElementById("pause-label");
-  const pauseLeft = document.getElementById("pause-left");
-  const pauseMenu = document.getElementById("pause-menu");
-  const pauseWrap = document.getElementById("pause");
-  const settingsBtn = document.getElementById("settings");
+  const $ = (id) => document.getElementById(id);
 
-  // Presentation only: how each site's categories are grouped in the popup,
-  // plus its footnote.
-  const SITE_UI = {
-    youtube: {
-      groups: [
-        { name: "When you're browsing", categories: ["Homepage & Feed", "Search", "Navigation", "Top Bar"] },
-        { name: "When you're watching", categories: ["Video Page", "Player"] },
-      ],
-    },
-    reddit: {
-      groups: [
-        { name: "When you're browsing", categories: ["Feed", "Navigation", "Sidebar", "Distractions"] },
-        { name: "When you're reading a post", categories: ["Post Page"] },
-      ],
-      note: "No clickbait filter here — it only scores YouTube titles.",
-    },
-    x: {
-      groups: [
-        { name: "When you're browsing", categories: ["Feed", "Right Sidebar"] },
-        { name: "Left sidebar", categories: ["Left Sidebar"] },
-        { name: "When you're reading a post", categories: ["Post Page"] },
-      ],
-      note: "X renames its internals often — if a chip stops working, the picker still will.",
-    },
-    linkedin: {
-      // Zones rather than groups: LinkedIn's toggles map cleanly onto page
-      // geometry, so the popup can draw a wireframe and let you click the
-      // region you mean. The other three sites keep the grouped list - their
-      // categories were written as loose groupings, not spatial claims, and
-      // presenting those as a map would tell you things that aren't true.
-      zones: [
-        { id: "top", label: "Top bar", area: "top", categories: ["Nav Bar"] },
-        { id: "left", label: "Left sidebar", area: "left", categories: ["Left Sidebar"] },
-        { id: "main", label: "Main area", area: "main", categories: ["Feed", "Post Page"] },
-        { id: "right", label: "Right sidebar", area: "right", categories: ["Right Sidebar"] },
-        { id: "nags", label: "Popups", area: "below", categories: ["Distractions"] },
-      ],
-      note: "Jobs and Messaging stay put unless you turn them off — only the algorithmic layer goes by default.",
-    },
-  };
+  const el = unplugMake;
 
-  const SITES = UNPLUG_SITES.map((site) => Object.assign({}, site, SITE_UI[site.id]));
+  function button(cls, text, onClick) {
+    const b = el("button", cls, text);
+    b.addEventListener("click", onClick);
+    return b;
+  }
 
-  // Settings that only make sense together get one chip with an n/total badge.
-  // The chip flips the whole bundle; the badge expands it so members can
-  // still be picked off one at a time. `order` places the chip among the
-  // registry's per-setting orders.
-  const COMPOUND = [
-    {
-      id: "channelInfo",
-      label: "Channel info",
-      siteId: "youtube",
-      order: 19,
-      keys: ["hideChannelPic", "hideChannelName", "hideChannelSubs"],
-    },
-    {
-      id: "xLeftSidebar",
-      label: "Whole sidebar",
-      siteId: "x",
-      order: 0, // the bulk toggle leads its group
-      keys: [
-        "xHideNavHome", "xHideNavExplore", "xHideNavNotifs", "xHideNavChat",
-        "xHideNavGrok", "xHideNavHistory", "xHideNavCreator", "xHideNavPremium",
-        "xHideNavCommunities", "xHideNavBookmarks", "xHideNavProfile",
-        "xHideNavMore", "xHideNavPost",
-      ],
-    },
-    {
-      id: "linkedinNav",
-      label: "Whole nav bar",
-      siteId: "linkedin",
-      order: 0,
-      // Destinations only. "Try Premium" is left out on purpose - it's a nag,
-      // not somewhere you were trying to go.
-      keys: [
-        "linkedinHideNavHome", "linkedinHideNavNetwork", "linkedinHideNavJobs",
-        "linkedinHideNavMessaging", "linkedinHideNavNotifs", "linkedinHideNavMe",
-        "linkedinHideNavBusiness",
-      ],
-    },
-  ];
+  // The tab the popup was opened on. `running` is null until it has answered.
+  const tab = { id: null, site: null, host: "", path: "", related: null, running: null, otherCopy: false };
 
-  // Fixed display order within a group, most-wanted first (the registry's
-  // `order`). Entries without one sort last, in declaration order.
-  const orderOf = (entry) => {
-    const o = entry.kind === "compound" ? entry.compound.order : entry.setting.order;
-    return Number.isFinite(o) ? o : 999;
-  };
-
-  // clickbaitSensitivity rides on its parent chip as a badge.
-  const SELECT_ON = { clickbaitFilter: "clickbaitSensitivity" };
-
-  let activeSite = SITES[0];
-  let currentTabSiteId = null;
-  let currentTabId = null;
-  let settings = {}; // the active site's stored values
-  let pauseValue = false; // the active site's pause, as stored
+  // What the popup is showing, and what's stored about it.
+  let site = UNPLUG_SITES[0];
+  let page = unplugPlans(site).pages[0];
+  let parts = [];
+  let settings = {};
+  let pauseValue = false;
   let peeks = {}; // setting key -> when its peek ends
   let mix = null; // your own settings for the site, set aside while a level is on
-  // What the content script in the current tab said: null until it answers
-  // (or fails to - then running is false).
-  let tabStatus = null;
+  let rules = []; // things you picked
+
+  const here = () => tab.site === site;
+  // The plan is of the very page in the tab, not just of one like it.
+  function onThisPage() {
+    const at = unplugPlanAt(site, tab.path);
+    return here() && at.exact && at.page === page;
+  }
+
+  /* ── How things stand ─────────────────────────────────── */
 
   const pauseInfo = () => unplugPauseInfo(pauseValue, Date.now());
-  const isPaused = () => pauseInfo().paused;
-  const peekLeft = (key) => {
-    const until = peeks[key];
-    return typeof until === "number" ? until - Date.now() : 0;
-  };
+  const peekLeft = (key) => (typeof peeks[key] === "number" ? Math.max(0, peeks[key] - Date.now()) : 0);
+  const isGone = (key) => !!settings[key] && !peekLeft(key) && !pauseInfo().paused;
 
-  const shortLabel = (s) => s.short || s.label;
-  const val = (key) => settings[key];
-
-  // "YouTube, Reddit, X, and LinkedIn" - built from SITES so adding a site
-  // doesn't leave a hardcoded sentence behind saying otherwise.
-  function siteListText(conjunction) {
-    const labels = SITES.map((s) => s.label);
-    if (labels.length === 1) return labels[0];
-    if (labels.length === 2) return labels.join(" " + conjunction + " ");
-    return labels.slice(0, -1).join(", ") + ", " + conjunction + " " + labels[labels.length - 1];
+  // Inside a part that's gone: it went along.
+  function isCovered(part) {
+    for (let p = part.within; p; p = p.within) if (p.key && isGone(p.key)) return true;
+    return false;
   }
+
+  // How many of these there are on the page in the tab. Null when nobody can say.
+  function countOf(keys) {
+    if (!live || !here()) return null;
+    const known = keys.filter((k) => k in live.counts);
+    return known.length ? known.reduce((n, k) => n + live.counts[k], 0) : null;
+  }
+
+  const isAbsent = (key) => onThisPage() && countOf([key]) === 0;
+
+  /* ── Changing them ────────────────────────────────────── */
 
   function saveFailed(e) {
     console.error("Unplug couldn't save.", e);
-    showToast("That couldn't be saved — try again");
+    toast("That couldn't be saved. Try again?");
   }
 
-  // Always resolves, with the settings as they really are now: paint from
-  // val(), not from what was meant to happen.
+  // Shows the change straight away, and takes it back if it couldn't be kept.
   function save(patch) {
     const before = {};
-    for (const k of Object.keys(patch)) before[k] = settings[k];
+    for (const key of Object.keys(patch)) before[key] = settings[key];
     Object.assign(settings, patch);
-    return browser.storage.local.set(patch).catch((e) => {
+    paint();
+    return browser.storage.local.set(patch).then(stopShowing, (e) => {
       Object.assign(settings, before);
+      paint();
       saveFailed(e);
     });
   }
 
-  function setHeader(count, title) {
-    barCount.hidden = count == null;
-    barCount.textContent = count == null ? "" : String(count);
-    barTitle.textContent = title;
+  // Hides these or brings them back. Either way that settles it, so a peek
+  // that's still running is over.
+  function flip(keys, hide) {
+    const peeked = keys.filter(peekLeft);
+    for (const key of peeked) delete peeks[key];
+    return peeked.reduce(
+      (before, key) => before.then(() => unplugSetPeek(key, 0)),
+      save(Object.fromEntries(keys.map((key) => [key, hide])))
+    ).catch(saveFailed);
   }
 
-  /* ── Levels ──────────────────────────────── */
-
-  let levelButtons = null;
-
-  function paintLevels() {
-    if (levelButtons) levelButtons.paint(unplugLevelOf(activeSite, settings), !!mix);
-  }
-
-  function pickLevel(level) {
-    const site = activeSite;
-    const wasYours = !unplugLevelOf(site, settings);
-    unplugSetLevel(site, level)
-      .then(() => loadSite(site))
-      .then(() => {
-        if (site !== activeSite) return;
-        renderSite();
-        const btn = body.querySelector('.level[data-level="' + level + '"]');
-        if (btn) btn.focus();
-        if (wasYours) showToast("Your own mix is kept under Yours");
-      })
-      .catch(saveFailed);
-  }
-
-  /* ── The page, live ──────────────────────── */
+  /* ── The page, live ───────────────────────────────────── */
 
   let port = null;
   let live = null; // { counts, rules, total }, once the page has answered
-  let selectors = {}; // what each setting hides: { key: { css, hides } }
-
-  const liveHere = () => (live && currentTabSiteId === activeSite.id ? live : null);
 
   // Resolves once the page has counted, or can't.
-  function connectToPage(site) {
-    const block = browser.runtime.getManifest().content_scripts.find((c) => c.matches.some((m) => m.includes("//" + site.hosts[0] + "/")));
+  function connect() {
+    const block = browser.runtime.getManifest().content_scripts.find((c) => c.matches.some((m) => m.includes("//" + tab.site.hosts[0] + "/")));
     return fetch(browser.runtime.getURL(block.css[0]))
       .then((res) => res.text())
       .then(
         (css) =>
           new Promise((resolve) => {
-            selectors = unplugSelectorsFrom(css);
-            port = browser.tabs.connect(currentTabId, { name: "unplug:popup" });
+            port = browser.tabs.connect(tab.id, { name: "unplug:popup" });
             port.onMessage.addListener((msg) => {
               live = msg;
-              paintLive();
+              paint();
               resolve();
             });
             port.onDisconnect.addListener(() => {
               void browser.runtime.lastError; // nothing there to talk to: the notice says so
               port = live = null;
-              paintLive();
+              paint();
               resolve();
             });
-            port.postMessage({ selectors });
+            port.postMessage({ selectors: unplugSelectorsFrom(css) });
           })
       )
       .catch((e) => console.error("Unplug couldn't count what's on the page.", e));
   }
 
-  // What a chip or a picked item stands for: { keys } or { rule }.
-  const standsFor = (el) => (el ? JSON.parse(el.dataset.show) : null);
-
-  function countOf(what) {
-    const here = liveHere();
-    if (!here) return null;
-    if (what.rule) return here.rules[what.rule] ?? null;
-    const known = what.keys.filter((k) => k in here.counts);
-    return known.length ? known.reduce((n, k) => n + here.counts[k], 0) : null;
-  }
-
-  // What a switch does, if that takes explaining. Its count is on it already,
-  // so that's only put into words for the ones that need no explanation.
-  function explain(what) {
-    const n = countOf(what);
-    const one = what.keys && what.keys.length === 1 ? activeSite.settings.find((s) => s.key === what.keys[0]) : null;
-    if (one && val(one.key) && peekLeft(one.key) > 0) {
-      return "Showing for " + Math.ceil(peekLeft(one.key) / 60000) + " more min, then hidden again.";
-    }
-    if (one && one.hint) return (n === 0 ? "None here right now. " : "") + one.hint;
-    let state = "";
-    if (n === 0) state = "Nothing like this on the page right now.";
-    else if (n) {
-      const on = what.rule ? null : what.keys.some(val);
-      const changes = one && selectors[one.key] && !selectors[one.key].hides;
-      if (on === null) state = n + " on this page.";
-      else if (on) state = (changes ? "Changing " : "Hiding ") + n + " here.";
-      else state = n + " here, showing.";
-    }
-    return state;
-  }
-
-  let pointedAt = null;
+  // Everything that can be pointed at: what to say about it, what to show.
+  const about = new WeakMap(); // element -> { say: () => [name, text], show: () => message }
+  let pointed = null;
   let showTimer = null;
 
-  function pointAt(el) {
-    if (el === pointedAt) return;
-    pointedAt = el;
-    paintSub();
+  function pointAt(target) {
+    const it = (target && about.get(target)) || null;
+    if (it === pointed) return;
+    pointed = it;
+    paintSay();
+    if (target && target.dataset.want) $("plan").dataset.only = target.dataset.want;
+    else delete $("plan").dataset.only;
     clearTimeout(showTimer);
-    if (!port || currentTabSiteId !== activeSite.id) return;
+    if (!port || !here()) return;
     // A short wait, so that crossing the popup doesn't set the page flickering.
-    showTimer = setTimeout(() => port && port.postMessage({ show: standsFor(el) }), el ? 180 : 60);
+    showTimer = setTimeout(() => port && port.postMessage({ show: it ? it.show() : null }), it ? 180 : 60);
   }
 
   // After a click the page should show what the switch really does now, not
@@ -285,973 +155,606 @@
     if (port) port.postMessage({ show: null });
   }
 
-  body.addEventListener("pointerover", (e) => pointAt(e.target.closest("[data-show]")));
-  body.addEventListener("pointerleave", () => pointAt(null));
-  body.addEventListener("focusin", (e) => {
-    if (e.target.matches(":focus-visible")) pointAt(e.target.closest("[data-show]"));
-  });
-  body.addEventListener("focusout", () => pointAt(null));
-
-  function paintSub() {
-    let text = "";
-    if (isPaused()) text = pauseSubText();
-    else if (pointedAt) text = explain(standsFor(pointedAt));
-    barSub.textContent = text || (liveHere() ? "Point at a button to see it on the page." : "Highlighted means hidden. Click to switch.");
-  }
-
-  function paintLive() {
-    for (const el of body.querySelectorAll("[data-show]")) {
-      const n = countOf(standsFor(el));
-      el.classList.toggle("absent", n === 0);
-      const badge = el.querySelector(".chip-n");
-      if (badge) badge.textContent = n > 1 ? String(n) : "";
-      const line = el.querySelector(".picked-where");
-      if (line) line.textContent = pickedWhere(line.dataset.added, n);
-    }
-    paintHeader();
-    paintSub();
-  }
-
-  const pickedWhere = (added, n) =>
-    n === null ? "Picked " + added : n ? n + " on this page" : "Not on this page";
-
-  function paintHeader() {
-    const here = liveHere();
-    if (isPaused()) setHeader(null, "Paused on " + activeSite.label);
-    else if (here && here.total) setHeader(here.total, (here.total === 1 ? "thing" : "things") + " hidden on this page");
-    else if (here) setHeader(null, "Nothing hidden on this page");
-    else setHeader(unplugHiddenCount(activeSite, settings), "switched on for " + activeSite.label);
-  }
-
-  /* ── Zones (LinkedIn) ────────────────────── */
-  //
-  // "That thing on the right" is how people describe what they want gone, so
-  // for LinkedIn the popup draws a rough wireframe of the page and clicking a
-  // region shows just that region's chips.
-
-  let zoneChoice = null; // {siteId: zoneId} once the user has picked one
-
-  function zoneSettings(site, zone) {
-    return site.settings.filter((x) => x.type !== "select" && zone.categories.includes(x.category));
-  }
-
-  // The middle column, not whichever zone is declared first - the feed is what
-  // nearly everyone opened the popup to deal with.
-  function defaultZoneId(site) {
-    const main = site.zones.find((z) => z.area === "main");
-    return (main || site.zones[0]).id;
-  }
-
-  function currentZone(site) {
-    const picked = zoneChoice && zoneChoice[site.id];
-    const id = picked && site.zones.some((z) => z.id === picked) ? picked : defaultZoneId(site);
-    return site.zones.find((z) => z.id === id) || site.zones[0];
-  }
-
-  function selectZone(site, zoneId) {
-    zoneChoice = Object.assign({}, zoneChoice, { [site.id]: zoneId });
-    browser.storage.local.set({ _zoneChoice: zoneChoice });
-    renderSite();
-    const btn = body.querySelector('.zone[data-zone="' + zoneId + '"]');
-    if (btn) btn.focus();
-  }
-
-  const ZONE_ROWS = [["top"], ["left", "main", "right"], ["below"]];
-
-  function paintZoneCount(btn, site, zone) {
-    const on = zoneSettings(site, zone).filter((x) => val(x.key)).length;
-    const num = btn.querySelector(".zone-n");
-    num.textContent = on ? String(on) : "";
-    btn.setAttribute("aria-label", zone.label + ", " + on + " hidden");
-  }
-
-  function buildZoneMap(site) {
-    const map = document.createElement("div");
-    map.className = "zonemap";
-    map.setAttribute("role", "group");
-    map.setAttribute("aria-label", "Page regions");
-    const selected = currentZone(site).id;
-
-    for (const areas of ZONE_ROWS) {
-      const zones = site.zones.filter((z) => areas.includes(z.area));
-      if (!zones.length) continue;
-
-      const row = document.createElement("div");
-      row.className = "zone-row" + (areas.length > 1 ? " zone-row-mid" : "");
-
-      for (const zone of zones) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "zone zone-" + zone.area + (zone.id === selected ? " sel" : "");
-        btn.dataset.zone = zone.id;
-        btn.setAttribute("aria-pressed", String(zone.id === selected));
-
-        const label = document.createElement("span");
-        label.className = "zone-label";
-        label.textContent = zone.label;
-        const num = document.createElement("span");
-        num.className = "zone-n";
-        btn.append(label, num);
-        paintZoneCount(btn, site, zone);
-
-        btn.addEventListener("click", () => selectZone(site, zone.id));
-        row.appendChild(btn);
-      }
-      map.appendChild(row);
-    }
-    return map;
-  }
-
-  /* ── Chips ──────────────────────────────────────────── */
-
-  // A chip is one <button>, or - when it carries a badge - a pill holding two
-  // buttons, so the badge is a keyboard stop of its own rather than a click
-  // target hidden inside another button.
-  function makeChip(label, on, opts) {
-    opts = opts || {};
-    const main = document.createElement("button");
-    main.type = "button";
-    main.setAttribute("aria-pressed", String(on));
-    const n = document.createElement("span");
-    n.className = "chip-n";
-    n.setAttribute("aria-hidden", "true"); // the line under the title says it in words
-    main.append(label, n);
-    const extra = opts.extraClass ? " " + opts.extraClass : "";
-
-    if (!opts.badge) {
-      main.className = "chip" + (on ? " on" : "") + extra;
-      main.dataset.show = JSON.stringify({ keys: opts.keys });
-      return { root: main, main: main, badge: null };
-    }
-
-    const root = document.createElement("span");
-    root.className = "chip has-badge" + (on ? " on" : "") + extra;
-    root.dataset.show = JSON.stringify({ keys: opts.keys });
-    main.className = "chip-main";
-    const badge = document.createElement("button");
-    badge.type = "button";
-    badge.className = "badge" + (opts.expander ? " expander" : "");
-    root.append(main, badge);
-    return { root: root, main: main, badge: badge };
-  }
-
-  function setChipState(chip, on) {
-    chip.root.classList.toggle("on", on);
-    chip.main.setAttribute("aria-pressed", String(on));
-  }
-
-  function buildSingle(site, s) {
-    const selKey = SELECT_ON[s.key];
-    const sel = selKey ? site.settings.find((x) => x.key === selKey) : null;
-    // Peeked at from the page ("Show the feed for 5 minutes"): still hidden
-    // as far as your settings go, just showing for now.
-    const peeking = !!val(s.key) && peekLeft(s.key) > 0;
-    const chip = makeChip(shortLabel(s), !!val(s.key), {
-      keys: [s.key],
-      badge: !!sel,
-      extraClass: (s.kind === "feature" ? "feature" : "") + (peeking ? " peeking" : ""),
+  for (const area of [$("main"), $("picked")]) {
+    const under = (e) => e.target.closest("button.part, .want, .chip, .pick");
+    area.addEventListener("pointerover", (e) => pointAt(under(e)));
+    area.addEventListener("pointerleave", () => pointAt(null));
+    area.addEventListener("focusin", (e) => {
+      if (e.target.matches(":focus-visible")) pointAt(under(e));
     });
-
-    chip.main.addEventListener("click", () => {
-      const on = !val(s.key);
-      // Switching it either way settles it, so a running peek is over.
-      if (peekLeft(s.key) > 0) {
-        delete peeks[s.key];
-        chip.root.classList.remove("peeking");
-        unplugSetPeek(s.key, 0).catch(saveFailed);
-      }
-      save({ [s.key]: on }).then(() => {
-        setChipState(chip, !!val(s.key));
-        refreshCounts();
-        stopShowing();
-      });
-    });
-
-    if (sel) {
-      // Cycles even while the filter is off, so the level can be set first.
-      const current = () => (sel.options.includes(val(selKey)) ? val(selKey) : sel.default);
-      const paint = () => {
-        chip.badge.textContent = current().toUpperCase();
-        chip.badge.setAttribute("aria-label", sel.label + ": " + current() + ". Click to change.");
-        chip.badge.title = sel.label + " — click for " + sel.options.join(" / ");
-      };
-      chip.badge.addEventListener("click", () => {
-        const opts = sel.options;
-        const next = opts[(opts.indexOf(current()) + 1) % opts.length];
-        save({ [selKey]: next }).then(paint);
-      });
-      paint();
-    }
-    return chip.root;
+    area.addEventListener("focusout", () => pointAt(null));
   }
 
-  function buildCompound(site, c) {
-    const total = c.keys.length;
-    const count = () => c.keys.filter((k) => val(k)).length;
-    const chip = makeChip(c.label, count() > 0, { keys: c.keys, badge: true, expander: true });
+  /* ── Drawing ──────────────────────────────────────────── */
 
-    const subWrap = document.createElement("div");
-    subWrap.className = "sub-chips";
-    subWrap.id = "sub-" + c.id;
-    subWrap.hidden = true;
-    chip.badge.setAttribute("aria-controls", subWrap.id);
-    chip.badge.setAttribute("aria-expanded", "false");
+  // Everything that depends on which site and which page.
+  function draw() {
+    pointed = null;
+    delete $("plan").dataset.only;
+    $("site-name").textContent = site.label;
+    drawPages();
+    drawPlan();
+    drawWants();
+    drawAlso();
+    drawPicked();
+    view(rules.length && !$("picked").hidden ? "picked" : "main");
+    paint();
+  }
 
-    function sync() {
-      const n = count();
-      setChipState(chip, n > 0);
-      chip.badge.textContent = n + "/" + total;
-      chip.badge.setAttribute("aria-label", n + " of " + total + " hidden. Choose which.");
-      chip.main.title = n === total ? "Show all " + total : "Hide all " + total;
-    }
-
-    const subs = {};
-    for (const key of c.keys) {
-      const s = site.settings.find((x) => x.key === key);
-      const sub = makeChip(shortLabel(s), !!val(key), { keys: [key], extraClass: "sub" });
-      sub.main.addEventListener("click", () => {
-        save({ [key]: !val(key) }).then(() => {
-          setChipState(sub, !!val(key));
-          sync();
-          refreshCounts();
-          stopShowing();
+  function drawPages() {
+    const { pages } = unplugPlans(site);
+    $("pages").hidden = pages.length < 2;
+    $("pages").replaceChildren(
+      ...pages.map((p) => {
+        const b = button("", p.label, () => {
+          page = p;
+          draw();
+          view("main");
+          $("pages").children[pages.indexOf(p)].focus();
         });
-      });
-      subs[key] = sub;
-      subWrap.appendChild(sub.root);
-    }
-
-    chip.badge.addEventListener("click", () => {
-      subWrap.hidden = !subWrap.hidden;
-      chip.badge.setAttribute("aria-expanded", String(!subWrap.hidden));
-    });
-
-    chip.main.addEventListener("click", () => {
-      const turnOn = c.keys.some((k) => !val(k));
-      const patch = {};
-      for (const k of c.keys) patch[k] = turnOn;
-      save(patch).then(() => {
-        for (const k of c.keys) setChipState(subs[k], !!val(k));
-        sync();
-        refreshCounts();
-        stopShowing();
-      });
-    });
-
-    sync();
-    return [chip.root, subWrap];
-  }
-
-  // Arrow keys move between every button in a group's chip area - additive,
-  // Tab still visits each one.
-  function onChipKeydown(ev) {
-    if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(ev.key)) return;
-    const chips = ev.currentTarget;
-    // Collapsed sub-chips aren't navigation targets - offsetParent is null
-    // inside a hidden ancestor.
-    const all = Array.from(chips.querySelectorAll("button.chip, .chip-main, .badge")).filter(
-      (b) => b.offsetParent !== null
+        b.setAttribute("aria-pressed", String(p === page));
+        return b;
+      })
     );
-    const i = all.indexOf(ev.target);
-    if (i === -1) return;
-    ev.preventDefault();
-    const dir = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : -1;
-    all[(i + dir + all.length) % all.length].focus();
   }
 
-  function groupHead(nameText) {
-    const head = document.createElement("div");
-    head.className = "group-head";
-    const name = document.createElement("h2");
-    name.className = "group-name";
-    name.textContent = nameText;
-    const count = document.createElement("span");
-    count.className = "group-count";
-    head.append(name, count);
-    return { head: head, count: count };
+  function drawPlan() {
+    parts = unplugPlanParts(site, page);
+    const plan = unplugLayPlan(parts, (part) => {
+      if (!part.key) return el("div", "", part.text);
+      const { key } = part;
+      const b = button("", part.text, () => flip([key], !isGone(key)));
+      b.dataset.key = key;
+      b.setAttribute("aria-label", "Hide " + part.name);
+      about.set(b, { say: () => explain(key), show: () => ({ keys: [key], as: part.wants }) });
+      return b;
+    });
+    $("plan").replaceChildren(plan);
   }
 
-  function buildGroup(site, group) {
-    const wrap = document.createElement("section");
-    wrap.className = "group";
-    const { head } = groupHead(group.name);
+  // Dragging across the plan does to every part on the way what a click on the
+  // first one would: one sweep down a sidebar clears it.
+  let sweep = null;
+  const partAt = (e) => e.target.closest("button.part:enabled");
 
-    const chips = document.createElement("div");
-    chips.className = "chips";
+  $("plan").addEventListener("pointerdown", (e) => {
+    const from = e.button === 0 ? partAt(e) : null;
+    sweep = from && { from, hide: !isGone(from.dataset.key), far: false };
+  });
+  $("plan").addEventListener("pointerover", (e) => {
+    const part = partAt(e);
+    if (!sweep || !part || !(e.buttons & 1) || (part === sweep.from && !sweep.far)) return;
+    const keys = [part, ...(sweep.far ? [] : [sweep.from])].map((b) => b.dataset.key);
+    sweep.far = true;
+    flip(keys.filter((key) => isGone(key) !== sweep.hide), sweep.hide);
+  });
+  // Letting go at the end of a sweep isn't a click. (Enter on a part is one
+  // without a pointer: detail 0.)
+  $("plan").addEventListener("click", (e) => {
+    if (e.detail && sweep && sweep.far) e.stopPropagation();
+  }, true);
 
-    // Everything in this group, with compound members folded into one entry.
-    const compounds = COMPOUND.filter((c) => c.siteId === site.id);
-    const folded = new Set(compounds.flatMap((c) => c.keys));
-    const members = site.settings.filter(
-      (s) => s.type !== "select" && group.categories.includes(s.category)
-    );
-
-    const entries = [];
-    for (const s of members) {
-      if (!folded.has(s.key)) entries.push({ kind: "single", setting: s, on: !!val(s.key) });
+  // What one switch does. The page's count goes first: if it says there are
+  // none here, pointing at it won't show anything.
+  function explain(key) {
+    const setting = site.settings.find((s) => s.key === key);
+    const n = countOf([key]);
+    const name = setting.short + (n > 1 ? ", " + n + " here." : n === 0 ? ", none here now." : ".");
+    if (settings[key] && peekLeft(key)) {
+      return [name, "Showing for " + Math.ceil(peekLeft(key) / 60000) + " more min, then hidden again."];
     }
-    for (const c of compounds) {
-      if (!members.some((s) => c.keys.includes(s.key))) continue;
-      entries.push({ kind: "compound", compound: c, on: c.keys.some((k) => val(k)) });
-    }
-
-    // Lit first - the state is the point, so what's gone reads as a block -
-    // then by fixed importance within each of those two clusters.
-    entries.sort((a, b) => Number(b.on) - Number(a.on) || orderOf(a) - orderOf(b));
-
-    for (const e of entries) {
-      if (e.kind === "compound") chips.append(...buildCompound(site, e.compound));
-      else chips.appendChild(buildSingle(site, e.setting));
-    }
-    chips.addEventListener("keydown", onChipKeydown);
-
-    wrap.append(head, chips);
-    wrap.dataset.keys = JSON.stringify(members.map((s) => s.key));
-    return wrap;
+    return [name, setting.hint || (isGone(key) ? "Click to bring back." : "Click to hide.")];
   }
 
-  function refreshCounts() {
-    for (const wrap of body.querySelectorAll(".group[data-keys]")) {
-      const keys = JSON.parse(wrap.dataset.keys);
-      const on = keys.filter((k) => val(k)).length;
-      wrap.querySelector(".group-count").textContent = on + " of " + keys.length + " hidden";
-    }
-    if (activeSite.zones) {
-      for (const btn of body.querySelectorAll(".zone[data-zone]")) {
-        const zone = activeSite.zones.find((z) => z.id === btn.dataset.zone);
-        if (zone) paintZoneCount(btn, activeSite, zone);
+  // Arrow keys go to the nearest part that way, as on a map: one that's
+  // straight ahead if there is one, else the least far off to a side.
+  $("plan").addEventListener("keydown", (e) => {
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!way || !e.target.matches("button.part")) return;
+    e.preventDefault();
+    const from = e.target.getBoundingClientRect();
+    const apart = (a1, a2, b1, b2) => Math.max(0, b1 - a2, a1 - b2);
+    let next = null;
+    let least = [Infinity, Infinity];
+    for (const b of $("plan").querySelectorAll("button.part:not([hidden])")) {
+      const to = b.getBoundingClientRect();
+      const x = to.left + to.width / 2 - from.left - from.width / 2;
+      const y = to.top + to.height / 2 - from.top - from.height / 2;
+      const ahead = x * way[0] + y * way[1];
+      const aside = way[0] ? apart(from.top, from.bottom, to.top, to.bottom) : apart(from.left, from.right, to.left, to.right);
+      const far = ahead + Math.abs(way[0] ? y : x) / 10;
+      if (ahead > 1 && (aside < least[0] || (aside === least[0] && far < least[1]))) {
+        next = b;
+        least = [aside, far];
       }
     }
-    paintLevels();
-    paintLive();
-    paintPause();
+    if (next) next.focus();
+  });
+
+  /* ── The three big switches ───────────────────────────── */
+
+  // Their switches on this plan, except what a hidden part took along.
+  const after = (want) => [...new Set(parts.filter((p) => p.wants === want && !isCovered(p)).map((p) => p.key))];
+
+  // What each took off, so that pressing it again gives back that and no more.
+  const taken = new Map();
+
+  function pressWant(want) {
+    const id = [site.id, page.id, want].join();
+    const keys = after(want);
+    const showing = keys.filter((key) => !isGone(key));
+    if (showing.length) {
+      taken.set(id, showing);
+      flip(showing, true);
+      return;
+    }
+    const took = (taken.get(id) || []).filter(isGone);
+    taken.delete(id);
+    flip(took.length ? took : keys, false);
   }
 
-  /* ── Pause ───────────────────────────────────────────── */
-  //
-  // Everything on the site shows for a while, then goes back by itself -
-  // the content script keeps its own timer, so closing the popup (or the
-  // browser) doesn't matter. Nothing about your settings changes.
-
-  function timeLeft(ms) {
-    const total = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(total / 3600);
-    const m = Math.floor((total % 3600) / 60);
-    const sec = total % 60;
-    return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0") : m + ":" + String(sec).padStart(2, "0");
+  function drawWants() {
+    $("wants").replaceChildren(
+      ...UNPLUG_WANTS.filter((want) => parts.some((p) => p.wants === want)).map((want) => {
+        const b = button("want " + want, "", () => pressWant(want));
+        b.dataset.want = want;
+        b.setAttribute("aria-label", "Hide what wants your " + want);
+        b.append(el("span", "", want), el("b"));
+        about.set(b, { say: () => explainWant(want), show: () => ({ keys: after(want), as: want }) });
+        return b;
+      })
+    );
   }
 
-  function clockTime(ts) {
-    return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  function standing(want) {
+    const showing = after(want).filter((key) => !isGone(key));
+    return { showing, present: showing.filter((key) => !isAbsent(key)).length };
   }
 
-  function pauseSubText() {
-    const p = pauseInfo();
-    return p.until
-      ? "Everything's showing until " + clockTime(p.until) + ", then it's tidied away again."
-      : "Everything's showing until you resume.";
+  function explainWant(want) {
+    const { showing, present } = standing(want);
+    const where = onThisPage() ? " here" : "";
+    if (present) return ["", `${present} ${present === 1 ? "part" : "parts"}${where} ${present === 1 ? "wants" : "want"} your ${want}. Click to hide ${present === 1 ? "it" : "them all"}.`];
+    if (showing.length) return ["", `Nothing here wants your ${want} right now. Click to keep it that way.`];
+    return ["", `Nothing${where} wants your ${want} any more. Click to bring back what did.`];
   }
 
-  function paintPause() {
-    const p = pauseInfo();
-    pauseWrap.classList.toggle("active", p.paused);
-    pauseLabel.textContent = p.paused ? "Resume now" : "Pause on " + activeSite.label;
-    pauseLeft.textContent = p.until ? timeLeft(p.until - Date.now()) + " left" : "";
-    pauseBtn.setAttribute("aria-expanded", String(!p.paused && !pauseMenu.hidden));
-    if (p.paused) pauseMenu.hidden = true;
+  /* ── Switches that aren't about a place ───────────────── */
+
+  function drawAlso() {
+    $("also").replaceChildren(
+      ...unplugPlans(site).also.map((key) => {
+        const setting = site.settings.find((s) => s.key === key);
+        const chip = el("span", "chip");
+        chip.dataset.key = key;
+        chip.appendChild(button("switch", setting.short, () => flip([key], !settings[key])));
+        // The clickbait filter comes with how strict it is.
+        const strict = site.settings.find((s) => s.parent === key);
+        if (strict) {
+          chip.appendChild(
+            button("strict", "", () => {
+              const { options } = strict;
+              save({ [strict.key]: options[(options.indexOf(settings[strict.key]) + 1) % options.length] });
+            })
+          ).dataset.key = strict.key;
+        }
+        about.set(chip, { say: () => explain(key), show: () => ({ keys: [key] }) });
+        return chip;
+      })
+    );
   }
 
-  // While a timed pause runs, the countdown ticks; when it ends, the popup
-  // catches up with the page.
-  let pauseTimer = null;
-  function startPauseClock() {
-    clearInterval(pauseTimer);
-    pauseTimer = null;
-    if (!pauseInfo().until) return;
-    pauseTimer = setInterval(() => {
-      if (isPaused()) {
-        paintPause();
-        paintSub();
-      } else {
-        clearInterval(pauseTimer);
-        pauseTimer = null;
-        renderSite();
+  /* ── Painting: everything that changes with the settings ─ */
+
+  let nextTimer = null;
+
+  function paint() {
+    const pause = pauseInfo();
+    document.body.classList.toggle("paused", pause.paused);
+
+    for (const b of $("plan").querySelectorAll("button.part")) {
+      const { key } = b.dataset;
+      b.classList.toggle("gone", isGone(key));
+      b.classList.toggle("pale", isAbsent(key));
+      b.setAttribute("aria-pressed", String(isGone(key)));
+      b.disabled = pause.paused;
+    }
+    parts.forEach((part, i) => ($("plan").firstChild.children[i].hidden = isCovered(part)));
+
+    for (const b of $("wants").children) {
+      const { showing, present } = standing(b.dataset.want);
+      b.classList.toggle("gone", !showing.length);
+      b.classList.toggle("pale", showing.length > 0 && !present);
+      b.setAttribute("aria-pressed", String(!showing.length));
+      b.lastChild.textContent = present || "";
+      b.disabled = pause.paused;
+    }
+
+    for (const chip of $("also").children) {
+      const on = !!settings[chip.dataset.key];
+      const strict = chip.querySelector(".strict");
+      chip.classList.toggle("on", on);
+      chip.firstChild.setAttribute("aria-pressed", String(on));
+      if (strict) {
+        strict.hidden = !on;
+        strict.textContent = settings[strict.dataset.key];
+        strict.setAttribute("aria-label", "How strict: " + settings[strict.dataset.key] + ". Click to change.");
       }
-    }, 1000);
+      for (const b of chip.children) b.disabled = pause.paused;
+    }
+
+    const level = unplugLevelOf(site, settings);
+    $("level").textContent = level ? UNPLUG_LEVELS.find((l) => l.id === level).label : "Yours";
+
+    paintAsk();
+    paintSay();
+    paintPicked();
+    paintFoot();
+    paintNotice();
+
+    // A pause or a peek ends by itself. The page keeps its own time.
+    clearTimeout(nextTimer);
+    const { nextChange } = unplugOverrides(site, pauseValue, peeks, Date.now());
+    if (nextChange) nextTimer = setTimeout(paint, Math.min(nextChange - Date.now() + 50, 2 ** 31 - 1));
   }
 
+  const clockTime = (time) => new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+  function paintAsk() {
+    const pause = pauseInfo();
+    const who = onThisPage() ? "This page" : site.label;
+    const something = [...$("wants").children].some((b) => standing(b.dataset.want).present);
+    $("ask").textContent = pause.paused
+      ? "Paused" + (pause.until ? " until " + clockTime(pause.until) : "") + ". Everything is showing."
+      : something
+        ? who + " wants your"
+        : who + " wants nothing from you.";
+  }
+
+  function paintSay() {
+    const [name, text] = pointed && !pauseInfo().paused ? pointed.say() : ["", idle()];
+    $("say").replaceChildren(...(name ? [el("b", "", name), " "] : []), text);
+  }
+
+  function idle() {
+    if (pauseInfo().paused) return pauseInfo().until ? "What you've hidden goes away again by itself then." : "What you've hidden stays on show until you resume.";
+    const total = live && here() ? live.total : 0;
+    const count = total ? total + (total === 1 ? " thing is" : " things are") + " hidden on this page. " : "";
+    return count + "Click a part to hide it, or drag across several. Click an outline to bring it back.";
+  }
+
+  /* ── Things you picked ────────────────────────────────── */
+
+  let rows = [];
+
+  function drawPicked() {
+    const list = el("ul");
+    rows = rules.map((rule) => {
+      const row = unplugPickedRow(site, rule, {
+        done(how) {
+          stopShowing();
+          if (how === "removed") {
+            rules = rules.filter((r) => r !== rule);
+            toast("Removed. It's back on the page.");
+            draw();
+          } else paint();
+        },
+        failed: saveFailed,
+      });
+      about.set(row.root, { say: () => ["", ""], show: () => ({ rule: rule.id }) });
+      list.appendChild(row.root);
+      return { rule, paint: row.paint };
+    });
+    const head = el("header");
+    const title = el("h2", "", "Things you picked on " + site.label);
+    title.id = "picked-title";
+    head.append(title, button("", "Back", () => {
+      view("main");
+      $("picked-open").focus();
+    }));
+    $("picked").replaceChildren(head, list);
+  }
+
+  function paintPicked() {
+    for (const row of rows) row.paint(live && here() ? live.rules[row.rule.id] ?? null : null);
+  }
+
+  $("picked-open").addEventListener("click", () => {
+    const open = $("picked").hidden;
+    view(open ? "picked" : "main");
+    if (open) $("picked").querySelector("header button").focus();
+  });
+
+  /* ── The site's name opens a menu ─────────────────────── */
+
+  function drawMenu() {
+    const level = unplugLevelOf(site, settings);
+    const levels = el("div", "levels");
+    const yours = { id: "yours", label: "Yours", text: "The mix you put together. It's kept while you try the others." };
+    for (const l of UNPLUG_LEVELS.concat(mix || !level ? yours : [])) {
+      const b = button("", "", () => pickLevel(l.id));
+      b.dataset.level = l.id;
+      b.setAttribute("aria-pressed", String(l.id === (level || "yours")));
+      b.append(el("b", "", l.label), el("span", "", l.text));
+      levels.appendChild(b);
+    }
+    const others = el("div", "others");
+    others.append(
+      el("h2", "", "Other sites"),
+      ...UNPLUG_SITES.filter((s) => s !== site).map((s) => {
+        const b = button("", s.label, () => openSite(s).then(() => $("site").focus()));
+        b.dataset.site = s.id;
+        return b;
+      })
+    );
+    $("menu").replaceChildren(
+      el("h2", "", "How much to hide on " + site.label),
+      levels,
+      others,
+      button("settings", "All settings and backup", openSettings)
+    );
+  }
+
+  function openMenu(open) {
+    if (open) drawMenu();
+    $("menu").hidden = !open;
+    $("site").setAttribute("aria-expanded", String(open));
+  }
+
+  $("site").addEventListener("click", () => openMenu($("menu").hidden));
+  document.addEventListener("pointerdown", (e) => {
+    if (!$("menu").hidden && !e.target.closest("#menu, #site")) openMenu(false);
+  });
+  // Escape closes what's open in the popup before it closes the popup.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const opener = !$("menu").hidden ? $("site") : !$("pause-for").hidden ? $("pause") : null;
+    if (!opener) return;
+    e.preventDefault();
+    openMenu(false);
+    askHowLong(false);
+    opener.focus();
+  });
+
+  function pickLevel(level) {
+    const wasYours = !unplugLevelOf(site, settings);
+    openMenu(false);
+    $("site").focus();
+    unplugSetLevel(site, level)
+      .then(load)
+      .then((current) => {
+        if (!current) return;
+        draw();
+        if (wasYours && level !== "yours") toast("Your own mix is kept under Yours.");
+      })
+      .catch(saveFailed);
+  }
+
+  // Backup and restore live there too: Firefox closes a popup the moment a
+  // file picker opens, so a restore button in here could never work.
+  function openSettings() {
+    browser.runtime.openOptionsPage().then(
+      () => window.close(),
+      () => toast("Couldn't open the settings page.")
+    );
+  }
+
+  /* ── The bottom row ───────────────────────────────────── */
+
+  function paintFoot() {
+    const { paused } = pauseInfo();
+    $("pause").textContent = paused ? "Resume" : "Pause";
+    $("picked-open").hidden = !rules.length;
+    $("picked-open").textContent = rules.length + " picked";
+    const instead = !here() ? "Open " + site.label + " to point" : tab.running === false ? "Reload the tab to point" : "";
+    $("point").disabled = !!instead;
+    $("point").textContent = instead || "Point at something else";
+  }
+
+  $("point").addEventListener("click", () => {
+    tellTab({ type: "unplug:enter-pick-mode" }).then((res) => {
+      if (res && res.ok) window.close();
+      else toast("Couldn't start. Reload the page and try again.");
+    });
+  });
+
+  // Everything on the site shows for a while, then goes back by itself. The
+  // content script keeps its own timer, so closing the popup (or the browser)
+  // doesn't matter, and none of your settings change.
   function setPause(minutes) {
-    const site = activeSite;
-    return unplugSetPause(site, minutes).then((value) => {
-      if (site !== activeSite) return;
+    const paused = site;
+    askHowLong(false);
+    return unplugSetPause(paused, minutes).then((value) => {
+      if (paused !== site) return;
       pauseValue = value;
-      renderSite();
-      if (minutes === 0) showToast(site.label + " is tidy again");
-      else if (minutes === null) showToast("Paused — everything on " + site.label + " is showing");
-      else showToast("Paused for " + (minutes >= 60 ? minutes / 60 + " hour" : minutes + " min"));
+      paint();
+      $("pause").focus();
     }, saveFailed);
   }
 
-  pauseBtn.addEventListener("click", () => {
-    if (isPaused()) {
+  function askHowLong(open) {
+    $("pause-for").hidden = !open;
+    $("pause").setAttribute("aria-expanded", String(open));
+  }
+
+  $("pause").addEventListener("click", () => {
+    if (pauseInfo().paused) {
       setPause(0);
       return;
     }
-    pauseMenu.hidden = !pauseMenu.hidden;
-    paintPause();
-    if (!pauseMenu.hidden) pauseMenu.querySelector("button").focus();
+    askHowLong(true);
+    $("pause-for").querySelector("button").focus();
+  });
+  for (const b of $("pause-for").querySelectorAll("[data-minutes]")) {
+    b.addEventListener("click", () => setPause(b.dataset.minutes ? Number(b.dataset.minutes) : null));
+  }
+  $("pause-close").addEventListener("click", () => {
+    askHowLong(false);
+    $("pause").focus();
   });
 
-  for (const btn of pauseMenu.querySelectorAll("button")) {
-    btn.addEventListener("click", () => {
-      pauseMenu.hidden = true;
-      setPause(btn.dataset.minutes ? Number(btn.dataset.minutes) : null).then(() => pauseBtn.focus());
-    });
-  }
+  /* ── Something's wrong in the tab ─────────────────────── */
 
-  pauseMenu.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") {
-      ev.stopPropagation();
-      pauseMenu.hidden = true;
-      paintPause();
-      pauseBtn.focus();
-    }
-  });
-
-  /* ── Things you picked (element picker rules) ──────── */
-
-  // Old rules were labeled "tag — \"text\"" (developer output leaking into
-  // the UI) - unwrap that for display without touching stored data.
-  function cleanLegacyLabel(label) {
-    const m = /^[\w-]+ — "(.*)"$/.exec(label || "");
-    return m ? m[1] : label;
-  }
-
-  function displayLabel(rule) {
-    return rule.customLabel || cleanLegacyLabel(rule.label) || rule.selector;
-  }
-
-  const patchRule = (siteId, ruleId, patch) =>
-    unplugChangeRules(siteId, (list) => list.map((r) => (r && r.id === ruleId ? Object.assign({}, r, patch) : r)));
-
-  const removeRule = (siteId, ruleId) =>
-    unplugChangeRules(siteId, (list) => list.filter((r) => !r || r.id !== ruleId));
-
-  let customToken = 0;
-
-  function renderCustomHides() {
-    const token = ++customToken;
-    const site = activeSite;
-    return browser.storage.local.get({ _customHides: {}, _seenCustomIds: [] }).then((data) => {
-      // A newer render (site switch, removal) has started since - drop this one.
-      if (token !== customToken || site !== activeSite) return;
-
-      const all = unplugIsPlainObject(data._customHides) ? data._customHides : {};
-      const rules = unplugSanitizeRules(all[site.id]);
-      const seen = new Set(Array.isArray(data._seenCustomIds) ? data._seenCustomIds : []);
-
-      const section = buildCustomSection(site, rules, seen);
-      const old = body.querySelector("#custom-section");
-      if (old) old.replaceWith(section);
-      else body.appendChild(section);
-      paintLive();
-
-      // Remember which rules have been shown, so "just added" pulses once.
-      // Kept to ids that still exist on some site, so it can't grow forever.
-      const existing = new Set();
-      for (const list of Object.values(all)) {
-        if (Array.isArray(list)) for (const r of list) if (r && r.id) existing.add(r.id);
-      }
-      const next = new Set([...seen].filter((id) => existing.has(id)));
-      for (const r of rules) next.add(r.id);
-      const changed = next.size !== seen.size || [...next].some((id) => !seen.has(id));
-      if (changed) browser.storage.local.set({ _seenCustomIds: [...next] });
-    });
-  }
-
-  function buildCustomSection(site, rules, seen) {
-    const wrap = document.createElement("section");
-    wrap.className = "group";
-    wrap.id = "custom-section";
-    wrap.inert = isPaused();
-    const { head, count } = groupHead("Things you picked");
-    count.textContent = rules.length ? String(rules.length) : "";
-    wrap.appendChild(head);
-
-    if (!rules.length) {
-      const empty = document.createElement("p");
-      empty.className = "empty";
-      empty.textContent =
-        "Nothing yet. Point at anything on the page and it joins this list — hidden " +
-        "across all of " + site.label + ", not just where you picked it.";
-      wrap.appendChild(empty);
-      return wrap;
-    }
-
-    const list = document.createElement("div");
-    list.className = "picked-list";
-    for (const rule of rules) list.appendChild(buildRuleRow(site, rule, seen));
-    wrap.appendChild(list);
-    return wrap;
-  }
-
-  function buildRuleRow(site, rule, seen) {
-    const enabled = rule.enabled !== false;
-    const row = document.createElement("div");
-    row.className = "picked-row" + (enabled ? "" : " off") + (rule.tier >= 3 ? " unstable" : "");
-    row.dataset.show = JSON.stringify({ rule: rule.id });
-    if (!seen.has(rule.id)) row.classList.add("just-added");
-
-    const main = document.createElement("div");
-    main.className = "picked-main";
-
-    const labelBtn = document.createElement("button");
-    labelBtn.type = "button";
-    labelBtn.className = "picked-label";
-    labelBtn.textContent = displayLabel(rule);
-    labelBtn.title = "Click to rename";
-    labelBtn.addEventListener("click", () => startRename(site, main, labelBtn, rule));
-    main.appendChild(labelBtn);
-
-    // The selector is there for anyone who wants it, on hover.
-    const where = document.createElement("span");
-    where.className = "picked-where";
-    where.dataset.added = new Date(rule.createdAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
-    where.title = rule.selector + (rule.tier >= 3 ? " (may stop working when " + site.label + " changes)" : "");
-    main.appendChild(where);
-    row.appendChild(main);
-
-    const controls = document.createElement("div");
-    controls.className = "picked-controls";
-
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "picked-icon-btn";
-    editBtn.textContent = "✎";
-    editBtn.title = "Rename";
-    editBtn.setAttribute("aria-label", "Rename " + displayLabel(rule));
-    editBtn.addEventListener("click", () => startRename(site, main, labelBtn, rule));
-    controls.appendChild(editBtn);
-
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    const paintToggle = (on) => {
-      toggle.className = "picked-switch" + (on ? " on" : "");
-      toggle.setAttribute("aria-pressed", String(on));
-      toggle.title = on ? "Pause (keeps the rule, stops hiding it)" : "Resume hiding";
-      toggle.setAttribute("aria-label", (on ? "Pause " : "Resume ") + displayLabel(rule));
-      row.classList.toggle("off", !on);
-    };
-    paintToggle(enabled);
-    toggle.addEventListener("click", () => {
-      const next = !toggle.classList.contains("on");
-      patchRule(site.id, rule.id, { enabled: next }).then(() => {
-        rule.enabled = next;
-        paintToggle(next);
-        stopShowing();
-      }, saveFailed);
-    });
-    controls.appendChild(toggle);
-
-    const removeBtn = document.createElement("button");
-    removeBtn.type = "button";
-    removeBtn.className = "picked-icon-btn";
-    removeBtn.textContent = "×";
-    removeBtn.title = "Remove";
-    removeBtn.setAttribute("aria-label", "Remove " + displayLabel(rule));
-    removeBtn.addEventListener("click", () => {
-      removeRule(site.id, rule.id).then(() => {
-        stopShowing();
-        renderCustomHides();
-        showToast("Removed — it's back on the page");
-      }, saveFailed);
-    });
-    controls.appendChild(removeBtn);
-
-    row.appendChild(controls);
-    return row;
-  }
-
-  function startRename(site, main, labelBtn, rule) {
-    if (!labelBtn.isConnected) return;
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "picked-input";
-    input.maxLength = 200;
-    input.value = displayLabel(rule);
-    input.setAttribute("aria-label", "New name");
-    main.replaceChild(input, labelBtn);
-    input.focus();
-    input.select();
-
-    let done = false;
-    function finish(commit) {
-      if (done) return;
-      done = true;
-      const value = input.value.trim();
-      if (commit && value && value !== displayLabel(rule)) {
-        patchRule(site.id, rule.id, { customLabel: value }).then(() => {
-          rule.customLabel = value;
-          labelBtn.textContent = value;
-        }, saveFailed);
-      }
-      if (input.isConnected) main.replaceChild(labelBtn, input);
-      labelBtn.focus();
-    }
-
-    input.addEventListener("blur", () => finish(true));
-    input.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") { ev.preventDefault(); finish(true); }
-      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); }
-    });
-  }
-
-  /* ── Site tabs ──────────────────────────────────────── */
-
-  function renderSiteSwitch() {
-    siteSwitch.hidden = false;
-    siteSwitch.textContent = "";
-    for (const site of SITES) {
-      const active = site === activeSite;
-      const tab = document.createElement("button");
-      tab.type = "button";
-      tab.className = "site-tab" + (active ? " active" : "") + (site.id === currentTabSiteId ? " here" : "");
-      tab.dataset.site = site.id;
-      tab.setAttribute("role", "tab");
-      tab.setAttribute("aria-selected", String(active));
-      tab.tabIndex = active ? 0 : -1;
-      if (site.id === currentTabSiteId) tab.title = "The site in your current tab";
-      const dot = document.createElement("span");
-      dot.className = "site-dot";
-      dot.setAttribute("aria-hidden", "true");
-      tab.append(dot, document.createTextNode(site.label));
-      tab.addEventListener("click", () => {
-        if (site !== activeSite) switchSite(site);
-      });
-      siteSwitch.appendChild(tab);
-    }
-  }
-
-  // Tabs pattern: arrows move between sites (and switch to them), Tab leaves.
-  siteSwitch.addEventListener("keydown", (ev) => {
-    const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
-    if (!keys.includes(ev.key)) return;
-    const i = SITES.indexOf(activeSite);
-    let j = i;
-    if (ev.key === "Home") j = 0;
-    else if (ev.key === "End") j = SITES.length - 1;
-    else j = (i + (ev.key === "ArrowRight" ? 1 : -1) + SITES.length) % SITES.length;
-    ev.preventDefault();
-    const site = SITES[j];
-    switchSite(site).then(() => {
-      const tab = siteSwitch.querySelector('[data-site="' + site.id + '"]');
-      if (tab) tab.focus();
-    });
-  });
-
-  /* ── Views ──────────────────────────────────────────── */
-
-  function renderSite() {
-    body.textContent = "";
-    renderSiteSwitch();
-    pauseWrap.hidden = false;
-
-    const paused = isPaused();
-    pointedAt = null;
-    body.setAttribute("role", "tabpanel");
-    body.setAttribute("aria-label", activeSite.label + " settings");
-    renderNotice();
-
-    levelButtons = unplugLevelButtons(activeSite, pickLevel);
-    body.appendChild(levelButtons.root);
-
-    if (activeSite.zones) {
-      // One region at a time, chosen from the map. buildGroup is reused as-is
-      // by handing it a zone shaped like a group.
-      body.appendChild(buildZoneMap(activeSite));
-      const zone = currentZone(activeSite);
-      body.appendChild(buildGroup(activeSite, { name: zone.label, categories: zone.categories }));
-    } else {
-      for (const group of activeSite.groups) body.appendChild(buildGroup(activeSite, group));
-    }
-    // Nothing you change here would show while everything's showing.
-    for (const el of body.querySelectorAll(".levels, .zonemap, .group")) el.inert = paused;
-
-    if (activeSite.note) {
-      const note = document.createElement("p");
-      note.className = "note";
-      note.textContent = activeSite.note;
-      body.appendChild(note);
-    }
-
-    refreshCounts();
-    renderCustomHides();
-    updatePickBtn();
-    startPauseClock();
-  }
-
-  // Problems with the tab itself go above everything else: Unplug not
-  // running there yet (the page was open before it was installed or
-  // updated), or another copy of Unplug running there too.
-  function renderNotice() {
-    const old = document.getElementById("notice");
-    if (old) old.remove();
-    if (!tabStatus || currentTabSiteId !== activeSite.id) return;
-
+  // Unplug isn't running there yet (the page was open before it was installed
+  // or updated), or another copy of it is running there too.
+  function paintNotice() {
     let text = "";
-    let action = null;
-    if (!tabStatus.running) {
-      text = "Unplug isn't running in this tab yet — the page was open before Unplug was installed or updated.";
-      action = { label: "Reload tab", run: reloadTab };
-    } else if (tabStatus.otherCopy) {
-      text =
-        "Another copy of Unplug is running in this tab, and the two overwrite each other — " +
-        "so switching something here may seem to do nothing. Turn one of them off on your " +
-        "browser's extensions page.";
+    let reload = false;
+    if (here() && tab.running === false) {
+      text = "Unplug isn't running in this tab yet. The page was open before Unplug was installed or updated.";
+      reload = true;
+    } else if (here() && tab.otherCopy) {
+      text = "Another copy of Unplug is running in this tab, and the two overwrite each other. So what you change here may seem to do nothing. Turn one of them off on your browser's extensions page.";
     }
-    if (!text) return;
-
-    const box = document.createElement("div");
-    box.id = "notice";
-    box.className = "notice";
-    box.setAttribute("role", "alert");
-    const p = document.createElement("p");
-    p.textContent = text;
-    box.appendChild(p);
-    if (action) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "notice-btn";
-      btn.textContent = action.label;
-      btn.addEventListener("click", action.run);
-      box.appendChild(btn);
-    }
-    body.prepend(box);
+    $("ask").hidden = $("wants").hidden = !!text;
+    if (!text) $("notice").hidden = true;
+    if (!text || (!$("notice").hidden && $("notice").firstChild.textContent === text)) return;
+    $("notice").replaceChildren(el("p", "", text), ...(reload ? [button("", "Reload tab", reloadTab)] : []));
+    $("notice").hidden = false;
   }
 
   function reloadTab() {
-    browser.tabs
-      .query({ active: true, currentWindow: true })
-      .then((tabs) => tabs.length && browser.tabs.reload(tabs[0].id))
-      .then(() => window.close())
-      .catch(() => showToast("Couldn't reload the tab — try reloading it yourself"));
-  }
-
-  // A host on a supported site's domain that Unplug doesn't run on - old
-  // Reddit, YouTube Music - deserves a specific explanation, not "nothing to do".
-  function relatedSite(host) {
-    if (!host) return null;
-    return (
-      SITES.find((s) =>
-        s.hosts.some((h) => {
-          const base = h.replace(/^(www|m|mobile|new|sh)\./, "");
-          return host === base || host.endsWith("." + base);
-        })
-      ) || null
+    browser.tabs.reload(tab.id).then(
+      () => window.close(),
+      () => toast("Couldn't reload the tab. Try reloading it yourself.")
     );
   }
 
-  function renderUnsupported(tab) {
-    customToken++; // cancel any custom-hides render still in flight
-    body.textContent = "";
-    levelButtons = null;
-    body.removeAttribute("role");
-    body.removeAttribute("aria-label");
-    siteSwitch.hidden = true;
-    pauseWrap.hidden = true; // pauses one site, and on this page there isn't one
-    clearInterval(pauseTimer);
-    setHeader(null, "Unplug");
-    barSub.textContent = "Nothing to do on " + tab.host;
+  /* ── On any other page ────────────────────────────────── */
 
-    const p = document.createElement("p");
-    p.className = "note lead";
-    if (tab.related && tab.host === "old.reddit.com") {
-      p.textContent =
-        "Old Reddit has its own layout, which Unplug doesn't support. It works on www.reddit.com.";
-    } else if (tab.related) {
-      p.textContent =
-        "Unplug doesn't run on " + tab.host + " — only on " + tab.related.hosts[0] + ".";
-    } else {
-      p.textContent =
-        "Unplug only touches " + siteListText("and") +
-        ". Open one of them and this fills up with what it's hiding.";
-    }
-
-    const sites = document.createElement("div");
-    sites.className = "sites";
-    for (const site of SITES) {
-      const data = overview[site.id];
-      const disabled = unplugPauseInfo(data.pause, Date.now()).paused;
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "site-row";
-      row.dataset.site = site.id;
-      const dot = document.createElement("span");
-      dot.className = "site-dot";
-      dot.setAttribute("aria-hidden", "true");
-      const count = document.createElement("span");
-      count.className = "site-row-n";
-      count.textContent = disabled ? "Paused" : unplugHiddenCount(site, data.values) + " hidden";
-      row.append(dot, document.createTextNode(site.label), count);
-      row.title = "See " + site.label + " settings";
-      row.addEventListener("click", () => switchSite(site));
-      sites.appendChild(row);
-    }
-
-    body.append(p, sites);
-    pickBtn.disabled = true;
-    pickLabel.textContent = "Open " + siteListText("or") + " to pick";
-  }
-
-  /* ── Site switching ─────────────────────────────────── */
-
-  // Every site's settings and pause, for the overview shown on other pages.
-  let overview = {};
-
-  function loadSite(site) {
-    return Promise.all([unplugLoadSite(site), browser.storage.local.get({ _zoneChoice: null, [UNPLUG_MIXES_KEY]: {} })]).then(
-      ([data, extra]) => {
-        zoneChoice = unplugIsPlainObject(extra._zoneChoice) ? extra._zoneChoice : null;
-        mix = unplugCleanMix(site, extra[UNPLUG_MIXES_KEY]);
-        settings = data.values;
-        pauseValue = data.pause;
-        peeks = data.peeks;
-      }
-    );
-  }
-
-  let switchToken = 0;
-
-  function switchSite(site) {
-    const token = ++switchToken;
-    activeSite = site;
-    return loadSite(site).then(() => {
-      // Fast clicks across tabs: only the last one renders.
-      if (token === switchToken) renderSite();
-    }, cantRead);
+  function drawElsewhere(all) {
+    const names = UNPLUG_SITES.map((s) => s.label);
+    const list = names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+    const text =
+      tab.host === "old.reddit.com"
+        ? "Old Reddit has its own layout, which Unplug doesn't know. It works on www.reddit.com."
+        : tab.related
+          ? "Unplug doesn't run on " + tab.host + ", only on " + tab.related.hosts[0] + "."
+          : "Nothing to hide on " + tab.host + ". Unplug only touches " + list + ".";
+    const sites = el("div", "sites");
+    UNPLUG_SITES.forEach((s, i) => {
+      const { values, pause } = all[i];
+      const paused = unplugPauseInfo(pause, Date.now()).paused;
+      const b = button("", "", () => openSite(s));
+      b.dataset.site = s.id;
+      const name = el("span", "", s.label);
+      name.appendChild(el("i", "", paused ? "Paused" : unplugHiddenCount(s, values) + " hidden"));
+      b.append(unplugPicture(s, unplugPlans(s).pages[0], paused ? {} : values), name);
+      sites.appendChild(b);
+    });
+    $("elsewhere").replaceChildren(el("p", "", text), sites, button("settings", "All settings and backup", openSettings));
+    view("elsewhere");
   }
 
   // Without them there's nothing to show, and nothing that would be safe to
   // change. The pages themselves go by the defaults then.
   function cantRead(e) {
     console.error("Unplug couldn't read your settings.", e);
-    body.textContent = "";
-    pauseWrap.hidden = true;
-    pickBtn.disabled = true;
-    setHeader(null, "Can't read your settings");
-    barSub.textContent = "Your browser didn't hand them over. Try restarting it.";
+    $("elsewhere").replaceChildren(el("p", "", "Can't read your settings. Your browser didn't hand them over. Try restarting it."));
+    view("elsewhere");
   }
 
-  /* ── Picker ─────────────────────────────────────────── */
+  /* ── Getting around ───────────────────────────────────── */
 
-  function sendToActiveTab(message) {
-    if (currentTabId === null) return Promise.resolve(undefined);
-    return browser.tabs.sendMessage(currentTabId, message).catch(() => undefined);
+  function view(which) {
+    for (const id of ["main", "picked", "elsewhere"]) $(id).hidden = id !== which;
+    $("foot").hidden = $("site").disabled = which === "elsewhere";
+    $("picked-open").setAttribute("aria-expanded", String(which === "picked"));
   }
 
-  function updatePickBtn() {
-    let instead = "";
-    if (currentTabSiteId !== activeSite.id) instead = "Switch to your " + activeSite.label + " tab to pick";
-    else if (tabStatus && !tabStatus.running) instead = "Reload the tab to pick";
-    // A pick made now wouldn't disappear until the pause ends.
-    else if (isPaused()) instead = "Resume to pick";
-    pickBtn.disabled = !!instead;
-    pickLabel.textContent = instead || "Point at something to hide it";
-  }
-
-  pickBtn.addEventListener("click", () => {
-    sendToActiveTab({ type: "unplug:enter-pick-mode" }).then((res) => {
-      if (res && res.ok) window.close();
-      else showToast("Couldn't start the picker — reload the page and try again");
+  // Reads what's stored about the site on show. False if that's another one
+  // by the time it's in.
+  function load() {
+    const wanted = site;
+    return Promise.all([unplugLoadSite(wanted), browser.storage.local.get({ [UNPLUG_MIXES_KEY]: {}, _customHides: {} })]).then(([data, more]) => {
+      if (wanted !== site) return false;
+      settings = data.values;
+      pauseValue = data.pause;
+      peeks = data.peeks;
+      mix = unplugCleanMix(site, more[UNPLUG_MIXES_KEY]);
+      rules = unplugSanitizeRules(unplugIsPlainObject(more._customHides) ? more._customHides[site.id] : []);
+      return true;
     });
-  });
+  }
 
-  /* ── Settings page ───────────────────────────────────── */
+  function openSite(next) {
+    openMenu(false);
+    askHowLong(false);
+    site = next;
+    page = unplugPlanAt(site, here() ? tab.path : "").page;
+    $("picked").hidden = true;
+    return load().then((current) => current && draw(), cantRead);
+  }
 
-  // Backup and restore live there too: Firefox closes a popup the moment a
-  // file picker opens, so a restore button in here could never work.
-  settingsBtn.addEventListener("click", () => {
-    browser.runtime.openOptionsPage().then(
-      () => window.close(),
-      () => showToast("Couldn't open the settings page")
-    );
-  });
+  function tellTab(message) {
+    if (tab.id === null) return Promise.resolve(undefined);
+    return browser.tabs.sendMessage(tab.id, message).catch(() => undefined);
+  }
 
   let toastTimer = null;
 
-  function showToast(msg) {
-    let toast = document.querySelector(".toast");
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.className = "toast";
-      toast.setAttribute("role", "status");
-      document.body.appendChild(toast);
-    }
-    toast.textContent = msg;
-    toast.classList.add("show");
+  function toast(text) {
+    $("toast").textContent = text;
+    $("toast").classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2400);
   }
 
-  /* ── Init ───────────────────────────────────────────── */
+  // As tall as the browser lets it be (see popup.css), which it has usually
+  // settled by now. It may start out tiny, though: a size nobody could use
+  // isn't the one it ends up with.
+  function fit() {
+    if (innerHeight > 300 && innerHeight < 600) document.body.style.height = innerHeight + "px";
+  }
+  addEventListener("resize", fit);
+  fit();
 
-  function detectTab() {
-    return browser.tabs
-      .query({ active: true, currentWindow: true })
-      .then((tabs) => {
-        let host = "";
+  /* ── Starting ─────────────────────────────────────────── */
+
+  // An address on one of the sites' domains that Unplug doesn't run on - old
+  // Reddit, YouTube Music - gets told so, rather than "nothing to hide".
+  function relatedSite(host) {
+    const base = (h) => h.replace(/^(www|m|mobile|new|sh)\./, "");
+    return UNPLUG_SITES.find((s) => s.hosts.some((h) => host === base(h) || host.endsWith("." + base(h)))) || null;
+  }
+
+  function readTab() {
+    return browser.tabs.query({ active: true, currentWindow: true }).then(
+      ([current]) => {
+        let url = null;
         try {
-          host = new URL(tabs[0].url).hostname.toLowerCase();
+          url = new URL(current.url);
         } catch (e) {
-          host = ""; // no tab, no URL (no access), or an about: page
+          /* no tab, no address (no access), or an about: page */
         }
-        const site = host ? unplugSiteForHost(host) : null;
-        return {
-          id: tabs.length ? tabs[0].id : null,
-          siteId: site ? site.id : null,
-          host: host ? host.replace(/^www\./, "") : "this page",
-          related: site ? null : relatedSite(host),
-        };
-      })
-      .catch(() => ({ id: null, siteId: null, host: "this page", related: null }));
+        const host = url ? url.hostname.toLowerCase() : "";
+        tab.id = current ? current.id : null;
+        tab.site = host ? unplugSiteForHost(host) : null;
+        tab.host = host.replace(/^www\./, "") || "this page";
+        tab.path = url ? url.pathname : "";
+        tab.related = tab.site || !host ? null : relatedSite(host);
+      },
+      () => (tab.host = "this page")
+    );
   }
 
-  // Asks the content script in the tab how things are. No answer means it
-  // isn't running there.
+  // Asks the content script how things are. No answer means it isn't running.
   function checkTab() {
-    return sendToActiveTab({ type: "unplug:status" }).then((res) => {
-      tabStatus = res && res.ok ? { running: true, otherCopy: !!res.otherCopy } : { running: false, otherCopy: false };
-      renderNotice();
-      updatePickBtn();
+    return tellTab({ type: "unplug:status" }).then((res) => {
+      tab.running = !!(res && res.ok);
+      tab.otherCopy = !!(res && res.otherCopy);
+      paint();
     });
   }
 
-  function init() {
-    // Leftover from an older popup that remembered the last tab but never
-    // used it.
-    browser.storage.local.remove("_activeTab");
-    unplugMarkTestCopy(document.getElementById("dev-pill"));
-
-    detectTab().then((tab) => {
-      currentTabSiteId = tab.siteId;
-      currentTabId = tab.id;
-      if (tab.siteId) {
-        const site = SITES.find((s) => s.id === tab.siteId);
-        // The page usually answers in well under this, and then the counts
-        // are there from the start instead of nudging the chips along later.
-        const counted = Promise.race([connectToPage(site), new Promise((r) => setTimeout(r, 250))]);
-        counted.then(() => switchSite(site)).then(checkTab);
-        return;
-      }
-      // Every site's values, so the counts on the standby screen are real.
-      Promise.all(SITES.map(unplugLoadSite)).then((all) => {
-        SITES.forEach((site, i) => {
-          overview[site.id] = all[i];
-        });
-        renderUnsupported(tab);
-      }).catch(cantRead);
-    });
-  }
-
-  init();
+  unplugMarkTestCopy($("test-copy"));
+  readTab().then(() => {
+    if (tab.site) {
+      // The page usually answers in well under this, and then the counts are
+      // there from the start instead of changing the colours a moment later.
+      const counted = Promise.race([connect(), new Promise((r) => setTimeout(r, 250))]);
+      return counted.then(() => openSite(tab.site)).then(checkTab);
+    }
+    return Promise.all(UNPLUG_SITES.map(unplugLoadSite)).then(drawElsewhere, cantRead);
+  });
 })();

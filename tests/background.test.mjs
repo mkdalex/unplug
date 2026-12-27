@@ -59,10 +59,10 @@ test("the welcome page opens after installing, not after updating", () => {
   assert.deepEqual(calls.filter(([name]) => name === "tab"), [["tab", { url: "ext://options/options.html#welcome" }]]);
 });
 
-test("an update forgets the channels older versions kept", () => {
+test("an update forgets what older versions kept for nothing", () => {
   const { calls, listeners } = setup();
   listeners.installed({ reason: "update" });
-  assert.deepEqual(calls, [["remove", "_channelScores"]]);
+  assert.deepEqual(plain(calls), [["remove", ["_channelScores", "_zoneChoice", "_seenCustomIds", "_activeTab"]]]);
 });
 
 test("the toolbar icon is gray only in the tab that's paused", () => {

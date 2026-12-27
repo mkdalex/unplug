@@ -7,32 +7,11 @@ import { after, before, beforeEach, test } from "node:test";
 import { startBrowser, switchesOf } from "./driver.mjs";
 
 const SEARCH = "https://www.youtube.com/results?search_query=bread";
-
-let unplug;
-before(async () => { unplug = await startBrowser(); });
-beforeEach(() => unplug.reset());
-after(() => unplug.close());
-
-const text = (popup, id) => popup.run((i) => document.getElementById(i).textContent, id);
-const hasCounted = () => /on this page/.test(document.getElementById("bar-title").textContent);
-const chip = (key) => `.chip[data-show*='"${key}"']`;
-
-// How many boxes Unplug has drawn around things on the page.
-const outlined = () =>
-  [...document.querySelectorAll("div[data-unplug-ui]")]
-    .flatMap((host) => [...chrome.dom.openOrClosedShadowRoot(host).querySelectorAll(".box.show")])
-    .filter((box) => box.style.display !== "none").length;
-
-// Things labelled as this switch's, that aren't inside another one.
-const labelled = (key) => {
-  const css = `[data-hidden-by~="${key}"], [data-restyled-by~="${key}"]`;
-  return [...document.querySelectorAll(css)].filter((el) => !el.parentElement.closest(css)).length;
-};
-
-for (const [siteId, address] of [
+const WATCH = "https://www.youtube.com/watch?v=search00001";
+const PAGES = [
   ["youtube", "https://www.youtube.com/"],
   ["youtube", SEARCH],
-  ["youtube", "https://www.youtube.com/watch?v=search00001"],
+  ["youtube", WATCH],
   ["reddit", "https://www.reddit.com/"],
   ["reddit", "https://www.reddit.com/r/test/comments/1/x/"],
   ["x", "https://x.com/home"],
@@ -40,154 +19,389 @@ for (const [siteId, address] of [
   ["x", "https://x.com/home?new"],
   ["x", "https://x.com/bob/status/200?new"],
   ["linkedin", "https://www.linkedin.com/feed/"],
-]) {
+];
+
+let unplug;
+before(async () => { unplug = await startBrowser(); });
+beforeEach(() => unplug.reset());
+after(() => unplug.close());
+
+const said = (popup, id) => popup.run((i) => document.getElementById(i).textContent, id);
+const part = (key) => `button.part[data-key="${key}"]`;
+const chip = (key) => `.chip[data-key="${key}"] button`;
+const want = (what) => `.want[data-want="${what}"]`;
+const looks = (popup, css) => popup.run((c) => document.querySelector(c).className.split(" "), css);
+
+// Whether something on the page can be seen.
+const seen = (css) => [...document.querySelectorAll(css)].some((el) => el.checkVisibility());
+
+// Opens the popup and waits for the page to have counted: what's hidden on it
+// is only known then.
+async function open(address, hidden = "Click a part", browser = unplug) {
+  const page = await browser.open(address);
+  const popup = await browser.popup(page);
+  await popup.until((text) => document.getElementById("say").textContent.startsWith(text), hidden);
+  return { page, popup };
+}
+
+// How many boxes Unplug has drawn around things on the page, and their look.
+const outlined = () =>
+  [...document.querySelectorAll("div[data-unplug-ui]")]
+    .flatMap((host) => [...chrome.dom.openOrClosedShadowRoot(host).querySelectorAll(".box")])
+    .filter((box) => box.style.display !== "none")
+    .map((box) => box.className);
+
+// Things labelled as this switch's, that aren't inside another one.
+const labelled = (key) => {
+  const css = `[data-hidden-by~="${key}"], [data-restyled-by~="${key}"]`;
+  return [...document.querySelectorAll(css)].filter((el) => !el.parentElement.closest(css)).length;
+};
+
+// What the popup says about each switch as the pointer gets to it.
+const explained = () => {
+  const say = document.getElementById("say");
+  // The heading has nothing to explain: that leaves what it says by itself.
+  return [...document.querySelectorAll("#plan button, .chip, .want, #ask")].map((el) => {
+    el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+    const [, n] = /, (\d+) here\./.exec(say.textContent) || [];
+    return {
+      key: el.dataset.key || el.dataset.want,
+      part: el.classList.contains("part"),
+      pale: el.classList.contains("pale"),
+      text: say.textContent,
+      count: /none here now/.test(say.textContent) ? 0 : Number(n || 1),
+      cut: say.scrollHeight > say.clientHeight + 1,
+    };
+  });
+};
+
+for (const [siteId, address] of PAGES) {
   test("says how much each switch hides at " + address, async () => {
-    const page = await unplug.open(address);
-    const popup = await unplug.popup(page);
-    await popup.until(hasCounted);
-    const shown = await popup.run(() =>
-      Object.fromEntries(
-        [...document.querySelectorAll(".chip[data-show]")].map((el) => {
-          const n = el.querySelector(".chip-n").textContent;
-          return [JSON.parse(el.dataset.show).keys.join(), el.classList.contains("absent") ? 0 : Number(n || 1)];
-        })
-      )
-    );
+    const { page, popup } = await open(address);
     // These hide nothing, or only find out what once they're on.
-    const unknown = new Set(["calmTitles", "clickbaitFilter", "redditOpenFollowing", "xForceFollowing", "linkedinSortRecent"]);
-    let compared = 0;
-    for (const { key } of switchesOf(siteId)) {
-      if (unknown.has(key) || !(key in shown)) continue;
-      assert.equal(shown[key], await page.run(labelled, key), key);
-      compared++;
+    const unknown = ["calmTitles", "clickbaitFilter", "redditOpenFollowing", "xForceFollowing", "linkedinSortRecent"];
+    const keys = switchesOf(siteId).map((s) => s.key).filter((key) => !unknown.includes(key));
+    const shown = (await popup.run(explained)).filter((it) => keys.includes(it.key));
+    assert.ok(shown.length > 8, "only " + shown.length);
+    for (const it of shown) {
+      const here = await page.run(labelled, it.key);
+      assert.equal(it.count, here, it.key);
+      if (it.part) assert.equal(it.pale, here === 0, it.key + " looks as if it's " + (it.pale ? "not " : "") + "here");
     }
-    assert.ok(compared > 3, "only compared " + compared);
-    assert.equal(await text(popup, "bar-title"), "Nothing hidden on this page");
     assert.deepEqual([...page.errors, ...popup.errors], []);
   });
 }
 
-test("pointing at a switch shows what it hides, and leaving hides it again", async () => {
+test("every name on the plans fits, and nothing covers it", async () => {
+  const wrong = await everyPlan(() => {
+    const text = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect();
+    };
+    const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+    const all = [...document.querySelectorAll("#plan .part, .want, .pages button, .foot > button")].filter((el) => el.checkVisibility());
+    return all
+      .filter((el) => {
+        const name = text(el);
+        const box = el.getBoundingClientRect();
+        const cut = name.left < box.left || name.right > box.right || name.top < box.top - 1 || name.bottom > box.bottom + 1;
+        // What's drawn inside it mustn't sit on its name.
+        const covered = el.classList.contains("holds") &&
+          all.some((o) => o !== el && o.classList.contains("within") && !apart(name, o.getBoundingClientRect()));
+        return cut || covered;
+      })
+      .map((el) => el.textContent);
+  });
+  assert.deepEqual(wrong, {});
+});
+
+test("no explanation is cut off", async () => {
+  const wrong = await everyPlan((explain) => (0, eval)(`(${explain})`)().filter((it) => it.cut).map((it) => it.text), explained.toString());
+  assert.deepEqual(wrong, {});
+});
+
+// Runs fn on each plan of each site, opened where little of what's on it is
+// around: "none here now" makes the longest explanations.
+async function everyPlan(fn, ...args) {
+  const wrong = {};
+  for (const address of ["https://www.youtube.com/@bakery", "https://www.reddit.com/r/bread/", "https://x.com/messages", "https://www.linkedin.com/jobs/"]) {
+    const { popup } = await open(address);
+    const plans = await popup.run(() => Math.max(1, document.querySelectorAll("#pages button").length));
+    for (let i = 0; i < plans; i++) {
+      await popup.run((n) => (document.querySelectorAll("#pages button")[n] || { click() {} }).click(), i);
+      const found = await popup.run(fn, ...args);
+      if (found.length) wrong[address + " " + i] = found;
+    }
+    await popup.close();
+  }
+  return wrong;
+}
+
+test("pointing at a part shows it on the page in its colour, and leaving hides it again", async () => {
   await unplug.reset("hideShorts", "hideSponsored");
-  const page = await unplug.open(SEARCH);
-  const popup = await unplug.popup(page);
-  await popup.until(hasCounted);
-  assert.equal(await text(popup, "bar-count"), "5"); // four kinds of Shorts, one advert
-  const shorts = () => [...document.querySelectorAll("[data-hidden-by=hideShorts]")].filter((el) => el.checkVisibility()).length;
-  assert.equal(await page.run(shorts), 0);
+  const { page, popup } = await open(SEARCH, "6 things are hidden on this page."); // five of them Shorts, one an advert
+  const shorts = "[data-hidden-by=hideShorts]";
+  const all = (css) => [...document.querySelectorAll(css)].every((el) => el.checkVisibility());
+  assert.equal(await page.run(seen, shorts), false);
 
-  await popup.point(chip("hideShorts"));
-  await page.until(() => [...document.querySelectorAll("[data-hidden-by=hideShorts]")].every((el) => el.checkVisibility()));
-  assert.match(await text(popup, "bar-sub"), /^Hides Shorts/);
-  assert.ok((await page.inside(outlined)) >= 1);
+  await popup.point(part("hideShorts"));
+  await page.until(all, shorts);
+  assert.match(await said(popup, "say"), /^Shorts, 5 here\. Hides Shorts everywhere/);
+  assert.deepEqual([...new Set(await page.inside(outlined))], ["box time"]);
 
-  await popup.point("#bar-title");
-  await page.until(() => ![...document.querySelectorAll("[data-hidden-by=hideShorts]")].some((el) => el.checkVisibility()));
-  assert.equal(await page.inside(outlined), 0);
+  await popup.point("#ask");
+  await page.until((css) => ![...document.querySelectorAll(css)].some((el) => el.checkVisibility()), shorts);
+  assert.deepEqual(await page.inside(outlined), []);
 
   // Closing the popup while pointing counts as leaving.
-  await popup.point(chip("hideShorts"));
-  await page.until(() => [...document.querySelectorAll("[data-hidden-by=hideShorts]")].every((el) => el.checkVisibility()));
+  await popup.point(part("hideShorts"));
+  await page.until(all, shorts);
   await popup.close();
-  await page.until(() => ![...document.querySelectorAll("[data-hidden-by=hideShorts]")].some((el) => el.checkVisibility()));
-  assert.equal(await page.inside(outlined), 0);
+  await page.until((css) => ![...document.querySelectorAll(css)].some((el) => el.checkVisibility()), shorts);
+  assert.deepEqual(await page.inside(outlined), []);
   assert.equal(await unplug.get("hideShorts"), true); // looking changed nothing
   assert.deepEqual([...page.errors, ...popup.errors], []);
 });
 
-test("no explanation is cut off", async () => {
-  let explained = 0;
-  // Where little of what the switches hide is around: "None here right now."
-  // comes first then, so these are the longest.
-  for (const address of [SEARCH, "https://www.reddit.com/r/bread/", "https://x.com/messages", "https://www.linkedin.com/jobs/"]) {
-    const popup = await unplug.popup(await unplug.open(address));
-    await popup.until(hasCounted);
-    const lines = await popup.run(() => {
-      const sub = document.getElementById("bar-sub");
-      return [...document.querySelectorAll("[data-show]")].map((el) => {
-        el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-        return { text: sub.textContent, cut: sub.scrollHeight > sub.clientHeight + 1 };
-      });
-    });
-    assert.deepEqual(lines.filter((line) => line.cut).map((line) => line.text), [], address);
-    explained += lines.filter((line) => line.text.startsWith("None here right now. ")).length;
-    await popup.close();
-  }
-  assert.ok(explained >= 5, "only explained " + explained);
-});
-
-test("clicking a switch changes the page straight away", async () => {
-  const page = await unplug.open(SEARCH);
-  const popup = await unplug.popup(page);
-  await popup.until(hasCounted);
-  await popup.click(chip("hideSponsored"));
+test("clicking a part changes the page straight away", async () => {
+  const { page, popup } = await open(SEARCH);
+  await popup.click(part("hideSponsored"));
   await page.until(() => !document.querySelector("ytd-search-pyv-renderer").checkVisibility());
   assert.equal(await unplug.get("hideSponsored"), true);
-  await popup.until(() => document.getElementById("bar-count").textContent === "1");
-  await popup.click(chip("hideSponsored"));
+  assert.ok((await looks(popup, part("hideSponsored"))).includes("gone"));
+  await popup.point("#ask");
+  await popup.until(() => document.getElementById("say").textContent.startsWith("1 thing is hidden on this page."));
+  await popup.click(part("hideSponsored"));
   await page.until(() => document.querySelector("ytd-search-pyv-renderer").checkVisibility());
   assert.equal(await unplug.get("hideSponsored"), false);
 });
 
+test("dragging across parts does the same to all of them", async () => {
+  await unplug.reset("xHideNavGrok");
+  const { popup } = await open("https://x.com/home", "1 thing is hidden");
+  const menu = ["xHideNavHome", "xHideNavExplore", "xHideNavNotifs", "xHideNavChat", "xHideNavGrok", "xHideNavHistory"];
+  const hidden = async () => {
+    const all = await Promise.all(menu.map((key) => unplug.get(key)));
+    return menu.filter((key, i) => all[i]);
+  };
+  await popup.drag(...menu.map(part));
+  await popup.until((css) => document.querySelector(css).classList.contains("gone"), part("xHideNavHistory"));
+  assert.deepEqual(await hidden(), menu); // Grok was, and stays so
+  // Back over some of them. It ends where it began, and that isn't a click.
+  await popup.drag(part("xHideNavHome"), part("xHideNavExplore"), part("xHideNavHome"));
+  await popup.until((css) => !document.querySelector(css).classList.contains("gone"), part("xHideNavExplore"));
+  assert.deepEqual(await hidden(), menu.slice(2));
+  // A click is still a click after that, and so is Enter.
+  await popup.click(part("xHideNavHome"));
+  await popup.until((css) => document.querySelector(css).classList.contains("gone"), part("xHideNavHome"));
+  await popup.press("Enter");
+  await popup.until((css) => !document.querySelector(css).classList.contains("gone"), part("xHideNavHome"));
+  assert.deepEqual(popup.errors, []);
+});
+
+test("a big switch hides everything after the same thing, and gives back just that", async () => {
+  await unplug.reset("hideSidebar");
+  const { page, popup } = await open(WATCH, "1 thing is hidden");
+  const after = switchesOf("youtube").filter((s) => s.wants === "time").map((s) => s.key);
+  const onPlan = await popup.run((keys) => keys.filter((k) => document.querySelector(`#plan [data-key="${k}"]`)), after);
+  assert.ok(onPlan.length > 4, "only " + onPlan);
+  const showing = onPlan.filter((key) => key !== "hideSidebar");
+  assert.equal(await popup.run((css) => document.querySelector(css).lastChild.textContent, want("time")), String(showing.length));
+
+  await popup.point(want("time"));
+  await page.until(() => document.querySelector("#related").checkVisibility()); // it shows what it's about
+  await popup.click(want("time"));
+  await popup.until((css) => document.querySelector(css).classList.contains("gone"), want("time"));
+  for (const key of onPlan) assert.equal(await unplug.get(key), true, key);
+  await page.until(() => !document.querySelector("#related").checkVisibility());
+
+  await popup.click(want("time"));
+  await popup.until((css) => !document.querySelector(css).classList.contains("gone"), want("time"));
+  for (const key of showing) assert.equal(await unplug.get(key), false, key);
+  assert.equal(await unplug.get("hideSidebar"), true, "was hidden before");
+});
+
+test("the page is asked what it still wants", async () => {
+  await unplug.reset("hideCreateBtn", "hideNotifBell", "hideShorts", "hideExplore", "hideSearchShelves");
+  const { popup } = await open(SEARCH, "");
+  await popup.until(() => document.getElementById("ask").textContent === "This page wants your");
+  await popup.click(part("hideSponsored"));
+  await popup.until(() => document.getElementById("ask").textContent === "This page wants nothing from you.");
+  // Another page's plan can't know that.
+  await popup.click("#pages button:first-child");
+  await popup.until(() => document.getElementById("ask").textContent === "YouTube wants your");
+});
+
+test("what's inside a hidden part goes with it", async () => {
+  const { popup } = await open("https://www.linkedin.com/feed/");
+  const inside = ["linkedinHidePromoted", "linkedinHideMetrics", "linkedinHideComments"];
+  const there = () => popup.run((keys) => keys.filter((k) => document.querySelector(`#plan [data-key="${k}"]`).checkVisibility()), inside);
+  assert.deepEqual(await there(), inside);
+  await popup.click(part("linkedinHideFeed"));
+  await popup.until((css) => document.querySelector(css).classList.contains("gone"), part("linkedinHideFeed"));
+  assert.deepEqual(await there(), []);
+  assert.equal(await unplug.get("linkedinHidePromoted"), false, "it isn't switched along");
+  await popup.click(part("linkedinHideFeed"));
+  await popup.until((css) => document.querySelector(css).checkVisibility(), part("linkedinHidePromoted"));
+});
+
+test("arrow keys go around the plan as on a map", async () => {
+  const { popup } = await open(WATCH);
+  await popup.run((css) => document.querySelector(css).focus(), part("hideSubscribeBtn"));
+  const way = [];
+  for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowRight"]) {
+    await popup.press(key);
+    way.push(await popup.run(() => document.activeElement.dataset.key));
+  }
+  assert.deepEqual(way, ["hideLikeDislike", "hideMoreBtn", "hideShareBtn", "hideSubscribeBtn", "hideLikeDislike", "hideSidebar"]);
+  assert.match(await said(popup, "say"), /^Up next/);
+});
+
 test("a switch that couldn't be saved goes back, and says so", async () => {
-  const page = await unplug.open(SEARCH);
-  const popup = await unplug.popup(page);
-  await popup.until(hasCounted);
+  const { popup } = await open(SEARCH);
   await popup.run(() => {
     browser.storage.local.set = () => Promise.reject(new Error("The disk is full"));
   });
-  await popup.click(chip("hideSponsored"));
-  await popup.until(() => /couldn't be saved/.test((document.querySelector(".toast") || {}).textContent));
-  assert.equal(await popup.run((css) => document.querySelector(css).getAttribute("aria-pressed"), chip("hideSponsored")), "false");
+  await popup.click(part("hideSponsored"));
+  await popup.until(() => /couldn't be saved/.test(document.getElementById("toast").textContent));
+  assert.equal(await popup.run((css) => document.querySelector(css).getAttribute("aria-pressed"), part("hideSponsored")), "false");
+});
+
+test("the site's name opens the levels and the other sites", async () => {
+  await unplug.reset("hideComments"); // a mix of your own
+  const { popup } = await open(WATCH, "");
+  assert.equal(await said(popup, "level"), "Yours");
+  await popup.click("#site");
+  await popup.click("#menu [data-level=strict]");
+  await popup.until(() => document.getElementById("level").textContent === "Strict");
+  assert.equal(await unplug.get("calmTitles"), true);
+  assert.equal(await popup.run(() => document.getElementById("menu").hidden), true);
+
+  await popup.click("#site");
+  await popup.click("#menu [data-level=yours]");
+  await popup.until(() => document.getElementById("level").textContent === "Yours");
+  assert.deepEqual([await unplug.get("calmTitles"), await unplug.get("hideComments")], [false, true]);
+
+  await popup.click("#site");
+  await popup.click("#menu [data-site=x]");
+  await popup.until((css) => document.querySelector(css), part("xHideTrending"));
+  assert.equal(await said(popup, "site-name"), "X");
+  assert.equal(await said(popup, "ask"), "X wants your");
+  assert.equal(await said(popup, "point"), "Open X to point");
+});
+
+test("Escape closes what's open in the popup first", async () => {
+  const { popup } = await open(WATCH);
+  await popup.click("#site");
+  await popup.press("Escape");
+  assert.equal(await popup.run(() => document.getElementById("menu").hidden), true);
+  await popup.click("#pause");
+  await popup.press("Escape");
+  assert.equal(await popup.run(() => document.getElementById("pause-for").hidden), true);
+  assert.equal(await popup.run(() => document.activeElement.id), "pause");
+});
+
+test("the clickbait filter can be made stricter", async () => {
+  const { popup } = await open(SEARCH);
+  await popup.click(chip("clickbaitFilter"));
+  await popup.click(".chip .strict");
+  await popup.until(() => document.querySelector(".strict").textContent === "high");
+  assert.equal(await unplug.get("clickbaitFilter"), true);
+  assert.equal(await unplug.get("clickbaitSensitivity"), "high");
 });
 
 test("says so when the settings can't be read", async () => {
-  const popup = await unplug.popup(await unplug.open(SEARCH));
+  const { popup } = await open(SEARCH);
   await popup.run(() => {
     browser.storage.local.get = () => Promise.reject(new Error("The disk is gone"));
   });
-  await popup.click(".site-tab[data-site=reddit]");
-  await popup.until(() => document.getElementById("bar-title").textContent === "Can't read your settings");
-  assert.equal(await popup.run(() => document.querySelectorAll(".chip").length), 0);
+  await popup.click("#site");
+  await popup.click("#menu [data-site=reddit]");
+  await popup.until(() => /^Can't read your settings/.test(document.getElementById("elsewhere").textContent));
+  assert.equal(await popup.run(() => document.getElementById("main").checkVisibility()), false);
 });
 
 test("pausing shows everything, resuming puts it back", async () => {
   await unplug.reset("hideSponsored");
-  const page = await unplug.open(SEARCH);
-  const popup = await unplug.popup(page);
+  const { page, popup } = await open(SEARCH, "1 thing is hidden");
   await page.until(() => !document.querySelector("ytd-search-pyv-renderer").checkVisibility());
-  await popup.click("#pause-btn");
-  await popup.click("#pause-menu [data-minutes='5']");
+  await popup.click("#pause");
+  await popup.click("#pause-for [data-minutes='5']");
   await page.until(() => document.querySelector("ytd-search-pyv-renderer").checkVisibility());
-  assert.equal(await text(popup, "bar-title"), "Paused on YouTube");
-  await popup.click("#pause-btn");
+  assert.match(await said(popup, "ask"), /^Paused until .+\. Everything is showing\.$/);
+  assert.ok(!(await looks(popup, part("hideSponsored"))).includes("gone"));
+  assert.equal(await popup.run((css) => document.querySelector(css).disabled, part("hideSponsored")), true);
+  await popup.click("#pause");
   await page.until(() => !document.querySelector("ytd-search-pyv-renderer").checkVisibility());
+  assert.ok((await looks(popup, part("hideSponsored"))).includes("gone"));
 });
 
-// The test browser's screen is 600 pixels tall, so there isn't.
-test("with little room under the toolbar, only the list scrolls", async () => {
-  const popup = await unplug.popup(await unplug.open(SEARCH));
-  await popup.until(hasCounted);
-  const covered = await popup.run(() => {
-    const edge = (css) => document.querySelector(css).getBoundingClientRect();
-    if (document.documentElement.scrollHeight <= innerHeight) return "everything fitted";
-    if (edge(".foot").bottom > innerHeight) return "the buttons at the bottom";
-    return [...document.querySelectorAll("main button")]
-      .filter((button) => button.checkVisibility())
-      .filter((button) => {
-        button.focus(); // as Tab would, which scrolls to it
-        const { top, bottom } = button.getBoundingClientRect();
-        return top < edge(".top").bottom || bottom > edge(".foot").top;
-      })
-      .map((button) => button.textContent);
-  });
-  assert.deepEqual(covered, []);
+test("a feed you're peeking at shows on the plan, until you click it away", async () => {
+  await unplug.reset("hideFeed");
+  await unplug.set({ _peeks: { hideFeed: Date.now() + 5 * 60000 } });
+  const { page, popup } = await open("https://www.youtube.com/");
+  assert.ok(!(await looks(popup, part("hideFeed"))).includes("gone"));
+  await popup.point(part("hideFeed"));
+  assert.match(await said(popup, "say"), /Showing for 5 more min/);
+  await popup.click(part("hideFeed"));
+  await popup.until((css) => document.querySelector(css).classList.contains("gone"), part("hideFeed"));
+  await page.until(() => document.documentElement.getAttribute("data-unplug-hideFeed") === "true");
+  assert.equal(await unplug.get("hideFeed"), true);
 });
 
-test("on any other page it says there's nothing to do", async () => {
+test("things you picked can be renamed, shown for a while and removed", async () => {
+  const rule = (id, selector) => ({ id, selector, tier: 1, label: "The " + id, enabled: true, createdAt: 1 });
+  await unplug.set({ _customHides: { youtube: [rule("button", "#subscribe-button"), rule("nothing", "#nowhere")] } });
+  const { page, popup } = await open(WATCH, "");
+  assert.equal(await said(popup, "picked-open"), "2 picked");
+  await popup.click("#picked-open");
+  const rows = () => popup.run(() => [...document.querySelectorAll(".pick")].map((row) => [...row.querySelectorAll(".pick-name, .pick-where, .pick-toggle")].map((e) => e.textContent).join(" | ")));
+  await popup.until(() => document.querySelector(".pick-where").textContent === "1 on this page");
+  assert.deepEqual(await rows(), ["The button | 1 on this page | Hidden", "The nothing | Not on this page | Hidden"]);
+
+  await popup.click(".pick .pick-toggle");
+  await page.until(seen, "#subscribe-button");
+  await popup.click(".pick .pick-name");
+  await popup.run(() => (document.querySelector(".pick input").value = "Follow button"));
+  await popup.press("Enter");
+  await popup.until(() => document.querySelector(".pick-name").textContent === "Follow button");
+  const [first] = (await unplug.get("_customHides")).youtube;
+  assert.deepEqual([first.customLabel, first.enabled], ["Follow button", false]);
+
+  await popup.click(".pick .pick-remove");
+  await popup.until(() => document.querySelectorAll(".pick").length === 1);
+  await popup.click(".pick .pick-remove");
+  await popup.until(() => document.getElementById("plan").checkVisibility()); // none left: back to the plan
+  assert.equal(await popup.run(() => document.getElementById("picked-open").checkVisibility()), false);
+  assert.deepEqual((await unplug.get("_customHides")).youtube, []);
+  assert.deepEqual(popup.errors, []);
+});
+
+test("on any other page it shows what it does on its own sites", async () => {
   const page = await unplug.open("https://example.com/");
   const popup = await unplug.popup(page);
-  assert.match(await text(popup, "bar-sub"), /Nothing to do on example\.com/);
-  assert.equal(await popup.run(() => document.querySelectorAll(".site-row").length), 4);
-  assert.equal(await popup.run(() => document.getElementById("pick-element").disabled), true);
+  assert.match(await said(popup, "elsewhere"), /^Nothing to hide on example\.com\./);
+  assert.equal(await popup.run(() => document.querySelectorAll(".sites .mini").length), 4);
+  await popup.click(".sites [data-site=reddit]");
+  await popup.until((css) => document.querySelector(css), part("redditHideFeed"));
+  assert.equal(await said(popup, "ask"), "Reddit wants your");
+});
+
+test("on a small screen the middle scrolls, and the top and bottom stay", async () => {
+  const small = await startBrowser({ screen: "1280x600" });
+  try {
+    await small.reset();
+    const { popup } = await open(WATCH, "Click a part", small);
+    const at = await popup.run(() => {
+      const box = (css) => document.querySelector(css).getBoundingClientRect();
+      const { scrollHeight, clientHeight } = document.getElementById("main");
+      return { window: innerHeight, page: document.documentElement.scrollHeight, top: box(".head").top, bottom: box(".foot").bottom, scrollHeight, clientHeight };
+    });
+    assert.ok(at.window < 520, "the popup got " + at.window);
+    assert.ok(at.page <= at.window && at.top >= 0 && at.bottom <= at.window, JSON.stringify(at));
+    assert.ok(at.scrollHeight > at.clientHeight, "the middle doesn't scroll");
+  } finally {
+    await small.close();
+  }
 });

@@ -43,6 +43,9 @@ test("the package holds what the extension uses, and nothing else", () => {
       [...read(page).matchAll(/(?:src|href)="([^":#]+)"/g)].map(([, link]) => path.posix.join(path.posix.dirname(page), link))
     ),
   ];
+  for (const css of used.filter((file) => file.endsWith(".css"))) {
+    for (const [, link] of read(css).matchAll(/url\("(?!data:)([^"]+)"\)/g)) used.push(path.posix.join(path.posix.dirname(css), link));
+  }
   for (const file of used) assert.ok(read(file), file + " is empty");
   assert.deepEqual([...PACKED].sort(), [...new Set(used.map((file) => file.split("/")[0]))].sort());
 });

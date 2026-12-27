@@ -14,7 +14,7 @@ Pair it with an ad blocker like [uBlock Origin](https://addons.mozilla.org/en-US
 
 ## What It Does
 
-Unplug gives you granular control over which UI elements appear on YouTube, Reddit, X, and LinkedIn. Toggle off the parts you don't want — recommendations, shorts, comments, trending, engagement buttons — and keep the parts you actually use.
+Click Unplug on one of these sites and you get a plan of the page you're on, with every part that can go where it really is. What's red wants your time, what's blue wants a reaction, what's yellow wants your money. Click a part and it's gone from the page. Click its outline to bring it back.
 
 In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest extras, **Balanced** (the default) also hides recommendations, trending and suggestions, and **Strict** makes each site as quiet as it gets.
 
@@ -32,7 +32,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page, and gives the video its room. A playlist, live chat or transcript still opens there |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
-| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). For a title that's borderline, a loud thumbnail or a channel's track record can settle it, but a harmless title is never dimmed for its picture or for who posted it. Acronyms like NASA or BBC NEWS don't count as shouting. |
+| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). For a title that's borderline, a loud thumbnail can settle it, but a harmless title is never dimmed for its picture. Acronyms like NASA or BBC NEWS don't count as shouting. |
 | **Comments** | Hides the entire comment section |
 | **Subscribe / Like / Dislike / Share** | Hides individual action buttons under the video |
 | **Notification Bell** | Removes the bell icon from the top bar |
@@ -83,7 +83,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Premium / Verified Upsells** | Hides subscription and verification nags |
 | **Engagement Counts** | Hides like / repost / reply / view numbers, leaving the buttons usable |
 | **Replies** | Hides the replies under the post you opened. If that post is itself a reply, the thread above it stays |
-| **Left Sidebar** | One toggle hides the whole nav, or expand it to pick individually: Home, Explore, Notifications, Chat, Grok, History, Creator Studio, Premium, Communities, Bookmarks, Profile, More, and the Post button |
+| **Left Sidebar** | Hides any of it, or all in one drag down the plan: Home, Explore, Notifications, Chat, Grok, History, Creator Studio, Premium, Communities, Bookmarks, Profile, More, and the Post button |
 | **Notification Badge** | Hides the unread count pip without hiding the Notifications item itself |
 | **Grayscale Images** | Strips color from post images |
 
@@ -105,7 +105,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Games** | Hides the Queens / Pinpoint / Tango puzzle shelf |
 | **Profile Card** | Hides your profile summary in the feed's left rail |
 | **Profile View Stats** | Hides the "X profile views" counter |
-| **Nav Bar** | One toggle hides every nav destination, or expand it to pick individually: Home, My Network, Jobs, Messaging, Notifications, Me, For Business |
+| **Nav Bar** | Hides any of it, or all in one drag across the plan: Home, My Network, Jobs, Messaging, Notifications, Me, For Business |
 | **Notification Badges** | Hides the red unread count pips without hiding the nav items |
 | **Reaction & Comment Counts** | Hides the numbers, leaving the buttons usable |
 | **Like / Comment / Repost Bar** | Hides the action bar under posts |
@@ -117,13 +117,13 @@ dopamine layer is switched on out of the box.
 
 ### General
 
-- **See what a button does** — open the popup on one of the four sites and its buttons say how many things they hide on the page you're on. Point at one and the page outlines those things, bringing back what's hidden for as long as you point. The number at the top is everything hidden on the page right now
+- **A plan of the page** — in the popup, every part you can hide is a button in the place where that part is. A pale one isn't on this page right now, a dashed outline is one you've hidden. Drag across several to do the same to all of them. The three big buttons take everything that wants your time, your reactions or your money off the page at once, and pressed again give back just what they took
+- **See what a button does** — point at one and the page outlines what it hides, in the same colour, and brings back what's hidden for as long as you point. The popup says how many of it there are
 - **Point at something to hide it** — for anything the buttons don't cover. Unplug says in words what you've chosen and outlines everything that would go, before it saves anything. Take a bigger or smaller part with the arrow keys, or everything like it, then press Enter. Undo is right there, and everything you've picked is listed in the popup, where you can rename it, switch it off for a while or remove it
 - **Levels** — Gentle, Balanced or Strict, for one site in the popup or for all of them on the settings page. A mix you've put together yourself is kept under "Yours" while you try the others. When an update brings a new switch, it follows the level you picked
 - **Pause** — shows everything on a site for 5 minutes, 15 minutes, an hour, or until you resume. It ends by itself, your settings don't change, and the toolbar icon is gray in the meantime
 - **Peek** — where a feed is hidden, one click brings back just that feed for 5 minutes
-- **Per-site settings** — each site's toggles are independent
-- **Auto-detect** — popup automatically switches to the tab matching the site you're on
+- **Any site, from anywhere** — the popup opens on the page you're on. The site's name at the top takes you to the levels and to the other three sites
 - **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It can also reset everything. Restoring and resetting can both be undone
 - **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other
 - **Instant apply** — changes take effect immediately without refreshing the page
@@ -205,12 +205,14 @@ The browser tests load the extension into a real browser, press its toolbar butt
 Where things live:
 
 - `lib/settings.js` — every site and toggle, the levels, pauses and peeks. Adding a toggle starts here
+- `lib/plan.js` — the plans of the pages, drawn in text. A new toggle needs a place on one: a letter, as big as the part should be
 - `lib/site-runtime.js` — what every site script shares: settings, attributes, page scans
 - `content/` — one script and one stylesheet per site
 - `lib/picker.js` — pointing at something to hide it. `lib/target.js` works out what you mean and how to find it again, and `lib/picked.js` keeps it hidden
 - `lib/show-me.js` — counts and outlines what a switch hides, while the popup is open. `lib/selectors.js` reads that from the stylesheets
 - `lib/clickbait.js`, `lib/calm-titles.js`, `lib/calm-card.js` — the clickbait filter, Calm Titles, and the card that stands in for a hidden feed
 - `popup/`, `options/` — the toolbar popup and the settings page, with their shared parts in `lib/ui.js` and `lib/ui.css`
+- `fonts/` — Archivo, cut down to the letters used, under the SIL Open Font License
 - `icons/` — `icon.svg` is the source for every size except 16px, which has its own drawing (`icon-16.svg`) so it stays sharp
 
 ## License
