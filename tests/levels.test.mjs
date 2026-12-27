@@ -11,6 +11,8 @@ function setup(initial) {
   return { store: storage.store, run, set, levelOf };
 }
 
+const valueOf = (t, key) => t.run(`unplugLoadSite(unplugSiteById("reddit")).then((d) => d.values.${key})`);
+
 const { run } = setup();
 const SITES = plain(run("UNPLUG_SITES"));
 const LEVELS = plain(run("UNPLUG_LEVELS.map((l) => l.id)"));
@@ -88,4 +90,21 @@ test("choosing a level ends the site's pause and peeks, not other sites'", async
   assert.equal(t.store._allDisabled, false);
   assert.equal(t.store._xAllDisabled, soon);
   assert.deepEqual(Object.keys(t.store._peeks), ["linkedinHideFeed"]);
+});
+
+test("a switch that comes with an update fits in with the level you picked", async () => {
+  const t = setup();
+  await t.set("reddit", "gentle");
+  delete t.store.redditOpenFollowing; // on by default, and new since then
+  assert.equal(await t.levelOf("reddit"), "gentle");
+  const open = async () => valueOf(t, "redditOpenFollowing");
+  assert.equal(await open(), false);
+
+  // Going back to the start, or never having picked a level, means the default.
+  await t.set("reddit", "balanced");
+  delete t.store.redditOpenFollowing;
+  assert.equal(await open(), true);
+  assert.equal(await valueOf(setup({ redditHideAds: false }), "redditOpenFollowing"), true);
+  assert.equal(await valueOf(setup({ _levels: "junk" }), "redditOpenFollowing"), true);
+  assert.equal(await valueOf(setup({ _levels: { reddit: "junk" } }), "redditOpenFollowing"), true);
 });

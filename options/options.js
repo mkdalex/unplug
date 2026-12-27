@@ -252,7 +252,7 @@
       patch[site.disabledKey] = false;
       patch[site.savedKey] = null;
     }
-    const gone = ["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY, UNPLUG_MIXES_KEY];
+    const gone = ["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY, UNPLUG_MIXES_KEY, UNPLUG_PICKED_KEY];
     undoably($("undo-reset"), status, () => browser.storage.local.set(patch).then(() => browser.storage.local.remove(gone)))
       .then(() => setStatus(status, "Done — every site is back to Balanced.", "ok"))
       .catch(() => setStatus(status, "Couldn't reset.", "err"));

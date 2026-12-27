@@ -42,6 +42,16 @@ test("a level is set for every site, or for one", async () => {
   assert.equal(await unplug.get("hideFeed"), true);
 });
 
+test("a page that's open goes by your level too, for a switch that isn't stored", async () => {
+  await unplug.set({ _levels: { reddit: "gentle" }, redditHideTrending: true });
+  const reddit = await unplug.open("https://www.reddit.com/r/bread/");
+  const trending = (value) =>
+    reddit.until((v) => document.documentElement.getAttribute("data-unplug-redditHideTrending") === v, value);
+  await trending("true");
+  await page.run(() => browser.storage.local.remove("redditHideTrending"));
+  await trending("false"); // on by default, but not in Gentle
+});
+
 test("a restored backup can be undone", async () => {
   await unplug.set({ hideComments: true, _customHides: { youtube: [RULE] } });
   const before = await everything();
