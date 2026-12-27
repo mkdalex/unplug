@@ -4,7 +4,7 @@ Unplug collects no data, runs no analytics, and makes no network requests to any
 
 ## What Unplug stores
 
-Your settings (which toggles are on, the level you last picked, a mix of your own you've set aside, when a pause ends, and any elements you've picked to hide) are saved with the browser's built-in `storage.local` API. So is the clickbait filter's channel memory: for up to 200 YouTube channels, the channel's name and a running total of its videos' clickbait scores, so channels that keep using clickbait are judged more strictly. You can clear that memory on Unplug's settings page.
+Your settings (which toggles are on, the level you last picked, a mix of your own you've set aside, when a pause ends, and any elements you've picked to hide) are saved with the browser's built-in `storage.local` API.
 
 All of this stays on your device, inside your own browser profile. It is never transmitted anywhere, and we have no access to it. A backup file is only created when you download one, and only goes where you put it.
 

@@ -146,50 +146,6 @@
     window.dispatchEvent(new Event("resize"));
   }
 
-  // Cached channel reputation scores (loaded once, updated in memory)
-  let channelScores = null;
-  // Videos already counted towards their channel's average this page load,
-  // so re-scans (a sensitivity change, a re-render) don't count them twice.
-  const countedVideos = new Set();
-
-  function loadChannelScores() {
-    if (channelScores !== null) return Promise.resolve();
-    return browser.storage.local.get({ _channelScores: {} })
-      .catch(() => ({})) // do without
-      .then((data) => {
-        channelScores = clickbaitChannelTable(data._channelScores);
-      });
-  }
-
-  // What's been learned since the last save, as [channel, score] pairs.
-  // Saving adds them to whatever is stored by then, so two YouTube tabs build
-  // on each other instead of overwriting each other - and scores you cleared
-  // on the options page stay cleared.
-  let unsavedScores = [];
-  let saveTimer = null;
-
-  function learnChannelScore(channel, score) {
-    updateChannelScore(channel, score, channelScores);
-    unsavedScores.push([channel, score]);
-    // Soon rather than on leaving the page: the browser drops storage writes
-    // from a page that's already on its way out.
-    if (!saveTimer) saveTimer = setTimeout(saveChannelScores, 2000);
-  }
-
-  function saveChannelScores() {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    if (!unsavedScores.length || !unplugAlive()) return;
-    const batch = unsavedScores;
-    unsavedScores = [];
-    browser.storage.local.get({ _channelScores: {} }).then((data) => {
-      const table = clickbaitChannelTable(data._channelScores);
-      for (const [channel, score] of batch) updateChannelScore(channel, score, table);
-      channelScores = table;
-      return browser.storage.local.set({ _channelScores: table });
-    }).catch(() => {}); // it'll learn from other videos
-  }
-
   // Every kind of video tile YouTube currently renders. yt-lockup-view-model
   // is the newer one - the whole "Up next" column is built from it - and it
   // also appears inside the older wrappers, where the wrapper is scanned.
@@ -212,16 +168,6 @@
     const src = img && (img.currentSrc || img.src);
     if (src && /^https:\/\/i\d*\.ytimg\.com\//.test(src) && (!videoId || src.includes(videoId))) return src;
     return videoId ? "https://i.ytimg.com/vi/" + videoId + "/mqdefault.jpg" : null;
-  }
-
-  // #text, not the whole #channel-name: that also holds a tooltip copy, which
-  // doubled every name ("Name\n\n Name").
-  function getChannelName(renderer) {
-    const el =
-      renderer.querySelector("#channel-name #text, ytd-channel-name #text") ||
-      renderer.querySelector('[class*="ContentMetadataViewModelMetadataText"], .yt-content-metadata-view-model__metadata-text');
-    const name = el ? el.textContent.replace(/\s+/g, " ").trim() : "";
-    return name ? name.slice(0, 100) : null;
   }
 
   // ── Calm titles ──
@@ -288,63 +234,47 @@
   function scanClickbait() {
     if (!unplugIsOn("clickbaitFilter")) return;
 
-    // Read sensitivity and compute threshold
     const sensitivity = root.getAttribute("data-unplug-clickbaitSensitivity") || "medium";
     const threshold = CLICKBAIT_SENSITIVITY_MAP[sensitivity] || 25;
+    const pass = scored; // replaced when the sensitivity changes
 
-    // Ensure channel scores are loaded
-    loadChannelScores().then(() => {
-      const pass = scored; // replaced when the sensitivity changes
-      for (const renderer of document.querySelectorAll(ALL_TILES)) {
-        // A lockup inside an older wrapper is handled through the wrapper.
-        if (renderer.localName === "yt-lockup-view-model" && renderer.parentElement &&
-            renderer.parentElement.closest(VIDEO_TILES)) continue;
+    for (const renderer of document.querySelectorAll(ALL_TILES)) {
+      // A lockup inside an older wrapper is handled through the wrapper.
+      if (renderer.localName === "yt-lockup-view-model" && renderer.parentElement &&
+          renderer.parentElement.closest(VIDEO_TILES)) continue;
 
-        const titleEl = renderer.querySelector("#video-title, #video-title-link, h3 a, h3");
-        if (!titleEl) continue;
+      const titleEl = renderer.querySelector("#video-title, #video-title-link, h3 a, h3");
+      if (!titleEl) continue;
 
-        const title = originalTitle(titleEl).replace(/\s+/g, " ").trim();
-        if (!title) continue; // not filled in yet
+      const title = originalTitle(titleEl).replace(/\s+/g, " ").trim();
+      if (!title) continue; // not filled in yet
 
-        const videoId = getVideoId(renderer);
-        const video = videoId + " " + title;
-        if (pass.get(renderer) === video) continue;
-        pass.set(renderer, video);
-        renderer.removeAttribute("data-unplug-clickbait");
+      const videoId = getVideoId(renderer);
+      const video = videoId + " " + title;
+      if (pass.get(renderer) === video) continue;
+      pass.set(renderer, video);
+      renderer.removeAttribute("data-unplug-clickbait");
 
-        const titleScore = scoreClickbait(title);
-
-        // Channel reputation: the bonus from what we've seen before, then
-        // this video added to the running average (once per page load).
-        const channel = getChannelName(renderer);
-        const channelBonus = getChannelBonus(channel, channelScores);
-        if (channel && (!videoId || !countedVideos.has(videoId))) {
-          if (videoId) countedVideos.add(videoId);
-          learnChannelScore(channel, titleScore);
-        }
-
-        // A harmless title is left alone, whoever posted it and whatever its
-        // picture looks like, which also saves fetching most of them.
-        if (titleScore < CLICKBAIT_SUSPECT_FROM) continue;
-
-        const combinedScore = titleScore + channelBonus;
-        if (combinedScore >= threshold) {
-          renderer.setAttribute("data-unplug-clickbait", "true");
-          continue;
-        }
-
-        // Suspicious but not enough: the picture can settle it (async).
-        const thumbUrl = getThumbnailUrl(renderer, videoId);
-        if (!thumbUrl) continue;
-        scoreThumbnail(thumbUrl).then((thumbScore) => {
-          if (thumbScore <= 0 || !unplugIsOn("clickbaitFilter")) return;
-          if (scored !== pass || pass.get(renderer) !== video) return; // out of date
-          if (combinedScore + thumbScore >= threshold) {
-            renderer.setAttribute("data-unplug-clickbait", "true");
-          }
-        });
+      // A harmless title is left alone, whatever its picture looks like, which
+      // also saves fetching most of them.
+      const titleScore = scoreClickbait(title);
+      if (titleScore < CLICKBAIT_SUSPECT_FROM) continue;
+      if (titleScore >= threshold) {
+        renderer.setAttribute("data-unplug-clickbait", "true");
+        continue;
       }
-    });
+
+      // Suspicious but not enough: the picture can settle it (async).
+      const thumbUrl = getThumbnailUrl(renderer, videoId);
+      if (!thumbUrl) continue;
+      scoreThumbnail(thumbUrl).then((thumbScore) => {
+        if (thumbScore <= 0 || !unplugIsOn("clickbaitFilter")) return;
+        if (scored !== pass || pass.get(renderer) !== video) return; // out of date
+        if (titleScore + thumbScore >= threshold) {
+          renderer.setAttribute("data-unplug-clickbait", "true");
+        }
+      });
+    }
   }
 
   // What Shorts are called in the language YouTube is in ("ショート" in

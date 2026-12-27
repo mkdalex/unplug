@@ -22,6 +22,7 @@ function setup() {
     },
     tabs: { create: record("tab") },
     action: { setIcon: record("icon"), setTitle: record("title") },
+    storage: { local: { remove: record("remove") } },
   };
   loadScripts([manifest.background.service_worker], { browser });
   return { calls, listeners };
@@ -53,9 +54,15 @@ test("the welcome page opens after installing, not after updating", () => {
   const { calls, listeners } = setup();
   listeners.installed({ reason: "update" });
   listeners.installed({ reason: "browser_update" });
-  assert.deepEqual(calls, []);
+  assert.deepEqual(calls.filter(([name]) => name === "tab"), []);
   listeners.installed({ reason: "install" });
-  assert.deepEqual(calls, [["tab", { url: "ext://options/options.html#welcome" }]]);
+  assert.deepEqual(calls.filter(([name]) => name === "tab"), [["tab", { url: "ext://options/options.html#welcome" }]]);
+});
+
+test("an update forgets the channels older versions kept", () => {
+  const { calls, listeners } = setup();
+  listeners.installed({ reason: "update" });
+  assert.deepEqual(calls, [["remove", "_channelScores"]]);
 });
 
 test("the toolbar icon is gray only in the tab that's paused", () => {

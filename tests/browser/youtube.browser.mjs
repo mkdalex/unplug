@@ -181,27 +181,6 @@ test("a dimmed video can be seen once the keyboard gets to it", async () => {
   await page.until((css) => getComputedStyle(document.querySelector(css).closest("[data-unplug-clickbait]")).opacity > 0.6, LOUD);
 });
 
-test("a harmless title isn't dimmed for who posted it", async () => {
-  await unplug.reset("clickbaitFilter");
-  // Nothing but clickbait from the channel that also has the harmless one.
-  await unplug.set({ clickbaitSensitivity: "high", _channelScores: { "The Bakery": { total: 400, count: 5 } } });
-  const page = await unplug.open(SEARCH);
-  await page.until(isDimmed, LOUD);
-  assert.equal(await page.run(isDimmed, "#first-video #video-title"), false);
-});
-
-test("the clickbait filter works without its memory of channels", async () => {
-  await unplug.reset();
-  const page = await unplug.open(SEARCH);
-  await page.inside(() => {
-    browser.storage.local.get = () => Promise.reject(new Error("The disk is gone"));
-  });
-  await unplug.set({ clickbaitFilter: true });
-  await page.until(isDimmed, LOUD);
-  await settled(2300); // it saves what it learned after two seconds
-  assert.deepEqual(page.errors, []);
-});
-
 test("calm titles are rewritten in place, and put back", async () => {
   await unplug.reset("calmTitles");
   const page = await unplug.open(SEARCH);

@@ -1,8 +1,8 @@
 /**
  * Unplug - Settings Page
  *
- * Levels for every site, backup and restore, the clickbait filter's memory
- * and starting over - and, straight after installing, a short welcome.
+ * Levels for every site, backup and restore, and starting over - and, straight
+ * after installing, a short welcome.
  *
  * Backup and restore live in a tab rather than the popup because Firefox
  * closes a popup the moment a file picker opens.
@@ -194,36 +194,18 @@
       });
   });
 
-  /* ── Clickbait filter memory ── */
-
-  function refreshChannelCount() {
-    browser.storage.local.get({ _channelScores: {} }).then((d) => {
-      const n = unplugIsPlainObject(d._channelScores) ? Object.keys(d._channelScores).length : 0;
-      $("channel-count").textContent = n
-        ? "It's tracking " + plural(n, "channel", "channels") + " right now."
-        : "Nothing is stored at the moment.";
-      $("clear-channels").disabled = n === 0;
-    });
-  }
-
-  $("clear-channels").addEventListener("click", () => {
-    browser.storage.local.remove("_channelScores").then(() => setStatus($("channels-status"), "Forgotten.", "ok"));
-  });
-
   /* ── Keeping up with changes made here, in the popup or on a page ── */
 
   let refreshTimer = null;
 
-  function refresh() {
-    refreshTimer = null;
-    refreshLevels();
-    refreshChannelCount();
-  }
-
   browser.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && !refreshTimer) refreshTimer = setTimeout(refresh, 50);
+    if (area !== "local" || refreshTimer) return;
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      refreshLevels();
+    }, 50);
   });
-  refresh();
+  refreshLevels();
 
   /* ── Start over ── */
 

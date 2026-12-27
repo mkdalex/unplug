@@ -2,7 +2,7 @@
 // uses: a title at or above them gets dimmed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScripts, plain } from "./load.mjs";
+import { loadScripts } from "./load.mjs";
 
 const run = loadScripts(["lib/clickbait.js"]);
 const score = (title) => run(`scoreClickbait(${JSON.stringify(title)})`);
@@ -76,18 +76,4 @@ test("odd input doesn't throw", () => {
   for (const title of ["", "   ", "!!!", "\u{1F631}\u{1F631}\u{1F631}", "a".repeat(5000)]) {
     assert.equal(typeof score(title), "number");
   }
-});
-
-test("channel names can't reach Object.prototype", () => {
-  assert.equal(run(`getChannelBonus("constructor", clickbaitChannelTable({}))`), 0);
-  assert.equal(run(`getChannelBonus("__proto__", clickbaitChannelTable({}))`), 0);
-  const after = plain(run(`(() => {
-    const t = clickbaitChannelTable(JSON.parse('{"__proto__": {"total": 300, "count": 3}}'));
-    for (let i = 0; i < 3; i++) { updateChannelScore("__proto__", 90, t); updateChannelScore("constructor", 90, t); }
-    return { keys: Object.keys(t), polluted: ({}).total !== undefined || ({}).count !== undefined,
-      bonus: getChannelBonus("__proto__", t) };
-  })()`));
-  assert.equal(after.polluted, false);
-  assert.deepEqual(after.keys.sort(), ["__proto__", "constructor"]);
-  assert.equal(after.bonus, 20, "a channel with that name is still scored like any other");
 });

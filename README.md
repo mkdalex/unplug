@@ -124,7 +124,7 @@ dopamine layer is switched on out of the box.
 - **Peek** — where a feed is hidden, one click brings back just that feed for 5 minutes
 - **Per-site settings** — each site's toggles are independent
 - **Auto-detect** — popup automatically switches to the tab matching the site you're on
-- **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It also clears the clickbait filter's channel memory, or resets everything. Restoring and resetting can both be undone
+- **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It can also reset everything. Restoring and resetting can both be undone
 - **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other
 - **Instant apply** — changes take effect immediately without refreshing the page
 
@@ -158,7 +158,7 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 - Additional toggles for existing sites as they update their UI
 
 ### Known Limitations
-- These sites change their pages often, and a switch may stop working until Unplug catches up. X changes the most: it's replacing its web app with a rebuilt one, country by country, and Unplug handles both. It also knows the video page YouTube is trying out on some people, with comments beside the video and recommendations under it
+- These sites change their pages often, and a switch may stop working until Unplug catches up. X changes the most: it's replacing its web app with a rebuilt one, country by country, and Unplug handles both. It also knows the video page YouTube is trying out on some people, with comments and recommendations behind buttons beside the video
 - YouTube is tested on the real site. Reddit, X and LinkedIn need an account or turn automated browsers away, so they're tested on stand-in pages written from what's known about the real ones. If a button's count stays empty while the thing it hides is right there on the page, please open an issue
 - Some toggles find things by their English text (LinkedIn's sort menu and sidebar headings, Reddit's trending and recommendation boxes, some of X's sidebar, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. The Following tabs on X and Reddit are then found by their position
 - Things you point at are found again by the names the site gives them. Some of those names are in the site's language, and a part with no name is found by its position, so either can come back one day. The picker warns you about the second kind
@@ -174,7 +174,7 @@ The extension uses CSS attribute selectors driven by `data-unplug-*` attributes 
 
 The stylesheets are the only place that says what a switch hides. The popup reads those same files to count and outline things on the page, so what it tells you can't drift from what's really hidden.
 
-The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density) and per-channel reputation tracking. Calm Titles rewrites titles with a handful of rules (which words are shouting, which are names) — no server, no AI, no crowd-sourced database.
+The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density). Calm Titles rewrites titles with a handful of rules (which words are shouting, which are names) — no server, no AI, no crowd-sourced database.
 
 No data leaves your browser. No analytics. The only network request Unplug makes is the clickbait filter fetching the thumbnails of borderline titles from YouTube's own image server (`i.ytimg.com`), without cookies, to check their colors locally. It looks for alert reds, yellow lettering and neon, never at faces.
 

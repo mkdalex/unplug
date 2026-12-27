@@ -15,8 +15,13 @@
 const api = typeof browser === "undefined" ? chrome : browser;
 
 api.runtime.onInstalled.addListener((details) => {
-  if (details.reason !== "install") return;
-  api.tabs.create({ url: api.runtime.getURL("options/options.html#welcome") });
+  if (details.reason === "install") {
+    api.tabs.create({ url: api.runtime.getURL("options/options.html#welcome") });
+  }
+  // Up to 1.6 the clickbait filter kept a score for every YouTube channel it
+  // came across. It never changed what got dimmed, and names of channels
+  // somebody has seen aren't Unplug's to keep.
+  if (details.reason === "update") api.storage.local.remove("_channelScores").catch(() => {});
 });
 
 function iconPaths(name) {
