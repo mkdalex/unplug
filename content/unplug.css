@@ -254,6 +254,8 @@ html[data-unplug-hideMoreBtn="true"] ytd-watch-metadata #actions ytd-menu-render
    ========================================================================== */
 
 html[data-unplug-hideChannelPic="true"] ytd-video-owner-renderer #avatar,
+/* Two channels' video: their pictures overlap, and so do their names */
+html[data-unplug-hideChannelPic="true"] ytd-video-owner-renderer #avatar-stack,
 html[data-unplug-hideChannelPic="true"] ytd-watch-metadata #owner #avatar {
   display: none !important;
 }
@@ -263,6 +265,7 @@ html[data-unplug-hideChannelPic="true"] ytd-watch-metadata #owner #avatar {
    ========================================================================== */
 
 html[data-unplug-hideChannelName="true"] ytd-video-owner-renderer #channel-name,
+html[data-unplug-hideChannelName="true"] ytd-video-owner-renderer #attributed-channel-name,
 html[data-unplug-hideChannelName="true"] ytd-watch-metadata #owner #channel-name {
   display: none !important;
 }

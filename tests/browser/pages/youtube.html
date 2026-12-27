@@ -178,6 +178,9 @@
             <div id="top-row">
               <div id="owner">
                 <ytd-video-owner-renderer>
+                  <!-- For a video by two channels, there are these instead. -->
+                  <div id="avatar-stack" data-hidden-by="hideChannelPic"><svg width="60" height="40"><circle r="20"/><circle cx="30" r="20"/></svg></div>
+                  <yt-attributed-string id="attributed-channel-name" data-hidden-by="hideChannelName"><a role="button">The Bakery and Loud</a></yt-attributed-string>
                   <a class="yt-simple-endpoint" href="/@bakery"><yt-img-shadow id="avatar" data-hidden-by="hideChannelPic"><svg><circle r="20"/></svg></yt-img-shadow></a>
                   <div id="upload-info">
                     <ytd-channel-name id="channel-name" data-hidden-by="hideChannelName"><yt-formatted-string id="text"><a href="/@bakery">The Bakery</a></yt-formatted-string></ytd-channel-name>
