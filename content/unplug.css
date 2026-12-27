@@ -16,6 +16,18 @@ html[data-unplug-hideFeed="true"] div[tab-identifier="FEwhat_to_watch"] .rich-gr
   display: none !important;
 }
 
+/* The calm card (lib/calm-card.js) that takes the feed's place: shown on
+   exactly the condition that hides the feed above, so the two can't
+   disagree. It picks its own text colour to suit the theme. */
+[data-unplug-card] {
+  display: none !important;
+}
+
+html[data-unplug-hideFeed="true"] ytd-browse[page-subtype="home"] [data-unplug-card="youtube-home"] {
+  display: block !important;
+  font-family: "Roboto", "Arial", sans-serif;
+}
+
 /* ==========================================================================
    1b. SPONSORED CARDS (ads mixed into feeds, search and Up next - not the
        ads inside the video player)

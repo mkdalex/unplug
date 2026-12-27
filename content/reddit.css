@@ -21,6 +21,16 @@ html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] [data-scroller
   display: none !important;
 }
 
+/* The calm card (lib/calm-card.js) in the feed's place, on exactly the same
+   condition. It picks its own text colour to suit the theme. */
+[data-unplug-card] {
+  display: none !important;
+}
+
+html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] [data-unplug-card="reddit-home"] {
+  display: block !important;
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
    2. HIDE POPULAR TAB (nav link)
    ══════════════════════════════════════════════════════════════════════════ */

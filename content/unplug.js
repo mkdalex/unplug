@@ -8,6 +8,7 @@
  * - Redirect /shorts/ links to the normal player
  * - Switch autoplay off (hiding its switch alone left it on)
  * - Score titles for the clickbait filter
+ * - Put a calm card (lib/calm-card.js) where the home feed was
  */
 
 (function () {
@@ -206,8 +207,31 @@
   // the page, so re-check the redirect on every in-app navigation.
   document.addEventListener("yt-navigate-finish", redirectShortsUrl);
 
+  // What the home page shows instead of recommendations. YouTube keeps the
+  // home page's elements around (hidden) while you watch something, so the
+  // card stays put in there too.
+  const homeCard = unplugCalmCard({
+    id: "youtube-home",
+    when: () => unplugIsOn("hideFeed"),
+    anchor: () => document.querySelector('ytd-browse[page-subtype="home"] ytd-rich-grid-renderer > #contents'),
+    title: "What are you here to watch?",
+    text: "Recommendations are hidden. Search for it, or pick up where you left off.",
+    search: {
+      placeholder: "Search YouTube",
+      url: (q) => location.origin + "/results?search_query=" + encodeURIComponent(q),
+    },
+    links: [
+      { label: "Subscriptions", href: "/feed/subscriptions" },
+      { label: "Watch later", href: "/playlist?list=WL" },
+      { label: "History", href: "/feed/history" },
+      { label: "Playlists", href: "/feed/playlists" },
+    ],
+    peek: { key: "hideFeed", minutes: 5, label: "Show recommendations for 5 minutes" },
+  });
+
   unplugStartSite({
     site: unplugSiteById("youtube"),
+    cards: [homeCard],
     onApply(changed) {
       redirectShortsUrl();
       disableAutoplay();

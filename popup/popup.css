@@ -76,6 +76,9 @@
 /* Small inline icons, drawn with masks so they take the text colour. */
 :root {
   --icon-eye-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3l18 18'/%3E%3Cpath d='M10.6 6.1A10 10 0 0 1 12 6c5 0 8.6 4.1 9.6 6-.5.9-1.4 2.2-2.7 3.4M6.6 6.6C4.6 7.9 3.2 9.9 2.4 12c1 1.9 4.6 6 9.6 6 1.8 0 3.4-.5 4.8-1.3'/%3E%3Cpath d='M9.9 9.9a3 3 0 0 0 4.2 4.2'/%3E%3C/svg%3E");
+  --icon-eye: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 12C3.4 10.1 7 6 12 6s8.6 4.1 9.6 6c-1 1.9-4.6 6-9.6 6s-8.6-4.1-9.6-6z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  --icon-pause: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='5' width='4' height='14' rx='1.3' fill='black'/%3E%3Crect x='14' y='5' width='4' height='14' rx='1.3' fill='black'/%3E%3C/svg%3E");
+  --icon-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z' fill='black'/%3E%3C/svg%3E");
   --icon-contrast: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.3' fill='none' stroke='black' stroke-width='2.3'/%3E%3Cpath d='M12 3.7a8.3 8.3 0 0 1 0 16.6z' fill='black'/%3E%3C/svg%3E");
 }
 
@@ -117,6 +120,20 @@ button { font: inherit; color: inherit; }
   font-variant-numeric: tabular-nums;
 }
 .bar-sub { font: 400 11.5px/1.3 system-ui, sans-serif; color: var(--ink-dim); }
+/* A copy loaded from a folder keeps its own settings - says so, so it's
+   never mistaken for the store copy. */
+.dev-pill {
+  flex: none;
+  align-self: flex-start;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--warn) 18%, transparent);
+  color: var(--warn);
+  font: 700 9.5px/1.2 system-ui, sans-serif;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  cursor: help;
+}
 
 /* ── Site tabs ────────────────────────────────────────── */
 .site-switch {
@@ -277,6 +294,14 @@ button.chip.feature.on::before {
   -webkit-mask-image: var(--icon-contrast);
   mask-image: var(--icon-contrast);
 }
+/* Peeked at from the page: still hidden in your settings, showing for a few
+   minutes. An open eye and a dashed edge until the peek runs out. */
+.chip.on.peeking { background: transparent; color: var(--ink); border-style: dashed; border-color: var(--accent-soft); }
+.chip.on.peeking > .chip-main::before,
+button.chip.on.peeking::before {
+  -webkit-mask-image: var(--icon-eye);
+  mask-image: var(--icon-eye);
+}
 
 .chip.has-badge { padding: 0; gap: 0; cursor: default; }
 .chip-main {
@@ -423,6 +448,31 @@ button.chip.feature.on::before {
   padding: 12px 13px;
 }
 
+/* ── Notices about the tab itself ─────────────────────── */
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--warn) 45%, transparent);
+  background: color-mix(in oklab, var(--warn) 10%, transparent);
+  font: 400 12px/1.45 system-ui, sans-serif;
+  color: var(--ink);
+}
+.notice-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 7px;
+  background: var(--warn);
+  color: #1b1405;
+  font: 650 11.5px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.notice-btn:hover { filter: brightness(1.08); }
+.notice-btn:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
+
 /* ── Unsupported-site state ───────────────────────────── */
 .sites { display: flex; flex-direction: column; gap: 6px; }
 .site-row {
@@ -461,9 +511,14 @@ button.chip.feature.on::before {
 .pick-dot { width: 11px; height: 11px; border-radius: 11px; border: 2px solid currentColor; flex: none; box-shadow: inset 0 0 0 2px transparent; position: relative; }
 .pick-dot::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: currentColor; }
 
-/* The master pause. Outlined so it doesn't compete with the picker. */
-.toggle-all-full {
-  display: block;
+/* Pause: outlined so it doesn't compete with the picker. Opens a row of
+   durations; while paused it becomes "Resume now" with a countdown. */
+.pause { display: flex; flex-direction: column; gap: 6px; }
+.pause-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   width: 100%;
   padding: 9px 0;
   border: 1.5px solid var(--chip-border);
@@ -474,12 +529,35 @@ button.chip.feature.on::before {
   cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
-.toggle-all-full:hover { background: var(--hover-bg); border-color: var(--chip-hover); }
-.toggle-all-full.active {
+.pause-btn:hover { background: var(--hover-bg); border-color: var(--chip-hover); }
+.pause-icon {
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  -webkit-mask: var(--icon-pause) center / contain no-repeat;
+  mask: var(--icon-pause) center / contain no-repeat;
+  opacity: .8;
+}
+.pause-left { font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; }
+.pause-left:empty { display: none; }
+.pause.active .pause-btn {
   border-color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
   color: var(--accent-soft);
 }
+.pause.active .pause-icon { -webkit-mask-image: var(--icon-play); mask-image: var(--icon-play); }
+.pause-menu { display: grid; grid-template-columns: repeat(3, 1fr) 1.6fr; gap: 5px; }
+.pause-menu button {
+  padding: 8px 0;
+  border: 1.5px solid var(--chip-border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: 550 11.5px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.pause-menu button:hover { border-color: var(--chip-hover); background: var(--card-hover); }
+.pause-btn:focus-visible, .pause-menu button:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 2px; }
 
 .foot-links { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 1px 2px 0; }
 .link {
@@ -489,12 +567,13 @@ button.chip.feature.on::before {
 .link:hover { color: var(--ink); }
 .link-danger:hover, .link-danger.armed { color: var(--danger); }
 .link-danger.armed { font-weight: 650; }
-.pick:focus-visible, .toggle-all-full:focus-visible, .link:focus-visible {
+.pick:focus-visible, .link:focus-visible {
   outline: 2px solid var(--accent-soft); outline-offset: 2px;
 }
 
 /* Everything's paused - the chip groups read as inert. */
 .body.disabled .group { opacity: .45; pointer-events: none; }
+.body.disabled .zonemap { opacity: .45; pointer-events: none; }
 
 /* ── Toast ────────────────────────────────────────────── */
 .toast {

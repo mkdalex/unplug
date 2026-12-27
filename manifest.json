@@ -39,25 +39,25 @@
   "content_scripts": [
     {
       "matches": ["*://www.youtube.com/*", "*://youtube.com/*", "*://m.youtube.com/*"],
-      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/picker.js", "lib/clickbait.js", "content/unplug.js"],
+      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/calm-card.js", "lib/picker.js", "lib/clickbait.js", "content/unplug.js"],
       "css": ["content/unplug.css"],
       "run_at": "document_start"
     },
     {
       "matches": ["*://www.reddit.com/*", "*://reddit.com/*", "*://new.reddit.com/*", "*://sh.reddit.com/*"],
-      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/picker.js", "content/reddit.js"],
+      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/calm-card.js", "lib/picker.js", "content/reddit.js"],
       "css": ["content/reddit.css"],
       "run_at": "document_start"
     },
     {
       "matches": ["*://x.com/*", "*://www.x.com/*", "*://mobile.x.com/*", "*://twitter.com/*", "*://www.twitter.com/*", "*://mobile.twitter.com/*"],
-      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/picker.js", "content/x.js"],
+      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/calm-card.js", "lib/picker.js", "content/x.js"],
       "css": ["content/x.css"],
       "run_at": "document_start"
     },
     {
       "matches": ["*://www.linkedin.com/*", "*://linkedin.com/*"],
-      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/picker.js", "content/linkedin.js"],
+      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/calm-card.js", "lib/picker.js", "content/linkedin.js"],
       "css": ["content/linkedin.css"],
       "run_at": "document_start"
     }

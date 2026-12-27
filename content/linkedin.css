@@ -63,6 +63,16 @@ html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [data-unplug
   display: none !important;
 }
 
+/* The calm card (lib/calm-card.js) in the feed's place, on exactly the same
+   condition. It picks its own text colour to suit the theme. */
+[data-unplug-card] {
+  display: none !important;
+}
+
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [data-unplug-card="linkedin-feed"] {
+  display: block !important;
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
    6. "START A POST" BOX
    ══════════════════════════════════════════════════════════════════════════ */

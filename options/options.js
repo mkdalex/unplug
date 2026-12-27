@@ -149,7 +149,7 @@
     }
     browser.storage.local
       .set(patch)
-      .then(() => browser.storage.local.remove(["_customHides", "_seenCustomIds", "_zoneChoice"]))
+      .then(() => browser.storage.local.remove(["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY]))
       .then(() => setStatus(status, "Done — every site is back to its defaults.", "ok"))
       .catch(() => setStatus(status, "Couldn't reset.", "err"));
   });

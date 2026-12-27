@@ -701,8 +701,30 @@
     sortFeedByRecent();
   }
 
+  // What the feed page shows instead of the feed. The anchor is the
+  // container markFeedContainer() marks, which only exists on /feed/.
+  const feedCard = unplugCalmCard({
+    id: "linkedin-feed",
+    when: () => on("linkedinHideFeed") && isFeedPage(),
+    anchor: () => document.querySelector('[data-unplug-li-feed="true"]'),
+    title: "What brings you to LinkedIn?",
+    text: "Your feed is hidden. Search, or go straight where you meant to.",
+    search: {
+      placeholder: "Search LinkedIn",
+      url: (q) => location.origin + "/search/results/all/?keywords=" + encodeURIComponent(q),
+    },
+    links: [
+      { label: "My Network", href: "/mynetwork/" },
+      { label: "Jobs", href: "/jobs/" },
+      { label: "Messaging", href: "/messaging/" },
+      { label: "Notifications", href: "/notifications/" },
+    ],
+    peek: { key: "linkedinHideFeed", minutes: 5, label: "Show the feed for 5 minutes" },
+  });
+
   unplugStartSite({
     site: unplugSiteById("linkedin"),
+    cards: [feedCard],
     onApply: (changed) => {
       // Turned on just now: switch, even if an earlier attempt gave up.
       if (changed && changed.includes("linkedinSortRecent")) restartSort();

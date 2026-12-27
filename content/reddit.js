@@ -378,13 +378,34 @@
     markShare();
   }
 
+  // The home feed toggle only applies to the home page (content/reddit.css).
+  const HOME = /^\/(best|hot|new|top|rising)?\/?$/;
+
+  // What the home page shows instead of its feed. "r/name" in the box goes
+  // straight to that community rather than searching for it.
+  const homeCard = unplugCalmCard({
+    id: "reddit-home",
+    when: () => unplugIsOn("redditHideFeed") && HOME.test(location.pathname),
+    anchor: () => document.querySelector("shreddit-feed"),
+    title: "What are you looking for?",
+    text: "Your home feed is hidden. Search Reddit, or type r/ and a community to go straight there.",
+    search: {
+      placeholder: "Search Reddit",
+      url: (q) => {
+        const sub = /^\/?r\/([A-Za-z0-9_]{2,21})\/?$/.exec(q);
+        return location.origin + (sub ? "/r/" + sub[1] + "/" : "/search/?q=" + encodeURIComponent(q));
+      },
+    },
+    peek: { key: "redditHideFeed", minutes: 5, label: "Show the home feed for 5 minutes" },
+  });
+
   unplugStartSite({
     site: unplugSiteById("reddit"),
     scan: scanAll,
+    cards: [homeCard],
     // Reddit's pages are heavy and mutate constantly; ten passes a second is
     // plenty to catch new elements.
     minInterval: 100,
-    // The home feed toggle only applies to the home page (content/reddit.css).
-    route: (path) => (/^\/(best|hot|new|top|rising)?\/?$/.test(path) ? "home" : ""),
+    route: (path) => (HOME.test(path) ? "home" : ""),
   });
 })();

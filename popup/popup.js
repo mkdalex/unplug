@@ -20,7 +20,12 @@
   const body = document.getElementById("body");
   const pickBtn = document.getElementById("pick-element");
   const pickLabel = document.getElementById("pick-label");
-  const toggleAllBtn = document.getElementById("toggle-all");
+  const pauseBtn = document.getElementById("pause-btn");
+  const pauseLabel = document.getElementById("pause-label");
+  const pauseLeft = document.getElementById("pause-left");
+  const pauseMenu = document.getElementById("pause-menu");
+  const pauseWrap = document.getElementById("pause");
+  const devPill = document.getElementById("dev-pill");
   const resetBtn = document.getElementById("reset");
   const backupBtn = document.getElementById("backup");
 
@@ -118,8 +123,19 @@
 
   let activeSite = SITES[0];
   let currentTabSiteId = null;
-  let settings = {};
-  let allDisabled = false;
+  let settings = {}; // the active site's stored values
+  let pauseValue = false; // the active site's pause, as stored
+  let peeks = {}; // setting key -> when its peek ends
+  // What the content script in the current tab said: null until it answers
+  // (or fails to - then running is false).
+  let tabStatus = null;
+
+  const pauseInfo = () => unplugPauseInfo(pauseValue, Date.now());
+  const isPaused = () => pauseInfo().paused;
+  const peekLeft = (key) => {
+    const until = peeks[key];
+    return typeof until === "number" ? until - Date.now() : 0;
+  };
 
   const shortLabel = (s) => s.short || s.label;
   const val = (key) => settings[key];
@@ -268,14 +284,26 @@
   function buildSingle(site, s) {
     const selKey = SELECT_ON[s.key];
     const sel = selKey ? site.settings.find((x) => x.key === selKey) : null;
+    // Peeked at from the page ("Show the feed for 5 minutes"): still hidden
+    // as far as your settings go, just showing for now.
+    const peeking = !!val(s.key) && peekLeft(s.key) > 0;
+    const peekNote = peeking
+      ? "Showing for " + Math.ceil(peekLeft(s.key) / 60000) + " more min, then hidden again."
+      : "";
     const chip = makeChip(shortLabel(s), !!val(s.key), {
       badge: !!sel,
-      extraClass: s.kind === "feature" ? "feature" : "",
-      title: s.hint || "",
+      extraClass: (s.kind === "feature" ? "feature" : "") + (peeking ? " peeking" : ""),
+      title: [peekNote, s.hint || ""].filter(Boolean).join(" "),
     });
 
     chip.main.addEventListener("click", () => {
       const on = !val(s.key);
+      // Switching it either way settles it, so a running peek is over.
+      if (peekLeft(s.key) > 0) {
+        delete peeks[s.key];
+        chip.root.classList.remove("peeking");
+        unplugSetPeek(s.key, 0);
+      }
       save({ [s.key]: on }).then(() => {
         setChipState(chip, on);
         refreshCounts();
@@ -436,10 +464,101 @@
         if (zone) paintZoneCount(btn, activeSite, zone);
       }
     }
-    setHeader(hiddenCount(activeSite), "hidden on " + activeSite.label);
-    toggleAllBtn.textContent = allDisabled ? "Put it all back" : "Show everything again";
-    toggleAllBtn.classList.toggle("active", allDisabled);
+    if (isPaused()) setHeader(null, "Paused on " + activeSite.label);
+    else setHeader(hiddenCount(activeSite), "hidden on " + activeSite.label);
+    paintPause();
   }
+
+  /* ── Pause ───────────────────────────────────────────── */
+  //
+  // Everything on the site shows for a while, then goes back by itself -
+  // the content script keeps its own timer, so closing the popup (or the
+  // browser) doesn't matter. Nothing about your settings changes.
+
+  function timeLeft(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0") : m + ":" + String(sec).padStart(2, "0");
+  }
+
+  function clockTime(ts) {
+    return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+
+  function pauseSubText() {
+    const p = pauseInfo();
+    return p.until
+      ? "Everything's showing until " + clockTime(p.until) + ", then it's tidied away again."
+      : "Everything's showing until you resume.";
+  }
+
+  function paintPause() {
+    const p = pauseInfo();
+    pauseWrap.classList.toggle("active", p.paused);
+    pauseLabel.textContent = p.paused ? "Resume now" : "Pause on " + activeSite.label;
+    pauseLeft.textContent = p.until ? timeLeft(p.until - Date.now()) + " left" : "";
+    pauseBtn.setAttribute("aria-expanded", String(!p.paused && !pauseMenu.hidden));
+    if (p.paused) pauseMenu.hidden = true;
+  }
+
+  // While a timed pause runs, the countdown ticks; when it ends, the popup
+  // catches up with the page.
+  let pauseTimer = null;
+  function startPauseClock() {
+    clearInterval(pauseTimer);
+    pauseTimer = null;
+    if (!pauseInfo().until) return;
+    pauseTimer = setInterval(() => {
+      if (isPaused()) {
+        paintPause();
+        barSub.textContent = pauseSubText();
+      } else {
+        clearInterval(pauseTimer);
+        pauseTimer = null;
+        renderSite();
+      }
+    }, 1000);
+  }
+
+  function setPause(minutes) {
+    const site = activeSite;
+    return unplugSetPause(site, minutes).then((value) => {
+      if (site !== activeSite) return;
+      pauseValue = value;
+      renderSite();
+      if (minutes === 0) showToast(site.label + " is tidy again");
+      else if (minutes === null) showToast("Paused — everything on " + site.label + " is showing");
+      else showToast("Paused for " + (minutes >= 60 ? minutes / 60 + " hour" : minutes + " min"));
+    });
+  }
+
+  pauseBtn.addEventListener("click", () => {
+    if (isPaused()) {
+      setPause(0);
+      return;
+    }
+    pauseMenu.hidden = !pauseMenu.hidden;
+    paintPause();
+    if (!pauseMenu.hidden) pauseMenu.querySelector("button").focus();
+  });
+
+  for (const btn of pauseMenu.querySelectorAll("button")) {
+    btn.addEventListener("click", () => {
+      pauseMenu.hidden = true;
+      setPause(btn.dataset.minutes ? Number(btn.dataset.minutes) : null).then(() => pauseBtn.focus());
+    });
+  }
+
+  pauseMenu.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") {
+      ev.stopPropagation();
+      pauseMenu.hidden = true;
+      paintPause();
+      pauseBtn.focus();
+    }
+  });
 
   /* ── Things you picked (element picker rules) ──────── */
 
@@ -701,15 +820,15 @@
     disarmReset();
     body.textContent = "";
     renderSiteSwitch();
-    toggleAllBtn.hidden = false;
+    pauseWrap.hidden = false;
     resetBtn.hidden = false;
 
-    barSub.textContent = allDisabled
-      ? "Everything is showing until you put it back."
-      : "Highlighted means hidden. Click to switch.";
-    body.classList.toggle("disabled", allDisabled);
+    const paused = isPaused();
+    barSub.textContent = paused ? pauseSubText() : "Highlighted means hidden. Click to switch.";
+    body.classList.toggle("disabled", paused);
     body.setAttribute("role", "tabpanel");
     body.setAttribute("aria-label", activeSite.label + " settings");
+    renderNotice();
 
     if (activeSite.zones) {
       // One region at a time, chosen from the map. buildGroup is reused as-is
@@ -731,6 +850,54 @@
     refreshCounts();
     renderCustomHides();
     updatePickBtn();
+    startPauseClock();
+  }
+
+  // Problems with the tab itself go above everything else: Unplug not
+  // running there yet (the page was open before it was installed or
+  // updated), or another copy of Unplug running there too.
+  function renderNotice() {
+    const old = document.getElementById("notice");
+    if (old) old.remove();
+    if (!tabStatus || currentTabSiteId !== activeSite.id) return;
+
+    let text = "";
+    let action = null;
+    if (!tabStatus.running) {
+      text = "Unplug isn't running in this tab yet — the page was open before Unplug was installed or updated.";
+      action = { label: "Reload tab", run: reloadTab };
+    } else if (tabStatus.otherCopy) {
+      text =
+        "Another copy of Unplug is running in this tab, and the two overwrite each other — " +
+        "so switching something here may seem to do nothing. Turn one of them off on your " +
+        "browser's extensions page.";
+    }
+    if (!text) return;
+
+    const box = document.createElement("div");
+    box.id = "notice";
+    box.className = "notice";
+    box.setAttribute("role", "alert");
+    const p = document.createElement("p");
+    p.textContent = text;
+    box.appendChild(p);
+    if (action) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "notice-btn";
+      btn.textContent = action.label;
+      btn.addEventListener("click", action.run);
+      box.appendChild(btn);
+    }
+    body.prepend(box);
+  }
+
+  function reloadTab() {
+    browser.tabs
+      .query({ active: true, currentWindow: true })
+      .then((tabs) => tabs.length && browser.tabs.reload(tabs[0].id))
+      .then(() => window.close())
+      .catch(() => showToast("Couldn't reload the tab — try reloading it yourself"));
   }
 
   // A host on a supported site's domain that Unplug doesn't run on - old
@@ -756,8 +923,9 @@
     body.removeAttribute("aria-label");
     siteSwitch.hidden = true;
     // Both act on one site, and on this page there isn't one.
-    toggleAllBtn.hidden = true;
+    pauseWrap.hidden = true;
     resetBtn.hidden = true;
+    clearInterval(pauseTimer);
     setHeader(null, "Unplug");
     barSub.textContent = "Nothing to do on " + tab.host;
 
@@ -778,11 +946,9 @@
     const sites = document.createElement("div");
     sites.className = "sites";
     for (const site of SITES) {
-      const disabled = !!settings[site.disabledKey];
-      const n = boolSettings(site).reduce(
-        (sum, s) => sum + (settings[s.key] != null ? Number(!!settings[s.key]) : Number(!!s.default)),
-        0
-      );
+      const data = overview[site.id];
+      const disabled = unplugPauseInfo(data.pause, Date.now()).paused;
+      const n = boolSettings(site).reduce((sum, s) => sum + Number(!!data.values[s.key]), 0);
       const row = document.createElement("button");
       row.type = "button";
       row.className = "site-row";
@@ -806,18 +972,18 @@
 
   /* ── Site switching ─────────────────────────────────── */
 
+  // Every site's settings and pause, for the overview shown on other pages.
+  let overview = {};
+
   function loadSite(site) {
-    const keys = Object.assign({}, unplugDefaults(site), {
-      [site.disabledKey]: false,
-      [site.savedKey]: null,
-      _zoneChoice: null,
-    });
-    return browser.storage.local.get(keys).then((data) => {
-      zoneChoice = unplugIsPlainObject(data._zoneChoice) ? data._zoneChoice : null;
-      delete data._zoneChoice; // UI state, not configuration
-      settings = data;
-      allDisabled = !!data[site.disabledKey];
-    });
+    return Promise.all([unplugLoadSite(site), browser.storage.local.get({ _zoneChoice: null })]).then(
+      ([data, ui]) => {
+        zoneChoice = unplugIsPlainObject(ui._zoneChoice) ? ui._zoneChoice : null;
+        settings = data.values;
+        pauseValue = data.pause;
+        peeks = data.peeks;
+      }
+    );
   }
 
   let switchToken = 0;
@@ -844,11 +1010,13 @@
   }
 
   function updatePickBtn() {
-    const usable = currentTabSiteId === activeSite.id;
-    pickBtn.disabled = !usable;
-    pickLabel.textContent = usable
-      ? "Point at something to hide it"
-      : "Switch to your " + activeSite.label + " tab to pick";
+    let label = "Point at something to hide it";
+    if (currentTabSiteId !== activeSite.id) label = "Switch to your " + activeSite.label + " tab to pick";
+    else if (tabStatus && !tabStatus.running) label = "Reload the tab to pick";
+    // A pick made now wouldn't disappear until the pause ends.
+    else if (isPaused()) label = "Resume to pick";
+    pickBtn.disabled = label !== "Point at something to hide it";
+    pickLabel.textContent = label;
   }
 
   pickBtn.addEventListener("click", () => {
@@ -858,15 +1026,7 @@
     });
   });
 
-  /* ── Master toggle / reset / backup ─────────────────── */
-
-  toggleAllBtn.addEventListener("click", () => {
-    toggleAllForSite(activeSite).then((patch) => {
-      Object.assign(settings, patch);
-      allDisabled = !!patch[activeSite.disabledKey];
-      renderSite();
-    });
-  });
+  /* ── Reset / backup ──────────────────────────────────── */
 
   // Two clicks instead of a confirm() dialog - dialogs in a popup are clumsy
   // and Firefox closes the popup when one opens.
@@ -888,16 +1048,13 @@
     }
     disarmReset();
     const site = activeSite;
-    const patch = unplugDefaults(site);
-    patch[site.disabledKey] = false;
-    patch[site.savedKey] = null;
-    browser.storage.local.set(patch).then(() => {
-      if (site !== activeSite) return;
-      settings = patch;
-      allDisabled = false;
-      renderSite();
-      showToast(site.label + " is back to its defaults");
-    });
+    unplugResetSite(site)
+      .then(() => loadSite(site))
+      .then(() => {
+        if (site !== activeSite) return;
+        renderSite();
+        showToast(site.label + " is back to its defaults");
+      });
   });
 
   // Backup and restore live on the options page: Firefox closes a popup the
@@ -947,22 +1104,49 @@
       .catch(() => ({ siteId: null, host: "this page", related: null }));
   }
 
+  // Asks the content script in the tab how things are. No answer means it
+  // isn't running there.
+  function checkTab() {
+    return sendToActiveTab({ type: "unplug:status" }).then((res) => {
+      tabStatus = res && res.ok ? { running: true, otherCopy: !!res.otherCopy } : { running: false, otherCopy: false };
+      renderNotice();
+      updatePickBtn();
+    });
+  }
+
+  // A copy loaded from a folder (Load unpacked / Load Temporary Add-on) says
+  // so, since it keeps its own settings, separate from a store copy's.
+  function markTestCopy() {
+    try {
+      if (!browser.management || !browser.management.getSelf) return;
+      browser.management.getSelf().then(
+        (self) => {
+          devPill.hidden = !(self && self.installType === "development");
+        },
+        () => {}
+      );
+    } catch (e) {
+      /* not available here */
+    }
+  }
+
   function init() {
     // Leftover from an older popup that remembered the last tab but never
     // used it.
     browser.storage.local.remove("_activeTab");
+    markTestCopy();
 
     detectTab().then((tab) => {
       currentTabSiteId = tab.siteId;
       if (tab.siteId) {
-        switchSite(SITES.find((s) => s.id === tab.siteId));
+        switchSite(SITES.find((s) => s.id === tab.siteId)).then(checkTab);
         return;
       }
       // Every site's values, so the counts on the standby screen are real.
-      const keys = Object.assign({}, ...SITES.map(unplugDefaults));
-      for (const site of SITES) keys[site.disabledKey] = false;
-      browser.storage.local.get(keys).then((data) => {
-        settings = data;
+      Promise.all(SITES.map(unplugLoadSite)).then((all) => {
+        SITES.forEach((site, i) => {
+          overview[site.id] = all[i];
+        });
         renderUnsupported(tab);
       });
     });

@@ -12,6 +12,7 @@
       <h1 class="bar-title"><span class="count" id="bar-count" hidden></span><span id="bar-title">Unplug</span></h1>
       <p class="bar-sub" id="bar-sub">Loading…</p>
     </div>
+    <span class="dev-pill" id="dev-pill" hidden title="This copy was loaded from a folder. Its settings are separate from any copy installed from a store.">Test copy</span>
   </header>
 
   <nav class="site-switch" id="site-switch" role="tablist" aria-label="Site" hidden></nav>
@@ -22,7 +23,17 @@
     <button class="pick" id="pick-element" type="button">
       <span class="pick-dot" aria-hidden="true"></span><span id="pick-label">Point at something to hide it</span>
     </button>
-    <button class="toggle-all-full" id="toggle-all" type="button">Show everything again</button>
+    <div class="pause" id="pause">
+      <button class="pause-btn" id="pause-btn" type="button" aria-expanded="false" aria-controls="pause-menu">
+        <span class="pause-icon" aria-hidden="true"></span><span id="pause-label">Pause</span><span class="pause-left" id="pause-left"></span>
+      </button>
+      <div class="pause-menu" id="pause-menu" role="group" aria-label="Show everything for" hidden>
+        <button type="button" data-minutes="5">5 min</button>
+        <button type="button" data-minutes="15">15 min</button>
+        <button type="button" data-minutes="60">1 hour</button>
+        <button type="button" data-minutes="">Until I resume</button>
+      </div>
+    </div>
     <div class="foot-links">
       <button class="link" id="backup" type="button">Back up or restore</button>
       <button class="link link-danger" id="reset" type="button">Reset to defaults</button>
