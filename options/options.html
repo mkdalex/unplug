@@ -4,42 +4,56 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>Unplug – Back up, restore or reset</title>
-  <link rel="icon" href="../icons/icon-32.png">
+  <title>Unplug settings</title>
+  <link rel="icon" href="../icons/icon.svg">
+  <link rel="stylesheet" href="../lib/ui.css">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
   <main class="page">
     <header class="head">
-      <img class="mark" src="../icons/icon-128.png" alt="" width="44" height="44">
-      <div>
+      <img class="mark" src="../icons/icon.svg" alt="" width="44" height="44">
+      <div class="head-text">
         <h1>Unplug</h1>
-        <p class="sub">Back up, restore or reset your settings. All of it stays on this device.</p>
+        <p class="sub">All your settings stay on this device.</p>
       </div>
+      <span class="dev-pill" id="dev-pill" hidden title="This copy was loaded from a folder. Its settings are separate from any copy installed from a store.">Test copy</span>
     </header>
 
-    <section class="card" aria-labelledby="h-backup">
-      <h2 id="h-backup">Back up</h2>
-      <p>Saves a file with your settings for <span class="site-list"></span>, plus everything you've hidden with the picker.</p>
-      <div class="row">
-        <button class="btn primary" id="download" type="button">Download backup</button>
-        <span class="status" id="download-status" role="status"></span>
-      </div>
+    <!-- Shown when background/background.js opens this page after installing, as
+         options.html#welcome. The id differs so the browser doesn't scroll to it. -->
+    <section class="welcome" id="welcome-card" aria-labelledby="h-welcome" hidden>
+      <h2 id="h-welcome">You're unplugged.</h2>
+      <p><span class="site-list"></span> just got quieter: the most distracting parts are already hidden.</p>
+      <ol>
+        <li><b>Pin it.</b> Click the puzzle piece in your browser's toolbar and pin Unplug, so it's one click away.</li>
+        <li><b>Reload open tabs.</b> Pages that were already open pick Unplug up after a reload.</li>
+        <li><b>Make it yours.</b> Click the icon on any of those sites to switch things on and off, or to point at something else you want gone.</li>
+      </ol>
     </section>
 
-    <section class="card" aria-labelledby="h-restore">
-      <h2 id="h-restore">Restore</h2>
-      <p>Loads a backup file, including ones saved with the popup's old Export button. Each site in the file gets its settings and picked elements back; sites the file doesn't cover are left alone.</p>
+    <section class="card" aria-labelledby="h-levels">
+      <h2 id="h-levels">How much to hide</h2>
+      <p>Choose a level for every site at once, or set them one by one. To fine-tune a site, click Unplug in your toolbar.</p>
+      <div class="level-cards" id="level-cards" role="group" aria-label="Level for every site"></div>
+      <div class="level-rows" id="level-rows"></div>
+      <span class="status" id="levels-status" role="status"></span>
+    </section>
+
+    <section class="card" aria-labelledby="h-backup">
+      <h2 id="h-backup">Back up and restore</h2>
+      <p>A backup is a file with your settings for every site and everything you've hidden by pointing at it. Restoring one replaces the settings of the sites it covers and leaves the others alone.</p>
       <div class="row">
-        <button class="btn" id="restore" type="button">Choose a backup file…</button>
-        <span class="status" id="restore-status" role="status"></span>
+        <button class="btn primary" id="download" type="button">Download backup</button>
+        <button class="btn" id="restore" type="button">Restore from a file…</button>
+        <span class="status" id="backup-status" role="status"></span>
       </div>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </section>
 
     <section class="card" aria-labelledby="h-channels">
       <h2 id="h-channels">Clickbait filter memory</h2>
-      <p>So repeat offenders get caught sooner, the clickbait filter keeps a running score for each YouTube channel whose titles it has checked. <span id="channel-count"></span></p>
+      <p>The clickbait filter keeps a running score for each YouTube channel whose titles it has checked, so repeat offenders get caught sooner. <span id="channel-count"></span></p>
       <div class="row">
         <button class="btn" id="clear-channels" type="button">Forget channel scores</button>
         <span class="status" id="channels-status" role="status"></span>
@@ -48,7 +62,7 @@
 
     <section class="card" aria-labelledby="h-reset">
       <h2 id="h-reset">Start over</h2>
-      <p>Puts every site back to its defaults and removes everything you've hidden with the picker.</p>
+      <p>Puts every site back to Balanced and removes your own mixes and everything you've hidden by pointing at it.</p>
       <div class="row">
         <button class="btn danger" id="reset-all" type="button">Reset everything</button>
         <span class="status" id="reset-status" role="status"></span>
@@ -61,6 +75,7 @@
   <script src="../lib/browser-polyfill.js"></script>
   <script src="../lib/settings.js"></script>
   <script src="../lib/backup.js"></script>
+  <script src="../lib/ui.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

@@ -1,9 +1,11 @@
 /**
- * Unplug - Options page: back up, restore, reset.
+ * Unplug - Settings Page
  *
- * This lives in a tab rather than the popup because Firefox closes a popup
- * the moment a file picker opens, which made restoring from the popup
- * impossible there.
+ * Levels for every site, backup and restore, the clickbait filter's memory
+ * and starting over - and, straight after installing, a short welcome.
+ *
+ * Backup and restore live in a tab rather than the popup because Firefox
+ * closes a popup the moment a file picker opens.
  */
 
 (function () {
@@ -26,16 +28,80 @@
   const siteList = labels.length > 1 ? labels.slice(0, -1).join(", ") + " and " + labels[labels.length - 1] : labels[0];
   for (const el of document.querySelectorAll(".site-list")) el.textContent = siteList;
 
-  try {
-    $("version").textContent = "Unplug " + browser.runtime.getManifest().version;
-  } catch (e) {
-    /* not fatal */
+  $("version").textContent = "Unplug " + browser.runtime.getManifest().version;
+  $("welcome-card").hidden = location.hash !== "#welcome";
+  unplugMarkTestCopy($("dev-pill"));
+
+  /* ── How much to hide ── */
+
+  const allCards = UNPLUG_LEVELS.map((level) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "level-card";
+    btn.dataset.level = level.id;
+    const name = document.createElement("strong");
+    name.textContent = level.label;
+    const text = document.createElement("span");
+    text.textContent = level.text;
+    btn.append(name, text);
+    btn.addEventListener("click", () => setLevel(UNPLUG_SITES, level.id));
+    $("level-cards").appendChild(btn);
+    return btn;
+  });
+
+  const rows = UNPLUG_SITES.map((site) => {
+    const row = document.createElement("div");
+    row.className = "level-row";
+    const name = document.createElement("span");
+    name.className = "level-site";
+    name.dataset.site = site.id;
+    const dot = document.createElement("span");
+    dot.className = "site-dot";
+    dot.setAttribute("aria-hidden", "true");
+    name.append(dot, site.label);
+    const count = document.createElement("span");
+    count.className = "level-count";
+    const buttons = unplugLevelButtons(site, (level) => setLevel([site], level));
+    row.append(name, count, buttons.root);
+    $("level-rows").appendChild(row);
+    return { site, count, buttons };
+  });
+
+  function setLevel(sites, level) {
+    // One after another: each site's change also updates the mixes they share.
+    // The buttons light up through the storage listener below.
+    sites
+      .reduce((before, site) => before.then(() => unplugSetLevel(site, level)), Promise.resolve())
+      .then(
+        () => setStatus($("levels-status"), ""),
+        () => setStatus($("levels-status"), "Couldn't change that. Try again?", "err")
+      );
+  }
+
+  function refreshLevels() {
+    return Promise.all([
+      Promise.all(UNPLUG_SITES.map(unplugLoadSite)),
+      browser.storage.local.get({ [UNPLUG_MIXES_KEY]: {} }),
+    ]).then(([all, d]) => {
+      const levels = rows.map(({ site, count, buttons }, i) => {
+        const level = unplugLevelOf(site, all[i].values);
+        buttons.paint(level, !!unplugCleanMix(site, d[UNPLUG_MIXES_KEY]));
+        count.textContent = unplugPauseInfo(all[i].pause, Date.now()).paused
+          ? "Paused"
+          : unplugHiddenCount(site, all[i].values) + " hidden";
+        return level;
+      });
+      for (const btn of allCards) {
+        btn.setAttribute("aria-pressed", String(levels.every((l) => l === btn.dataset.level)));
+      }
+    });
   }
 
   /* ── Back up ── */
 
+  const backupStatus = $("backup-status");
+
   $("download").addEventListener("click", () => {
-    const status = $("download-status");
     unplugBuildBackup()
       .then((data) => {
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -48,9 +114,9 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 10000);
         const rules = Object.values(data._customHides).reduce((n, list) => n + list.length, 0);
-        setStatus(status, "Saved — settings for every site" + (rules ? " and " + plural(rules, "picked element", "picked elements") : "") + ".", "ok");
+        setStatus(backupStatus, "Saved — settings for every site" + (rules ? " and " + plural(rules, "picked element", "picked elements") : "") + ".", "ok");
       })
-      .catch(() => setStatus(status, "Couldn't create the backup.", "err"));
+      .catch(() => setStatus(backupStatus, "Couldn't create the backup.", "err"));
   });
 
   /* ── Restore ── */
@@ -62,10 +128,9 @@
     const file = fileInput.files && fileInput.files[0];
     fileInput.value = "";
     if (!file) return;
-    const status = $("restore-status");
 
     if (file.size > MAX_FILE_BYTES) {
-      setStatus(status, "That file is far too big to be an Unplug backup.", "err");
+      setStatus(backupStatus, "That file is far too big to be an Unplug backup.", "err");
       return;
     }
 
@@ -85,8 +150,7 @@
         if (res.settings) parts.push(plural(res.settings, "setting", "settings"));
         if (res.rules) parts.push(plural(res.rules, "picked element", "picked elements"));
         const what = parts.length ? parts.join(" and ") : "an empty picked-elements list";
-        setStatus(status, "Restored " + what + " for " + res.sites.join(", ") + ".", "ok");
-        refreshChannelCount();
+        setStatus(backupStatus, "Restored " + what + " for " + res.sites.join(", ") + ".", "ok");
       })
       .catch((err) => {
         const msg =
@@ -95,7 +159,7 @@
             : err && (err.message === "not-a-backup" || err.message === "nothing-to-restore")
               ? "That file doesn't contain any Unplug settings."
               : "Couldn't restore that file.";
-        setStatus(status, msg, "err");
+        setStatus(backupStatus, msg, "err");
       });
   });
 
@@ -112,13 +176,23 @@
   }
 
   $("clear-channels").addEventListener("click", () => {
-    browser.storage.local.remove("_channelScores").then(() => {
-      setStatus($("channels-status"), "Forgotten.", "ok");
-      refreshChannelCount();
-    });
+    browser.storage.local.remove("_channelScores").then(() => setStatus($("channels-status"), "Forgotten.", "ok"));
   });
 
-  refreshChannelCount();
+  /* ── Keeping up with changes made here, in the popup or on a page ── */
+
+  let refreshTimer = null;
+
+  function refresh() {
+    refreshTimer = null;
+    refreshLevels();
+    refreshChannelCount();
+  }
+
+  browser.storage.onChanged.addListener((changes, area) => {
+    if (area === "local" && !refreshTimer) refreshTimer = setTimeout(refresh, 50);
+  });
+  refresh();
 
   /* ── Start over ── */
 
@@ -149,8 +223,8 @@
     }
     browser.storage.local
       .set(patch)
-      .then(() => browser.storage.local.remove(["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY]))
-      .then(() => setStatus(status, "Done — every site is back to its defaults.", "ok"))
+      .then(() => browser.storage.local.remove(["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY, UNPLUG_MIXES_KEY]))
+      .then(() => setStatus(status, "Done — every site is back to Balanced.", "ok"))
       .catch(() => setStatus(status, "Couldn't reset.", "err"));
   });
 })();

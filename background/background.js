@@ -1,0 +1,38 @@
+/**
+ * Unplug - Background Script
+ *
+ * Does the two things only a background script can: opens the welcome page
+ * after a first install, and turns the toolbar icon gray in tabs where Unplug
+ * is paused. It remembers nothing, so the browser is free to stop it between
+ * events.
+ *
+ * Chrome runs this file as a service worker, Firefox as a background page.
+ * manifest.json names it both ways, and each browser ignores the other's key.
+ */
+
+"use strict";
+
+const api = typeof browser === "undefined" ? chrome : browser;
+
+api.runtime.onInstalled.addListener((details) => {
+  if (details.reason !== "install") return;
+  api.tabs.create({ url: api.runtime.getURL("options/options.html#welcome") });
+});
+
+function iconPaths(name) {
+  return {
+    16: api.runtime.getURL("icons/" + name + "-16.png"),
+    32: api.runtime.getURL("icons/" + name + "-32.png"),
+  };
+}
+
+// Sent by lib/site-runtime.js when a pause starts or ends in its tab. An icon
+// set for one tab lasts until that tab loads another page, which then reports
+// for itself.
+api.runtime.onMessage.addListener((msg, sender) => {
+  if (!msg || msg.type !== "unplug:paused" || !sender.tab) return;
+  const tabId = sender.tab.id;
+  const gone = () => {}; // the tab closed in the meantime
+  api.action.setIcon({ tabId, path: iconPaths(msg.paused ? "paused" : "icon") }).catch(gone);
+  api.action.setTitle({ tabId, title: msg.paused ? "Unplug (paused on this site)" : "Unplug" }).catch(gone);
+});

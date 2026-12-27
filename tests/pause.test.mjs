@@ -86,7 +86,7 @@ test("loading a site validates what's stored", async () => {
   assert.equal(data.pause, false);
 });
 
-test("pausing stores a end time, forever or nothing", async () => {
+test("pausing stores an end time, forever or nothing", async () => {
   const { storage, run } = setup();
   const before = Date.now();
   await run(`unplugSetPause(unplugSiteById("reddit"), 15)`);
@@ -105,18 +105,4 @@ test("peeks are added, ended, and expired ones are swept up", async () => {
   assert.ok(storage.store._peeks.hideFeed > Date.now() + 4 * 60_000);
   await run(`unplugSetPeek("hideFeed", 0)`);
   assert.deepEqual(Object.keys(storage.store._peeks), ["hideShorts"]);
-});
-
-test("resetting a site clears its pause and its peeks, not other sites'", async () => {
-  const { storage, run } = setup({
-    hideShorts: false,
-    _allDisabled: Date.now() + 60_000,
-    _peeks: { hideFeed: Date.now() + 60_000, linkedinHideFeed: Date.now() + 60_000 },
-    redditHideFeed: true,
-  });
-  await run(`unplugResetSite(unplugSiteById("youtube"))`);
-  assert.equal(storage.store.hideShorts, true);
-  assert.equal(storage.store._allDisabled, false);
-  assert.deepEqual(Object.keys(storage.store._peeks), ["linkedinHideFeed"]);
-  assert.equal(storage.store.redditHideFeed, true, "other sites untouched");
 });

@@ -25,9 +25,7 @@
   const pauseLeft = document.getElementById("pause-left");
   const pauseMenu = document.getElementById("pause-menu");
   const pauseWrap = document.getElementById("pause");
-  const devPill = document.getElementById("dev-pill");
-  const resetBtn = document.getElementById("reset");
-  const backupBtn = document.getElementById("backup");
+  const settingsBtn = document.getElementById("settings");
 
   // Presentation only: how each site's categories are grouped in the popup,
   // plus its footnote.
@@ -126,6 +124,7 @@
   let settings = {}; // the active site's stored values
   let pauseValue = false; // the active site's pause, as stored
   let peeks = {}; // setting key -> when its peek ends
+  let mix = null; // your own settings for the site, set aside while a level is on
   // What the content script in the current tab said: null until it answers
   // (or fails to - then running is false).
   let tabStatus = null;
@@ -149,14 +148,6 @@
     return labels.slice(0, -1).join(", ") + ", " + conjunction + " " + labels[labels.length - 1];
   }
 
-  function boolSettings(site) {
-    return site.settings.filter((s) => s.type !== "select");
-  }
-
-  function hiddenCount(site) {
-    return boolSettings(site).reduce((n, s) => n + (val(s.key) ? 1 : 0), 0);
-  }
-
   function save(patch) {
     Object.assign(settings, patch);
     return browser.storage.local.set(patch);
@@ -166,6 +157,28 @@
     barCount.hidden = count == null;
     barCount.textContent = count == null ? "" : String(count);
     barTitle.textContent = title;
+  }
+
+  /* ── Levels ──────────────────────────────── */
+
+  let levelButtons = null;
+
+  function paintLevels() {
+    if (levelButtons) levelButtons.paint(unplugLevelOf(activeSite, settings), !!mix);
+  }
+
+  function pickLevel(level) {
+    const site = activeSite;
+    const wasYours = !unplugLevelOf(site, settings);
+    unplugSetLevel(site, level)
+      .then(() => loadSite(site))
+      .then(() => {
+        if (site !== activeSite) return;
+        renderSite();
+        const btn = body.querySelector('.level[data-level="' + level + '"]');
+        if (btn) btn.focus();
+        if (wasYours) showToast("Your own mix is kept under Yours");
+      });
   }
 
   /* ── Zones (LinkedIn) ────────────────────── */
@@ -464,8 +477,9 @@
         if (zone) paintZoneCount(btn, activeSite, zone);
       }
     }
+    paintLevels();
     if (isPaused()) setHeader(null, "Paused on " + activeSite.label);
-    else setHeader(hiddenCount(activeSite), "hidden on " + activeSite.label);
+    else setHeader(unplugHiddenCount(activeSite, settings), "hidden on " + activeSite.label);
     paintPause();
   }
 
@@ -634,6 +648,7 @@
     const wrap = document.createElement("section");
     wrap.className = "group";
     wrap.id = "custom-section";
+    wrap.inert = isPaused();
     const { head, count } = groupHead("Things you picked");
     count.textContent = rules.length ? String(rules.length) : "";
     wrap.appendChild(head);
@@ -817,18 +832,18 @@
   /* ── Views ──────────────────────────────────────────── */
 
   function renderSite() {
-    disarmReset();
     body.textContent = "";
     renderSiteSwitch();
     pauseWrap.hidden = false;
-    resetBtn.hidden = false;
 
     const paused = isPaused();
     barSub.textContent = paused ? pauseSubText() : "Highlighted means hidden. Click to switch.";
-    body.classList.toggle("disabled", paused);
     body.setAttribute("role", "tabpanel");
     body.setAttribute("aria-label", activeSite.label + " settings");
     renderNotice();
+
+    levelButtons = unplugLevelButtons(activeSite, pickLevel);
+    body.appendChild(levelButtons.root);
 
     if (activeSite.zones) {
       // One region at a time, chosen from the map. buildGroup is reused as-is
@@ -839,6 +854,8 @@
     } else {
       for (const group of activeSite.groups) body.appendChild(buildGroup(activeSite, group));
     }
+    // Nothing you change here would show while everything's showing.
+    for (const el of body.querySelectorAll(".levels, .zonemap, .group")) el.inert = paused;
 
     if (activeSite.note) {
       const note = document.createElement("p");
@@ -915,16 +932,13 @@
   }
 
   function renderUnsupported(tab) {
-    disarmReset();
     customToken++; // cancel any custom-hides render still in flight
     body.textContent = "";
-    body.classList.remove("disabled");
+    levelButtons = null;
     body.removeAttribute("role");
     body.removeAttribute("aria-label");
     siteSwitch.hidden = true;
-    // Both act on one site, and on this page there isn't one.
-    pauseWrap.hidden = true;
-    resetBtn.hidden = true;
+    pauseWrap.hidden = true; // pauses one site, and on this page there isn't one
     clearInterval(pauseTimer);
     setHeader(null, "Unplug");
     barSub.textContent = "Nothing to do on " + tab.host;
@@ -948,7 +962,6 @@
     for (const site of SITES) {
       const data = overview[site.id];
       const disabled = unplugPauseInfo(data.pause, Date.now()).paused;
-      const n = boolSettings(site).reduce((sum, s) => sum + Number(!!data.values[s.key]), 0);
       const row = document.createElement("button");
       row.type = "button";
       row.className = "site-row";
@@ -958,7 +971,7 @@
       dot.setAttribute("aria-hidden", "true");
       const count = document.createElement("span");
       count.className = "site-row-n";
-      count.textContent = disabled ? "Paused" : n + " hidden";
+      count.textContent = disabled ? "Paused" : unplugHiddenCount(site, data.values) + " hidden";
       row.append(dot, document.createTextNode(site.label), count);
       row.title = "See " + site.label + " settings";
       row.addEventListener("click", () => switchSite(site));
@@ -976,9 +989,10 @@
   let overview = {};
 
   function loadSite(site) {
-    return Promise.all([unplugLoadSite(site), browser.storage.local.get({ _zoneChoice: null })]).then(
-      ([data, ui]) => {
-        zoneChoice = unplugIsPlainObject(ui._zoneChoice) ? ui._zoneChoice : null;
+    return Promise.all([unplugLoadSite(site), browser.storage.local.get({ _zoneChoice: null, [UNPLUG_MIXES_KEY]: {} })]).then(
+      ([data, extra]) => {
+        zoneChoice = unplugIsPlainObject(extra._zoneChoice) ? extra._zoneChoice : null;
+        mix = unplugCleanMix(site, extra[UNPLUG_MIXES_KEY]);
         settings = data.values;
         pauseValue = data.pause;
         peeks = data.peeks;
@@ -1026,43 +1040,14 @@
     });
   });
 
-  /* ── Reset / backup ──────────────────────────────────── */
+  /* ── Settings page ───────────────────────────────────── */
 
-  // Two clicks instead of a confirm() dialog - dialogs in a popup are clumsy
-  // and Firefox closes the popup when one opens.
-  let resetTimer = null;
-
-  function disarmReset() {
-    clearTimeout(resetTimer);
-    resetTimer = null;
-    resetBtn.classList.remove("armed");
-    resetBtn.textContent = "Reset to defaults";
-  }
-
-  resetBtn.addEventListener("click", () => {
-    if (!resetTimer) {
-      resetBtn.classList.add("armed");
-      resetBtn.textContent = "Click again to reset " + activeSite.label;
-      resetTimer = setTimeout(disarmReset, 4000);
-      return;
-    }
-    disarmReset();
-    const site = activeSite;
-    unplugResetSite(site)
-      .then(() => loadSite(site))
-      .then(() => {
-        if (site !== activeSite) return;
-        renderSite();
-        showToast(site.label + " is back to its defaults");
-      });
-  });
-
-  // Backup and restore live on the options page: Firefox closes a popup the
-  // moment a file picker opens, so a restore button here could never work.
-  backupBtn.addEventListener("click", () => {
+  // Backup and restore live there too: Firefox closes a popup the moment a
+  // file picker opens, so a restore button in here could never work.
+  settingsBtn.addEventListener("click", () => {
     browser.runtime.openOptionsPage().then(
       () => window.close(),
-      () => showToast("Couldn't open the backup page")
+      () => showToast("Couldn't open the settings page")
     );
   });
 
@@ -1114,27 +1099,11 @@
     });
   }
 
-  // A copy loaded from a folder (Load unpacked / Load Temporary Add-on) says
-  // so, since it keeps its own settings, separate from a store copy's.
-  function markTestCopy() {
-    try {
-      if (!browser.management || !browser.management.getSelf) return;
-      browser.management.getSelf().then(
-        (self) => {
-          devPill.hidden = !(self && self.installType === "development");
-        },
-        () => {}
-      );
-    } catch (e) {
-      /* not available here */
-    }
-  }
-
   function init() {
     // Leftover from an older popup that remembered the last tab but never
     // used it.
     browser.storage.local.remove("_activeTab");
-    markTestCopy();
+    unplugMarkTestCopy(document.getElementById("dev-pill"));
 
     detectTab().then((tab) => {
       currentTabSiteId = tab.siteId;

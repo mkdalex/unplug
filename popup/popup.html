@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="color-scheme" content="dark light">
+  <link rel="stylesheet" href="../lib/ui.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="bar" id="bar">
-    <img class="mark" src="../icons/icon-32.png" alt="">
+    <img class="mark" src="../icons/icon.svg" alt="">
     <div class="bar-text">
       <h1 class="bar-title"><span class="count" id="bar-count" hidden></span><span id="bar-title">Unplug</span></h1>
       <p class="bar-sub" id="bar-sub">Loading…</p>
@@ -35,13 +36,13 @@
       </div>
     </div>
     <div class="foot-links">
-      <button class="link" id="backup" type="button">Back up or restore</button>
-      <button class="link link-danger" id="reset" type="button">Reset to defaults</button>
+      <button class="link" id="settings" type="button">All settings and backup</button>
     </div>
   </footer>
 
   <script src="../lib/browser-polyfill.js"></script>
   <script src="../lib/settings.js"></script>
+  <script src="../lib/ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

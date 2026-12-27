@@ -54,6 +54,22 @@ test("restore round-trips a backup into empty storage", async () => {
   assert.equal(target.storage.store._customHides.linkedin[0].selector, ".feed");
 });
 
+test("your own mixes travel with a backup, junk doesn't", async () => {
+  const source = setup({ _mixes: { youtube: { hideShorts: false, hideComments: "junk" }, x: { xHideTrending: true } } });
+  const backup = plain(await source.run("unplugBuildBackup()"));
+  assert.deepEqual(Object.keys(backup._mixes), ["youtube"], "X's is no different from Balanced");
+  assert.equal(backup._mixes.youtube.hideShorts, false);
+  assert.equal(backup._mixes.youtube.hideComments, false);
+
+  const target = setup({ _mixes: { youtube: { hideFeed: false }, reddit: { redditHideChat: true } } });
+  await target.run(`unplugRestoreBackup(${JSON.stringify(backup)}, ${VALIDATOR})`);
+  assert.equal(target.storage.store._mixes.youtube.hideShorts, false);
+  assert.equal(target.storage.store._mixes.youtube.hideFeed, true, "replaced, not blended");
+  assert.equal(target.storage.store._mixes.reddit.redditHideChat, true, "sites the file has no mix for keep theirs");
+
+  assert.equal("_mixes" in plain(await setup({}).run("unplugBuildBackup()")), false);
+});
+
 test("restore drops invalid values and rejected selectors, and fixes duplicate ids", async () => {
   const { storage, run } = setup({ _customHides: { reddit: [rule("keep", "#other")] } });
   const file = {

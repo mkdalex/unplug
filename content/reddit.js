@@ -403,9 +403,6 @@
     site: unplugSiteById("reddit"),
     scan: scanAll,
     cards: [homeCard],
-    // Reddit's pages are heavy and mutate constantly; ten passes a second is
-    // plenty to catch new elements.
-    minInterval: 100,
     route: (path) => (HOME.test(path) ? "home" : ""),
   });
 })();
