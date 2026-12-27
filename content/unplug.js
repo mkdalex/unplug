@@ -39,21 +39,32 @@
   // This flips YouTube's own toggle off, which it then remembers, and the
   // CSS hides the switch. Turning the setting off again shows the switch but
   // leaves autoplay off; switching it back on is one click.
-  let lastAutoplayClick = 0;
+  //
+  // The player ignores the click until it has finished setting itself up, and
+  // a paused video may never change the page again to prompt another scan. So
+  // after each click this checks back, up to a limit per video.
+  let autoplayCheck = null;
+  let autoplayTries = 0;
+  let autoplayVideo = "";
 
   function disableAutoplay() {
-    if (!unplugIsOn("hideAutoplay") || location.pathname !== "/watch") return;
+    if (autoplayCheck || !unplugIsOn("hideAutoplay") || location.pathname !== "/watch") return;
+    if (location.search !== autoplayVideo) {
+      autoplayVideo = location.search;
+      autoplayTries = 0;
+    }
     const toggle = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]');
-    if (!toggle) return;
-    const now = Date.now();
-    if (now - lastAutoplayClick < 2000) return; // let the player catch up
-    lastAutoplayClick = now;
+    if (!toggle || autoplayTries >= 10) return;
+    autoplayTries++;
     (toggle.closest("button") || toggle).click();
+    autoplayCheck = setTimeout(() => {
+      autoplayCheck = null;
+      disableAutoplay();
+    }, 2000);
   }
 
   // Cached channel reputation scores (loaded once, updated in memory)
   let channelScores = null;
-  let channelScoresDirty = false;
   // Videos already counted towards their channel's average this page load,
   // so re-scans (a sensitivity change, a re-render) don't count them twice.
   const countedVideos = new Set();
@@ -65,14 +76,34 @@
     });
   }
 
-  function saveChannelScores() {
-    if (!channelScoresDirty || !channelScores) return;
-    channelScoresDirty = false;
-    browser.storage.local.set({ _channelScores: channelScores });
+  // What's been learned since the last save, as [channel, score] pairs.
+  // Saving adds them to whatever is stored by then, so two YouTube tabs build
+  // on each other instead of overwriting each other - and scores you cleared
+  // on the options page stay cleared.
+  let unsavedScores = [];
+  let saveTimer = null;
+
+  function learnChannelScore(channel, score) {
+    updateChannelScore(channel, score, channelScores);
+    unsavedScores.push([channel, score]);
+    // Soon rather than on leaving the page: the browser drops storage writes
+    // from a page that's already on its way out.
+    if (!saveTimer) saveTimer = setTimeout(saveChannelScores, 2000);
   }
 
-  // Save channel scores periodically (every 10 seconds if dirty)
-  setInterval(saveChannelScores, 10000);
+  function saveChannelScores() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (!unsavedScores.length || !unplugAlive()) return;
+    const batch = unsavedScores;
+    unsavedScores = [];
+    browser.storage.local.get({ _channelScores: {} }).then((data) => {
+      const table = clickbaitChannelTable(data._channelScores);
+      for (const [channel, score] of batch) updateChannelScore(channel, score, table);
+      channelScores = table;
+      return browser.storage.local.set({ _channelScores: table });
+    });
+  }
 
   // Every kind of video tile YouTube currently renders. yt-lockup-view-model
   // is the newer one - the whole "Up next" column is built from it - and it
@@ -150,8 +181,7 @@
         const channelBonus = getChannelBonus(channel, channelScores);
         if (channel && (!videoId || !countedVideos.has(videoId))) {
           if (videoId) countedVideos.add(videoId);
-          updateChannelScore(channel, titleScore, channelScores);
-          channelScoresDirty = true;
+          learnChannelScore(channel, titleScore);
         }
 
         const combinedScore = titleScore + channelBonus;
