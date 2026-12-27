@@ -44,10 +44,18 @@
     return id ? "/watch?v=" + encodeURIComponent(id) : "/";
   }
 
+  // Whether this page comes from there, or from itself: YouTube wants this one
+  // here, as its mobile site did with Shorts for a while. Better to see it than
+  // to go round and round.
+  function wasSentBack(path, instead) {
+    const from = document.referrer;
+    return from === location.origin + path || (instead !== "/" && from.startsWith(location.origin + instead));
+  }
+
   function redirectShortsUrl() {
     const path = location.pathname;
     const instead = unplugIsOn("hideShorts") ? withoutShorts(path) : null;
-    if (!instead) return;
+    if (!instead || wasSentBack(path, instead)) return;
     if (shortsRetry && path === shortsPath) return;
     shortsWait = path === shortsPath ? shortsWait * 2 : 8000;
     shortsPath = path;

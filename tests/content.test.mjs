@@ -208,9 +208,9 @@ test("every mark a setting's CSS relies on is made by a pass that runs for it", 
   }
 });
 
-// The YouTube script on a page at `path`: where it sent the page, and its
-// timers, which only run when told to.
-function youtube(path, on = ["hideShorts"]) {
+// The YouTube script on a page at `path`, opened from `from`: where it sent the
+// page, and its timers, which only run when told to.
+function youtube(path, on = ["hideShorts"], from = "") {
   const sentTo = [];
   const timers = new Map();
   let config = null;
@@ -218,7 +218,7 @@ function youtube(path, on = ["hideShorts"]) {
   const location = { origin: "https://www.youtube.com", pathname: path, search: "", replace: (url) => sentTo.push(url) };
   loadScripts(["content/unplug.js"], {
     location,
-    document: { documentElement: new FakeElement(), querySelectorAll: () => [], querySelector: () => null },
+    document: { documentElement: new FakeElement(), querySelectorAll: () => [], querySelector: () => null, referrer: from },
     setTimeout: (fn, ms) => (timers.set(nextTimer, { fn, ms }), nextTimer++),
     clearTimeout: (id) => timers.delete(id),
     unplugIsOn: (key) => on.includes(key),
@@ -274,6 +274,21 @@ test("nothing is redirected when Shorts are allowed, or on other pages", () => {
     page.scan();
     assert.deepEqual(page.sentTo, [], path);
   }
+});
+
+test("a Short that YouTube sends back is left alone, but only that one", () => {
+  const isSentAway = (path, from) => {
+    const page = youtube(path, ["hideShorts"], "https://www.youtube.com" + from);
+    page.open();
+    return page.sentTo.length > 0;
+  };
+  for (const from of ["/shorts/abc123", "/watch?v=abc123", "/watch?v=abc123&themeRefresh=1"]) {
+    assert.equal(isSentAway("/shorts/abc123", from), false, from);
+  }
+  for (const from of ["/shorts/other45", "/watch?v=other45", "/results?search_query=cats", "/"]) {
+    assert.equal(isSentAway("/shorts/abc123", from), true, from);
+  }
+  assert.equal(isSentAway("/shorts/", "/results?search_query=cats"), true, "every address starts with a slash");
 });
 
 test("a Short opened from inside YouTube is caught by the next scan", () => {

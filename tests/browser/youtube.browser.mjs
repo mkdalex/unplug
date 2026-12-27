@@ -69,6 +69,17 @@ test("a Short opens in the normal player, however it's reached", async () => {
   await page.until(() => location.pathname === "/@bakery/videos" && document.getElementById("channel-videos"));
 });
 
+test("a Short that YouTube sends back is left open, instead of going round and round", async () => {
+  await unplug.reset("hideShorts");
+  for (const id of ["sent-back01", "sent-back02"]) {
+    const page = await unplug.open("https://www.youtube.com/shorts/" + id);
+    await settled(1500);
+    const loads = page.asked.filter((url) => url.includes(id)).length;
+    assert.ok(loads <= 3, id + ": loaded " + loads + " pages in 1.5 s");
+    assert.equal(await page.run(() => location.pathname), "/shorts/" + id);
+  }
+});
+
 test("with Shorts allowed, a Short stays open", async () => {
   await unplug.reset();
   const page = await unplug.open(SHORT);

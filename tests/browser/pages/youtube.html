@@ -213,6 +213,11 @@
   </ytd-page-manager>
 </ytd-app>
 <script>
+  // YouTube may insist on the Shorts player, as its mobile site did for a
+  // while: by loading the page again, or by just changing the address.
+  if (location.search === "?v=sent-back01") location.replace("/shorts/sent-back01");
+  if (location.search === "?v=sent-back02") history.replaceState({}, "", "/shorts/sent-back02");
+
   // The player switches autoplay when its button is pressed, once it's ready:
   // the real one ignores presses while it's still setting itself up.
   window.autoplayPresses = 0;
