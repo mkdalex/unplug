@@ -28,10 +28,11 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Sponsored** | Hides the ad cards mixed into the home page, search results and "Up next", and the panel an ad opens beside the video. Ads inside the video player are left to your ad blocker |
 | **Search Clutter** | Removes the "People also watched", "For you" and "People also search for" shelves from search results. Shelves that answer your search, like "From health sources", "Top news" or a channel's latest videos, stay |
 | **Calm Titles** | Turns SHOUTED TITLES!!! back into normal ones and drops the emoji, right in your browser. Names and acronyms keep their capitals, and hovering over a title shows the original |
+| **Real Frames** | Shows a frame from the middle of each video instead of the thumbnail made to get your click. Live streams have no frames yet, so they keep their thumbnail |
 | **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, channels' Shorts tabs, the Shorts filter in search, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead, and a channel's page of Shorts opens its videos |
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page, and gives the video its room. A playlist, live chat or transcript still opens there |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
-| **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
+| **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull ("No color" in the popup) |
 | **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). For a title that's borderline, a loud thumbnail can settle it, but a harmless title is never dimmed for its picture. Acronyms like NASA or BBC NEWS don't count as shouting. |
 | **Comments** | Hides the entire comment section |
 | **Subscribe / Like / Dislike / Share** | Hides individual action buttons under the video |
@@ -118,7 +119,7 @@ dopamine layer is switched on out of the box.
 ### General
 
 - **A plan of the page** — in the popup, every part you can hide is a button in the place where that part is. A pale one isn't on this page right now, a dashed outline is one you've hidden. Drag across several to do the same to all of them. The three big buttons take everything that wants your time, your reactions or your money off the page at once, and pressed again give back just what they took
-- **See what a button does** — point at one and the page outlines what it hides, in the same colour, and brings back what's hidden for as long as you point. The popup says how many of it there are
+- **See what a button does** — point at one and the page outlines what it hides, in the same color, and brings back what's hidden for as long as you point. The popup says how many of it there are
 - **Point at something to hide it** — for anything the buttons don't cover. Unplug says in words what you've chosen and outlines everything that would go, before it saves anything. Take a bigger or smaller part with the arrow keys, or everything like it, then press Enter. Undo is right there, and everything you've picked is listed in the popup, where you can rename it, switch it off for a while or remove it
 - **Levels** — Gentle, Balanced or Strict, for one site in the popup or for all of them on the settings page. A mix you've put together yourself is kept under "Yours" while you try the others. When an update brings a new switch, it follows the level you picked
 - **Pause** — shows everything on a site for 5 minutes, 15 minutes, an hour, or until you resume. It ends by itself, your settings don't change, and the toolbar icon is gray in the meantime
@@ -176,7 +177,7 @@ The stylesheets are the only place that says what a switch hides. The popup read
 
 The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density). Calm Titles rewrites titles with a handful of rules (which words are shouting, which are names) — no server, no AI, no crowd-sourced database.
 
-No data leaves your browser. No analytics. The only network request Unplug makes is the clickbait filter fetching the thumbnails of borderline titles from YouTube's own image server (`i.ytimg.com`), without cookies, to check their colors locally. It looks for alert reds, yellow lettering and neon, never at faces.
+No data leaves your browser. No analytics. Unplug asks the network for two things, both off by default and both pictures from YouTube's own image server (`i.ytimg.com`). The clickbait filter fetches the thumbnails of borderline titles, without cookies, to check their colors locally: it looks for alert reds, yellow lettering and neon, never at faces. Real Frames has the page load a frame of a video where it would have loaded the thumbnail. YouTube already keeps those frames for every video, so there's nothing to work out and nobody else to ask.
 
 ### Permissions
 
@@ -210,7 +211,7 @@ Where things live:
 - `content/` — one script and one stylesheet per site
 - `lib/picker.js` — pointing at something to hide it. `lib/target.js` works out what you mean and how to find it again, and `lib/picked.js` keeps it hidden
 - `lib/show-me.js` — counts and outlines what a switch hides, while the popup is open. `lib/selectors.js` reads that from the stylesheets
-- `lib/clickbait.js`, `lib/calm-titles.js`, `lib/calm-card.js` — the clickbait filter, Calm Titles, and the card that stands in for a hidden feed
+- `lib/clickbait.js`, `lib/calm-titles.js`, `lib/real-frames.js`, `lib/calm-card.js` — the clickbait filter, Calm Titles, Real Frames, and the card that stands in for a hidden feed
 - `popup/`, `options/` — the toolbar popup and the settings page, with their shared parts in `lib/ui.js` and `lib/ui.css`
 - `fonts/` — Archivo, cut down to the letters used, under the SIL Open Font License
 - `icons/` — `icon.svg` is the source for every size except 16px, which has its own drawing (`icon-16.svg`) so it stays sharp

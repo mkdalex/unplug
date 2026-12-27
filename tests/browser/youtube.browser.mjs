@@ -191,12 +191,38 @@ test("calm titles are rewritten in place, and put back", async () => {
   await page.until(() => [...document.querySelectorAll("#video-title")][1].textContent === "YOU WON'T BELIEVE WHAT HAPPENED NEXT!!! (GONE WRONG)");
 });
 
+test("thumbnails become frames of the video where there are any, and come back", async () => {
+  await unplug.reset("realFrames");
+  const page = await unplug.open(SEARCH);
+  const PICTURES = "ytd-search ytd-video-renderer ytd-thumbnail img[src]";
+  const shown = (css) => [...document.querySelectorAll(css)].map((img) => img.src.replace(/^https:\/\/i\.ytimg\.com\/vi\/search0000|\.jpg(\?.*)?$/g, "") + " " + img.naturalWidth);
+  const becomes = (...names) => page.until((css, all, fn) => {
+    const now = (0, eval)(fn)(css);
+    return now.join() === all.join();
+  }, PICTURES, names, `(${shown})`);
+  await becomes("1/hq720_2 1280", "2/hq2 480", "3/hq720 1280");
+
+  // Another search: the same elements get other videos.
+  await page.run((css) => {
+    const [first, , third] = document.querySelectorAll(css);
+    first.src = third.src;
+    third.src = "https://i.ytimg.com/vi/search00001/hqdefault.jpg?sqp=x";
+  }, PICTURES);
+  await becomes("3/hq720 1280", "2/hq2 480", "1/hq2 480");
+  assert.ok(page.asked.length < 20, page.asked.join("\n")); // it isn't going round in circles
+
+  await unplug.set({ realFrames: false });
+  await becomes("3/hq720 1280", "2/hq720 1280", "1/hqdefault 480");
+  assert.deepEqual(page.errors, []);
+});
+
 test("the only pictures Unplug asks for are the ones it needs to judge", async () => {
   await unplug.reset("clickbaitFilter");
   const page = await unplug.open(SEARCH);
   await page.until(() => document.querySelector("[data-unplug-clickbait]"));
   await settled(300);
-  const elsewhere = page.asked.filter((url) => !url.startsWith("https://www.youtube.com/"));
+  // The page's own thumbnails have a ?sqp.
+  const elsewhere = page.asked.filter((url) => !url.startsWith("https://www.youtube.com/") && !url.includes("?sqp="));
   assert.ok(elsewhere.every((url) => url.startsWith("https://i.ytimg.com/vi/")), elsewhere.join("\n"));
   // Nothing in a harmless title for a picture to settle.
   assert.ok(!elsewhere.some((url) => url.includes("search00001")), elsewhere.join("\n"));

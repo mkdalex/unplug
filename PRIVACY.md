@@ -10,7 +10,12 @@ All of this stays on your device, inside your own browser profile. It is never t
 
 ## Network requests
 
-The only network activity Unplug ever initiates by itself is fetching the thumbnail image of a video whose title is borderline, directly from YouTube's image servers (`i.ytimg.com` and its numbered mirrors, such as `i9.ytimg.com`), used solely to analyze thumbnail colors locally in your browser as part of the clickbait filter, and only while that filter is on. The request carries no cookies. The image is processed entirely on your device; nothing about it, or about you, is sent anywhere else.
+Unplug only ever asks for pictures, only from YouTube's own image servers (`i.ytimg.com` and its numbered mirrors, such as `i9.ytimg.com`), and only while you have one of these two switched on. Both are off unless you turn them on or pick the Strict level.
+
+- **Clickbait filter:** fetches the thumbnail of a video whose title is borderline, to look at its colors. The request carries no cookies, and the picture is looked at entirely on your device.
+- **Real Frames:** has YouTube's page load a frame of a video in the place where it would have loaded that video's thumbnail.
+
+Nothing about the pictures, or about you, is sent anywhere else.
 
 If the popup can't find something that a page always has, it offers to report it. Pressing that button opens a form on GitHub, with the names of those parts, Unplug's version and the page's language filled in. Nothing is posted unless you submit the form.
 

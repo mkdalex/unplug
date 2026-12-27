@@ -55,8 +55,8 @@ test("selectors are read from a stylesheet, minus the switch's own condition", (
 });
 
 test("the popup can show what every switch does, except the few that hide nothing", () => {
-  // These act on the page instead: a feed's order, the words in a title.
-  const NOTHING_TO_SHOW = ["calmTitles", "redditOpenFollowing", "xForceFollowing", "linkedinSortRecent"];
+  // These act on the page instead: a feed's order, a title's words, a picture.
+  const NOTHING_TO_SHOW = ["calmTitles", "realFrames", "redditOpenFollowing", "xForceFollowing", "linkedinSortRecent"];
   const STYLE = { youtube: "content/unplug.css", reddit: "content/reddit.css", x: "content/x.css", linkedin: "content/linkedin.css" };
   for (const site of plain(run("UNPLUG_SITES"))) {
     run(`globalThis.css = ${JSON.stringify(read(STYLE[site.id]))}`);

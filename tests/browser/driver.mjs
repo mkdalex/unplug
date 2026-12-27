@@ -40,6 +40,16 @@ const SITES = loadScripts(["lib/settings.js"])("UNPLUG_SITES");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// YouTube's pictures: a thumbnail of every video, all stills of the first
+// search result, only the small one of the second, and none of the others.
+// For what it hasn't got, YouTube sends a small placeholder.
+function picture(url) {
+  const [, , video, name] = url.pathname.split("/");
+  const has = !name.endsWith("2.jpg") || video === "search00001" || (video === "search00002" && name === "hq2.jpg");
+  const [width, height] = !has ? [120, 90] : name.startsWith("hq720") ? [1280, 720] : [480, 360];
+  return { status: has ? 200 : 404, body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>` };
+}
+
 // For something that should happen soon, but mustn't be waited for for ever.
 function within(ms, promise) {
   let timer;
@@ -128,10 +138,21 @@ class Page {
     }
   }
 
-  // Only the page itself exists; pictures and the rest are "not found".
+  // Only the page itself exists, and YouTube's pictures; the rest is "not
+  // found".
   #answer({ requestId, request, resourceType }) {
     const url = new URL(request.url);
     this.asked.push(request.url);
+    if (url.hostname === "i.ytimg.com") {
+      const { status, body } = picture(url);
+      this.send("Fetch.fulfillRequest", {
+        requestId,
+        responseCode: status,
+        responseHeaders: [{ name: "content-type", value: "image/svg+xml" }, { name: "access-control-allow-origin", value: "*" }],
+        body: btoa(body),
+      }).catch(() => {});
+      return;
+    }
     const site = url.hostname + (url.searchParams.has("new") ? "?new" : "");
     const file = resourceType === "Document" ? PAGE_FOR[site] : url.pathname === "/stand-in.js" && "stand-in.js";
     const type = resourceType === "Document" ? "text/html" : "text/javascript";
@@ -179,8 +200,11 @@ class Page {
   async goto(url) {
     let stop;
     const loaded = new Promise((resolve) => {
+      let there = false; // the page being left can still finish loading
       stop = this.browser.listen((msg) => {
-        if (msg.sessionId === this.sessionId && msg.method === "Page.loadEventFired") resolve();
+        if (msg.sessionId !== this.sessionId) return;
+        if (msg.method === "Page.frameNavigated" && !msg.params.frame.parentId) there = true;
+        if (msg.method === "Page.loadEventFired" && there) resolve();
       });
     });
     await this.send("Page.navigate", { url });

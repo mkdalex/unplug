@@ -12,6 +12,7 @@
  * - Give the video the room the recommendations took up
  * - Score titles for the clickbait filter
  * - Rewrite shouted titles (lib/calm-titles.js)
+ * - Show a frame of each video as its thumbnail (lib/real-frames.js)
  * - Put a calm card (lib/calm-card.js) where the home feed was
  */
 
@@ -165,7 +166,7 @@
   // a reused tile can still hold the last video's picture.
   function getThumbnailUrl(renderer, videoId) {
     const img = renderer.querySelector("yt-thumbnail-view-model img, ytd-thumbnail img, #thumbnail img");
-    const src = img && (img.currentSrc || img.src);
+    const src = img && (framed.has(img) ? framed.get(img).thumbnail : img.currentSrc || img.src);
     if (src && /^https:\/\/i\d*\.ytimg\.com\//.test(src) && (!videoId || src.includes(videoId))) return src;
     return videoId ? "https://i.ytimg.com/vi/" + videoId + "/mqdefault.jpg" : null;
   }
@@ -204,6 +205,60 @@
         const to = unplugCalmTitle(from);
         calmed.set(node, { from, to });
         if (to !== from) node.data = to;
+      }
+    }
+  }
+
+  // ── Real frames ──
+  //
+  // Swapped in place, like the titles: YouTube writes a picture's address when
+  // the element gets another video, and then it's looked at again. A frame
+  // YouTube doesn't have comes as a small placeholder, or not at all: then
+  // it's the next one's turn, and in the end the thumbnail's.
+  const THUMBNAILS = "yt-thumbnail-view-model img, ytd-thumbnail img";
+  const framed = new WeakMap(); // img -> { thumbnail, frame, others }
+  const frameless = new Set(); // thumbnails of videos without any
+
+  function showFrame(img) {
+    const thumbnail = img.src;
+    const frames = frameless.has(thumbnail) ? null : unplugFramesOf(thumbnail);
+    if (!frames) return;
+    framed.set(img, { thumbnail, frame: frames[0], others: frames.slice(1) });
+    img.src = frames[0];
+  }
+
+  function checkFrame({ type, target: img }) {
+    const it = framed.get(img);
+    if (!it || img.src !== it.frame || (type === "load" && img.naturalWidth > UNPLUG_NO_FRAME_WIDTH)) return;
+    if (it.others.length) {
+      img.src = it.frame = it.others.shift();
+      return;
+    }
+    framed.delete(img);
+    frameless.add(it.thumbnail);
+    img.src = it.thumbnail;
+  }
+
+  const newPictures = new MutationObserver((records) => {
+    for (const { target } of records) if (target.matches(THUMBNAILS)) showFrame(target);
+  });
+  let framing = false;
+
+  function showFrames() {
+    const on = unplugIsOn("realFrames"); // off: put the thumbnails back
+    if (on !== framing) {
+      framing = on;
+      if (on) newPictures.observe(root, { subtree: true, attributes: true, attributeFilter: ["src"] });
+      else newPictures.disconnect();
+      // Neither event bubbles, but they do come by on their way down.
+      for (const type of ["load", "error"]) document[on ? "addEventListener" : "removeEventListener"](type, checkFrame, true);
+    }
+    for (const img of document.querySelectorAll(THUMBNAILS)) {
+      const it = framed.get(img);
+      if (on) showFrame(img);
+      else if (it) {
+        framed.delete(img);
+        if (img.src === it.frame) img.src = it.thumbnail;
       }
     }
   }
@@ -372,6 +427,7 @@
       { keys: ["hideComments", "hideDescription", "hideLiveChat"], run: closeHiddenPanel, acts: true },
       { keys: ["hideSidebar"], run: giveVideoRoom, acts: true },
       { keys: ["calmTitles"], run: calmTitles, acts: true },
+      { keys: ["realFrames"], run: showFrames, acts: true },
       { keys: ["clickbaitFilter"], run: scanClickbait, acts: true, marks: true },
     ],
   });

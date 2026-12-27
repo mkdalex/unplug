@@ -44,7 +44,7 @@
   "content_scripts": [
     {
       "matches": ["*://www.youtube.com/*", "*://youtube.com/*", "*://m.youtube.com/*"],
-      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/highlight.js", "lib/target.js", "lib/picked.js", "lib/picker.js", "lib/show-me.js", "lib/calm-card.js", "lib/site-runtime.js", "lib/clickbait.js", "lib/calm-titles.js", "content/unplug.js"],
+      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/highlight.js", "lib/target.js", "lib/picked.js", "lib/picker.js", "lib/show-me.js", "lib/calm-card.js", "lib/site-runtime.js", "lib/clickbait.js", "lib/calm-titles.js", "lib/real-frames.js", "content/unplug.js"],
       "css": ["content/unplug.css"],
       "run_at": "document_start"
     },

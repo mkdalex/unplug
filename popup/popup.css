@@ -153,12 +153,12 @@ button.part:focus-visible { outline-offset: 1px; z-index: 1; }
 .say button { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Switches that aren't about a place ───────────────── */
-.also { display: flex; gap: 5px; margin-top: 8px; font-stretch: 90%; }
+.also { display: flex; gap: 5px; margin-top: 8px; font-stretch: 87%; }
 .chip { display: flex; border: 1.5px solid var(--hair); border-radius: 15px; }
-.chip button { height: 26px; padding: 0 10px; border-radius: 13px; white-space: nowrap; }
+.chip button { height: 26px; padding: 0 8px; border-radius: 13px; white-space: nowrap; }
 .chip:hover { border-color: var(--ghost); }
 .chip.on { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 500; }
-.chip .strict { padding: 0 10px 0 0; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
+.chip .strict { padding: 0 8px 0 0; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
 .chip.on button:focus-visible { outline-color: var(--ghost); }
 
 /* ── The bottom row ───────────────────────────────────── */

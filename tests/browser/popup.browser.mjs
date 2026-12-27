@@ -79,7 +79,7 @@ for (const [siteId, address] of PAGES) {
   test("says how much each switch hides at " + address, async () => {
     const { page, popup } = await open(address);
     // These hide nothing, or only find out what once they're on.
-    const unknown = ["calmTitles", "clickbaitFilter", "redditOpenFollowing", "xForceFollowing", "linkedinSortRecent"];
+    const unknown = ["calmTitles", "realFrames", "clickbaitFilter", "redditOpenFollowing", "xForceFollowing", "linkedinSortRecent"];
     const keys = switchesOf(siteId).map((s) => s.key).filter((key) => !unknown.includes(key));
     const shown = (await popup.run(explained)).filter((it) => keys.includes(it.key));
     assert.ok(shown.length > 8, "only " + shown.length);
@@ -348,6 +348,9 @@ test("Escape closes what's open in the popup first", async () => {
 test("the clickbait filter can be made stricter", async () => {
   const { popup } = await open(SEARCH);
   await popup.click(chip("clickbaitFilter"));
+  // Its longest row: four switches, and that word.
+  const [room, taken] = await popup.run(() => [document.getElementById("also"), document.querySelector(".chip:last-child")].map((el) => el.getBoundingClientRect().right));
+  assert.ok(taken <= room, `${taken} of ${room}`);
   await popup.click(".chip .strict");
   await popup.until(() => document.querySelector(".strict").textContent === "high");
   assert.equal(await unplug.get("clickbaitFilter"), true);
