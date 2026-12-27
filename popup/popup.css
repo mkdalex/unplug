@@ -149,7 +149,8 @@ button.part:focus-visible { outline-offset: 1px; z-index: 1; }
   font-stretch: 92%;
   color: var(--soft);
 }
-.say b { font-weight: 600; color: var(--ink); }
+.say b, .say button { font-weight: 600; color: var(--ink); }
+.say button { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Switches that aren't about a place ───────────────── */
 .also { display: flex; gap: 5px; margin-top: 8px; font-stretch: 90%; }

@@ -88,6 +88,11 @@ for (const [siteId, address] of PAGES) {
       assert.equal(it.count, here, it.key);
       if (it.part) assert.equal(it.pale, here === 0, it.key + " looks as if it's " + (it.pale ? "not " : "") + "here");
     }
+    const expected = await popup.run((id, path) => {
+      const site = unplugSiteById(id);
+      return unplugPlanParts(site, unplugPlanAt(site, path).page).filter((p) => p.expected).map((p) => p.key);
+    }, siteId, new URL(address).pathname);
+    assert.deepEqual(expected.filter((key) => !shown.find((it) => it.key === key).count), [], "expected, but not there");
     assert.deepEqual([...page.errors, ...popup.errors], []);
   });
 }
@@ -117,7 +122,15 @@ test("every name on the plans fits, and nothing covers it", async () => {
 });
 
 test("no explanation is cut off", async () => {
-  const wrong = await everyPlan((explain) => (0, eval)(`(${explain})`)().filter((it) => it.cut).map((it) => it.text), explained.toString());
+  const wrong = await everyPlan((explain) => {
+    const say = document.getElementById("say");
+    const cut = (0, eval)(`(${explain})`)().filter((it) => it.cut).map((it) => it.text);
+    // The longest thing it ever says by itself.
+    const [longest] = [...document.querySelectorAll("#plan button")].map((el) => el.textContent).sort((x, y) => y.length - x.length);
+    say.innerHTML = `<b>Not found: ${longest} and 19 more.</b> If you can see them on the page, LinkedIn has changed. <button>Report it</button>`;
+    if (say.scrollHeight > say.clientHeight + 1) cut.push(say.textContent);
+    return cut;
+  }, explained.toString());
   assert.deepEqual(wrong, {});
 });
 
@@ -175,6 +188,36 @@ test("clicking a part changes the page straight away", async () => {
   await popup.click(part("hideSponsored"));
   await page.until(() => document.querySelector("ytd-search-pyv-renderer").checkVisibility());
   assert.equal(await unplug.get("hideSponsored"), false);
+});
+
+test("says so when something that's always there can't be found", async () => {
+  const { page, popup } = await open("https://x.com/home?new");
+  const drop = (css) => {
+    const found = document.querySelectorAll(css);
+    for (const el of found) el.remove();
+    return found.length;
+  };
+  // As when X renames its tabs. Until the page has had a while, it may just
+  // not be there yet.
+  assert.equal(await page.run(drop, '[role="tab"][data-pinned-timeline="for-you"]'), 1);
+  await new Promise((done) => setTimeout(done, 1500));
+  assert.match(await said(popup, "say"), /^Click a part/);
+  await page.run((age) => new Promise((done) => setTimeout(done, age - performance.now())), 5000);
+  await popup.until(() => document.getElementById("say").textContent.startsWith("Not found"));
+  assert.equal(await said(popup, "say"), "Not found: For you. If you can see it on the page, X has changed. Report it");
+
+  await page.run(drop, "nav a");
+  await popup.until(() => /^Not found: For you and \d more\. If you can see them on/.test(document.getElementById("say").textContent));
+  await popup.run(() => {
+    browser.tabs.create = ({ url }) => Promise.resolve((window.opened = url));
+    window.close = () => {};
+  });
+  await popup.click(".say button");
+  const url = new URL(await popup.until(() => window.opened));
+  assert.equal(url.origin + url.pathname, "https://github.com/mkdalex/unplug/issues/new");
+  assert.match(url.searchParams.get("title"), /^X, Home: .*For you.* not found$/);
+  assert.match(url.searchParams.get("body"), /xHideForYouTab/);
+  assert.deepEqual(popup.errors, []);
 });
 
 test("dragging across parts does the same to all of them", async () => {

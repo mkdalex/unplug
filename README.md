@@ -125,7 +125,7 @@ dopamine layer is switched on out of the box.
 - **Peek** — where a feed is hidden, one click brings back just that feed for 5 minutes
 - **Any site, from anywhere** — the popup opens on the page you're on. The site's name at the top takes you to the levels and to the other three sites
 - **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It can also reset everything. Restoring and resetting can both be undone
-- **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other
+- **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other. It also says so when it can't find something that such a page always has: then the site has probably changed, and one click opens a filled-in report for you to send, or not
 - **Instant apply** — changes take effect immediately without refreshing the page
 
 ## Installation
@@ -159,7 +159,7 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 
 ### Known Limitations
 - These sites change their pages often, and a switch may stop working until Unplug catches up. X changes the most: it's replacing its web app with a rebuilt one, country by country, and Unplug handles both. It also knows the video page YouTube is trying out on some people, with comments and recommendations behind buttons beside the video
-- YouTube is tested on the real site. Reddit, X and LinkedIn need an account or turn automated browsers away, so they're tested on stand-in pages written from what's known about the real ones. If a button's count stays empty while the thing it hides is right there on the page, please open an issue
+- YouTube is tested on the real site. Reddit, X and LinkedIn need an account or turn automated browsers away, so they're tested on stand-in pages written from what's known about the real ones. If the popup says "Not found" about something you can see on the page, please press "Report it"
 - Some toggles find things by their English text (LinkedIn's sort menu and sidebar headings, Reddit's trending and recommendation boxes, some of X's sidebar, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. The Following tabs on X and Reddit are then found by their position
 - Things you point at are found again by the names the site gives them. Some of those names are in the site's language, and a part with no name is found by its position, so either can come back one day. The picker warns you about the second kind
 - Reddit and YouTube seal off the inside of some parts of their pages. Those can only be hidden whole; the picker says so
@@ -205,7 +205,7 @@ The browser tests load the extension into a real browser, press its toolbar butt
 Where things live:
 
 - `lib/settings.js` — every site and toggle, the levels, pauses and peeks. Adding a toggle starts here
-- `lib/plan.js` — the plans of the pages, drawn in text. A new toggle needs a place on one: a letter, as big as the part should be
+- `lib/plan.js` — the plans of the pages, drawn in text. A new toggle needs a place on one: a letter, as big as the part should be. What a page always has is listed here too, which is how the popup notices that a site has changed
 - `lib/site-runtime.js` — what every site script shares: settings, attributes, page scans
 - `content/` — one script and one stylesheet per site
 - `lib/picker.js` — pointing at something to hide it. `lib/target.js` works out what you mean and how to find it again, and `lib/picked.js` keeps it hidden

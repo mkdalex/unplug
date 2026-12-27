@@ -45,6 +45,13 @@ test("every letter in a drawing is a filled rectangle with a meaning", () => {
   }
 });
 
+test("only parts that can be found are expected", () => {
+  for (const { site, page, name } of everyPlan) {
+    const switches = partsOf(site, page).filter((p) => p.key).map((p) => p.letter);
+    assert.deepEqual([...(page.expect || "")].filter((letter) => !switches.includes(letter)), [], name);
+  }
+});
+
 test("a part comes right before what's inside it", () => {
   for (const { site, page, name } of everyPlan) {
     const parts = partsOf(site, page);

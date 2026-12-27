@@ -102,7 +102,7 @@
   /* ── The page, live ───────────────────────────────────── */
 
   let port = null;
-  let live = null; // { counts, rules, total }, once the page has answered
+  let live = null; // what the page says (lib/show-me.js), once it has answered
 
   // Resolves once the page has counted, or can't.
   function connect() {
@@ -412,8 +412,44 @@
   }
 
   function paintSay() {
+    const missing = lost();
+    if (!pointed && missing.length) {
+      paintLost(missing);
+      return;
+    }
     const [name, text] = pointed && !pauseInfo().paused ? pointed.say() : ["", idle()];
     $("say").replaceChildren(...(name ? [el("b", "", name), " "] : []), text);
+  }
+
+  // Parts this page should have and Unplug can't find. Either they aren't
+  // there for once or the site has changed: only somebody looking can tell.
+  function lost() {
+    if (!live || !live.settled || !onThisPage()) return [];
+    return parts.filter((p) => p.key && !isCovered(p) && (live.broken.includes(p.key) || (p.expected && countOf([p.key]) === 0)));
+  }
+
+  function paintLost(missing) {
+    const names = missing.map((p) => p.text);
+    const all = names.join(" and ");
+    // There's room for two lines.
+    const text = `Not found: ${names.length < 3 && all.length < 40 ? all : `${names[0]} and ${names.length - 1} more`}.`;
+    const it = missing.length > 1 ? "them" : "it";
+    $("say").replaceChildren(el("b", "", text), ` If you can see ${it} on the page, ${site.label} has changed. `, button("report", "Report it", () => report(missing)));
+  }
+
+  // Opens GitHub's form, filled in. Nothing is sent until they send it there.
+  function report(missing) {
+    const names = missing.map((p) => p.text).join(", ");
+    const body = [
+      "I can see these on the page, but Unplug can't: " + names + ".",
+      "",
+      "",
+      "---",
+      "Unplug " + browser.runtime.getManifest().version + ", page language " + (live.lang || "unknown"),
+      missing.map((p) => p.key).join(", "),
+    ];
+    const form = new URLSearchParams({ title: `${site.label}, ${page.label}: ${names} not found`, body: body.join("\n") });
+    browser.tabs.create({ url: "https://github.com/mkdalex/unplug/issues/new?" + form }).then(() => window.close(), () => toast("Couldn't open GitHub."));
   }
 
   function idle() {
