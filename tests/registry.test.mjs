@@ -11,7 +11,10 @@ const manifest = JSON.parse(read("manifest.json"));
 
 const SCRIPT = { youtube: "content/unplug.js", reddit: "content/reddit.js", x: "content/x.js", linkedin: "content/linkedin.js" };
 const STYLE = { youtube: "content/unplug.css", reddit: "content/reddit.css", x: "content/x.css", linkedin: "content/linkedin.css" };
-const SHARED = ["lib/browser-polyfill.js", "lib/settings.js", "lib/site-runtime.js", "lib/calm-card.js", "lib/picker.js"];
+const SHARED = [
+  "lib/browser-polyfill.js", "lib/settings.js", "lib/highlight.js", "lib/target.js", "lib/picked.js", "lib/picker.js",
+  "lib/show-me.js", "lib/calm-card.js", "lib/site-runtime.js",
+];
 
 test("every site has a content script block matching exactly its hosts", () => {
   assert.equal(manifest.content_scripts.length, SITES.length);

@@ -67,6 +67,7 @@ function startSite(stored, passes, { answer = (d) => d, onApply } = {}) {
   const frames = [];
   const listeners = [];
   const errors = [];
+  const shared = {}; // what the runtime lends lib/show-me.js
   const listen = { addListener() {}, removeListener() {} };
   const run = loadScripts(["lib/settings.js", "lib/site-runtime.js"], {
     document: { documentElement: new FakeElement(), body: {}, hidden: false, addEventListener() {} },
@@ -78,6 +79,7 @@ function startSite(stored, passes, { answer = (d) => d, onApply } = {}) {
     setTimeout: (fn) => frames.push(fn),
     clearTimeout() {},
     console: { warn() {}, error: (...a) => errors.push(a.join(" ")) },
+    unplugShowMe: (page) => ((shared.page = page), { refresh() {} }),
     browser: {
       runtime: { id: "test", sendMessage: () => Promise.resolve(), onMessage: listen },
       storage: { ...storage.browser.storage, onChanged: { addListener: (fn) => listeners.push(fn), removeListener() {} } },
@@ -89,7 +91,7 @@ function startSite(stored, passes, { answer = (d) => d, onApply } = {}) {
     while (frames.length) frames.shift()();
   };
   const set = (key, newValue) => listeners.forEach((fn) => fn({ [key]: { newValue } }, "local"));
-  return { settle, set, errors };
+  return { settle, set, errors, shared };
 }
 
 test("a pass runs only while one of its settings is on, and once more to tidy up", async () => {

@@ -360,12 +360,12 @@
       }
     },
     passes: [
-      { keys: ["hideShorts"], run: redirectShortsUrl },
+      { keys: ["hideShorts"], run: redirectShortsUrl, acts: true },
       { keys: ["hideShorts"], run: markShorts },
       { keys: ["hideSearchShelves"], run: markSearchClutter },
-      { keys: ["hideAutoplay"], run: disableAutoplay },
-      { keys: ["calmTitles"], run: calmTitles },
-      { keys: ["clickbaitFilter"], run: scanClickbait },
+      { keys: ["hideAutoplay"], run: disableAutoplay, acts: true },
+      { keys: ["calmTitles"], run: calmTitles, acts: true },
+      { keys: ["clickbaitFilter"], run: scanClickbait, acts: true, marks: true },
     ],
   });
 })();

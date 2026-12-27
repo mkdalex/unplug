@@ -273,7 +273,7 @@
         run: markNavItems,
       },
       { keys: ["xHideReplies"], run: markReplies },
-      { keys: ["xForceFollowing"], run: forceFollowingFeed },
+      { keys: ["xForceFollowing"], run: forceFollowingFeed, acts: true },
     ],
     // The For You tab rule in content/x.css only applies on the home timeline.
     route: (path) => (path === "/home" ? "home" : ""),

@@ -6,6 +6,9 @@
  * not by DOM location. Custom hides from the element picker sit in their
  * own group.
  *
+ * On one of the sites, the page itself says how many things each chip hides
+ * there, and outlines them while you point at it (lib/show-me.js).
+ *
  * Everything about the settings themselves - labels, chip text, order, hints
  * - comes from the registry in lib/settings.js. This file only lays it out.
  */
@@ -121,6 +124,7 @@
 
   let activeSite = SITES[0];
   let currentTabSiteId = null;
+  let currentTabId = null;
   let settings = {}; // the active site's stored values
   let pauseValue = false; // the active site's pause, as stored
   let peeks = {}; // setting key -> when its peek ends
@@ -148,9 +152,21 @@
     return labels.slice(0, -1).join(", ") + ", " + conjunction + " " + labels[labels.length - 1];
   }
 
+  function saveFailed(e) {
+    console.error("Unplug couldn't save.", e);
+    showToast("That couldn't be saved — try again");
+  }
+
+  // Always resolves, with the settings as they really are now: paint from
+  // val(), not from what was meant to happen.
   function save(patch) {
+    const before = {};
+    for (const k of Object.keys(patch)) before[k] = settings[k];
     Object.assign(settings, patch);
-    return browser.storage.local.set(patch);
+    return browser.storage.local.set(patch).catch((e) => {
+      Object.assign(settings, before);
+      saveFailed(e);
+    });
   }
 
   function setHeader(count, title) {
@@ -178,7 +194,129 @@
         const btn = body.querySelector('.level[data-level="' + level + '"]');
         if (btn) btn.focus();
         if (wasYours) showToast("Your own mix is kept under Yours");
-      });
+      })
+      .catch(saveFailed);
+  }
+
+  /* ── The page, live ──────────────────────── */
+
+  let port = null;
+  let live = null; // { counts, rules, total }, once the page has answered
+  let selectors = {}; // what each setting hides: { key: { css, hides } }
+
+  const liveHere = () => (live && currentTabSiteId === activeSite.id ? live : null);
+
+  // Resolves once the page has counted, or can't.
+  function connectToPage(site) {
+    const block = browser.runtime.getManifest().content_scripts.find((c) => c.matches.some((m) => m.includes("//" + site.hosts[0] + "/")));
+    return fetch(browser.runtime.getURL(block.css[0]))
+      .then((res) => res.text())
+      .then(
+        (css) =>
+          new Promise((resolve) => {
+            selectors = unplugSelectorsFrom(css);
+            port = browser.tabs.connect(currentTabId, { name: "unplug:popup" });
+            port.onMessage.addListener((msg) => {
+              live = msg;
+              paintLive();
+              resolve();
+            });
+            port.onDisconnect.addListener(() => {
+              void browser.runtime.lastError; // nothing there to talk to: the notice says so
+              port = live = null;
+              paintLive();
+              resolve();
+            });
+            port.postMessage({ selectors });
+          })
+      )
+      .catch((e) => console.error("Unplug couldn't count what's on the page.", e));
+  }
+
+  // What a chip or a picked item stands for: { keys } or { rule }.
+  const standsFor = (el) => (el ? JSON.parse(el.dataset.show) : null);
+
+  function countOf(what) {
+    const here = liveHere();
+    if (!here) return null;
+    if (what.rule) return here.rules[what.rule] ?? null;
+    const known = what.keys.filter((k) => k in here.counts);
+    return known.length ? known.reduce((n, k) => n + here.counts[k], 0) : null;
+  }
+
+  // "Hiding 12 here." The count first: the hint after it may get cut off.
+  function explain(what) {
+    const n = countOf(what);
+    const one = what.keys && what.keys.length === 1 ? activeSite.settings.find((s) => s.key === what.keys[0]) : null;
+    const hint = (one && one.hint) || "";
+    let state = "";
+    if (n === 0) state = "Nothing like this on the page right now.";
+    else if (n) {
+      const on = what.rule ? null : what.keys.some(val);
+      const changes = one && selectors[one.key] && !selectors[one.key].hides;
+      if (on === null) state = n + " on this page.";
+      else if (on) state = (changes ? "Changing " : "Hiding ") + n + " here.";
+      else state = n + " here, showing.";
+    }
+    return [state, hint].filter(Boolean).join(" ");
+  }
+
+  let pointedAt = null;
+  let showTimer = null;
+
+  function pointAt(el) {
+    if (el === pointedAt) return;
+    pointedAt = el;
+    paintSub();
+    clearTimeout(showTimer);
+    if (!port || currentTabSiteId !== activeSite.id) return;
+    // A short wait, so that crossing the popup doesn't set the page flickering.
+    showTimer = setTimeout(() => port && port.postMessage({ show: standsFor(el) }), el ? 180 : 60);
+  }
+
+  // After a click the page should show what the switch really does now, not
+  // the outline. Pointing at it again brings that back.
+  function stopShowing() {
+    clearTimeout(showTimer);
+    if (port) port.postMessage({ show: null });
+  }
+
+  body.addEventListener("pointerover", (e) => pointAt(e.target.closest("[data-show]")));
+  body.addEventListener("pointerleave", () => pointAt(null));
+  body.addEventListener("focusin", (e) => {
+    if (e.target.matches(":focus-visible")) pointAt(e.target.closest("[data-show]"));
+  });
+  body.addEventListener("focusout", () => pointAt(null));
+
+  function paintSub() {
+    let text = "";
+    if (isPaused()) text = pauseSubText();
+    else if (pointedAt) text = explain(standsFor(pointedAt));
+    barSub.textContent = text || (liveHere() ? "Point at a button to see it on the page." : "Highlighted means hidden. Click to switch.");
+  }
+
+  function paintLive() {
+    for (const el of body.querySelectorAll("[data-show]")) {
+      const n = countOf(standsFor(el));
+      el.classList.toggle("absent", n === 0);
+      const badge = el.querySelector(".chip-n");
+      if (badge) badge.textContent = n > 1 ? String(n) : "";
+      const line = el.querySelector(".picked-where");
+      if (line) line.textContent = pickedWhere(line.dataset.added, n);
+    }
+    paintHeader();
+    paintSub();
+  }
+
+  const pickedWhere = (added, n) =>
+    n === null ? "Picked " + added : n ? n + " on this page" : "Not on this page";
+
+  function paintHeader() {
+    const here = liveHere();
+    if (isPaused()) setHeader(null, "Paused on " + activeSite.label);
+    else if (here && here.total) setHeader(here.total, (here.total === 1 ? "thing" : "things") + " hidden on this page");
+    else if (here) setHeader(null, "Nothing hidden on this page");
+    else setHeader(unplugHiddenCount(activeSite, settings), "switched on for " + activeSite.label);
   }
 
   /* ── Zones (LinkedIn) ────────────────────── */
@@ -270,17 +408,22 @@
     const main = document.createElement("button");
     main.type = "button";
     main.setAttribute("aria-pressed", String(on));
-    main.textContent = label;
+    const n = document.createElement("span");
+    n.className = "chip-n";
+    n.setAttribute("aria-hidden", "true"); // the line under the title says it in words
+    main.append(label, n);
     if (opts.title) main.title = opts.title;
     const extra = opts.extraClass ? " " + opts.extraClass : "";
 
     if (!opts.badge) {
       main.className = "chip" + (on ? " on" : "") + extra;
+      main.dataset.show = JSON.stringify({ keys: opts.keys });
       return { root: main, main: main, badge: null };
     }
 
     const root = document.createElement("span");
     root.className = "chip has-badge" + (on ? " on" : "") + extra;
+    root.dataset.show = JSON.stringify({ keys: opts.keys });
     main.className = "chip-main";
     const badge = document.createElement("button");
     badge.type = "button";
@@ -304,6 +447,7 @@
       ? "Showing for " + Math.ceil(peekLeft(s.key) / 60000) + " more min, then hidden again."
       : "";
     const chip = makeChip(shortLabel(s), !!val(s.key), {
+      keys: [s.key],
       badge: !!sel,
       extraClass: (s.kind === "feature" ? "feature" : "") + (peeking ? " peeking" : ""),
       title: [peekNote, s.hint || ""].filter(Boolean).join(" "),
@@ -315,11 +459,12 @@
       if (peekLeft(s.key) > 0) {
         delete peeks[s.key];
         chip.root.classList.remove("peeking");
-        unplugSetPeek(s.key, 0);
+        unplugSetPeek(s.key, 0).catch(saveFailed);
       }
       save({ [s.key]: on }).then(() => {
-        setChipState(chip, on);
+        setChipState(chip, !!val(s.key));
         refreshCounts();
+        stopShowing();
       });
     });
 
@@ -344,7 +489,7 @@
   function buildCompound(site, c) {
     const total = c.keys.length;
     const count = () => c.keys.filter((k) => val(k)).length;
-    const chip = makeChip(c.label, count() > 0, { badge: true, expander: true });
+    const chip = makeChip(c.label, count() > 0, { keys: c.keys, badge: true, expander: true });
 
     const subWrap = document.createElement("div");
     subWrap.className = "sub-chips";
@@ -364,13 +509,13 @@
     const subs = {};
     for (const key of c.keys) {
       const s = site.settings.find((x) => x.key === key);
-      const sub = makeChip(shortLabel(s), !!val(key), { extraClass: "sub" });
+      const sub = makeChip(shortLabel(s), !!val(key), { keys: [key], extraClass: "sub" });
       sub.main.addEventListener("click", () => {
-        const on = !val(key);
-        save({ [key]: on }).then(() => {
-          setChipState(sub, on);
+        save({ [key]: !val(key) }).then(() => {
+          setChipState(sub, !!val(key));
           sync();
           refreshCounts();
+          stopShowing();
         });
       });
       subs[key] = sub;
@@ -387,9 +532,10 @@
       const patch = {};
       for (const k of c.keys) patch[k] = turnOn;
       save(patch).then(() => {
-        for (const k of c.keys) setChipState(subs[k], turnOn);
+        for (const k of c.keys) setChipState(subs[k], !!val(k));
         sync();
         refreshCounts();
+        stopShowing();
       });
     });
 
@@ -478,8 +624,7 @@
       }
     }
     paintLevels();
-    if (isPaused()) setHeader(null, "Paused on " + activeSite.label);
-    else setHeader(unplugHiddenCount(activeSite, settings), "hidden on " + activeSite.label);
+    paintLive();
     paintPause();
   }
 
@@ -527,7 +672,7 @@
     pauseTimer = setInterval(() => {
       if (isPaused()) {
         paintPause();
-        barSub.textContent = pauseSubText();
+        paintSub();
       } else {
         clearInterval(pauseTimer);
         pauseTimer = null;
@@ -545,7 +690,7 @@
       if (minutes === 0) showToast(site.label + " is tidy again");
       else if (minutes === null) showToast("Paused — everything on " + site.label + " is showing");
       else showToast("Paused for " + (minutes >= 60 ? minutes / 60 + " hour" : minutes + " min"));
-    });
+    }, saveFailed);
   }
 
   pauseBtn.addEventListener("click", () => {
@@ -587,31 +732,11 @@
     return rule.customLabel || cleanLegacyLabel(rule.label) || rule.selector;
   }
 
-  // Read-modify-write of one site's rule list, tolerant of whatever an old
-  // import may have left in storage.
-  function updateRules(siteId, fn) {
-    return browser.storage.local.get({ _customHides: {} }).then((d) => {
-      const all = unplugIsPlainObject(d._customHides) ? d._customHides : {};
-      const list = Array.isArray(all[siteId]) ? all[siteId] : [];
-      all[siteId] = fn(list);
-      return browser.storage.local.set({ _customHides: all });
-    });
-  }
+  const patchRule = (siteId, ruleId, patch) =>
+    unplugChangeRules(siteId, (list) => list.map((r) => (r && r.id === ruleId ? Object.assign({}, r, patch) : r)));
 
-  function patchRule(siteId, ruleId, patch) {
-    return updateRules(siteId, (list) =>
-      list.map((r) => (r && r.id === ruleId ? Object.assign({}, r, patch) : r))
-    );
-  }
-
-  function removeRule(siteId, ruleId) {
-    return updateRules(siteId, (list) => list.filter((r) => !r || r.id !== ruleId));
-  }
-
-  // Previews only make sense in the tab the rule belongs to.
-  function previewable() {
-    return currentTabSiteId === activeSite.id;
-  }
+  const removeRule = (siteId, ruleId) =>
+    unplugChangeRules(siteId, (list) => list.filter((r) => !r || r.id !== ruleId));
 
   let customToken = 0;
 
@@ -630,6 +755,7 @@
       const old = body.querySelector("#custom-section");
       if (old) old.replaceWith(section);
       else body.appendChild(section);
+      paintLive();
 
       // Remember which rules have been shown, so "just added" pulses once.
       // Kept to ids that still exist on some site, so it can't grow forever.
@@ -674,15 +800,8 @@
     const enabled = rule.enabled !== false;
     const row = document.createElement("div");
     row.className = "picked-row" + (enabled ? "" : " off") + (rule.tier >= 3 ? " unstable" : "");
+    row.dataset.show = JSON.stringify({ rule: rule.id });
     if (!seen.has(rule.id)) row.classList.add("just-added");
-
-    // Hidden elements can't be seen, so hovering the row reveals them.
-    row.addEventListener("mouseenter", () => {
-      if (previewable()) sendToActiveTab({ type: "unplug:preview-start", id: rule.id });
-    });
-    row.addEventListener("mouseleave", () => {
-      if (previewable()) sendToActiveTab({ type: "unplug:preview-end" });
-    });
 
     const main = document.createElement("div");
     main.className = "picked-main";
@@ -695,11 +814,12 @@
     labelBtn.addEventListener("click", () => startRename(site, main, labelBtn, rule));
     main.appendChild(labelBtn);
 
-    const selectorLine = document.createElement("span");
-    selectorLine.className = "picked-selector";
-    selectorLine.textContent = rule.selector;
-    selectorLine.title = rule.tier >= 3 ? rule.selector + " (may break when the site updates)" : rule.selector;
-    main.appendChild(selectorLine);
+    // The selector is there for anyone who wants it, on hover.
+    const where = document.createElement("span");
+    where.className = "picked-where";
+    where.dataset.added = new Date(rule.createdAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+    where.title = rule.selector + (rule.tier >= 3 ? " (may stop working when " + site.label + " changes)" : "");
+    main.appendChild(where);
     row.appendChild(main);
 
     const controls = document.createElement("div");
@@ -729,7 +849,8 @@
       patchRule(site.id, rule.id, { enabled: next }).then(() => {
         rule.enabled = next;
         paintToggle(next);
-      });
+        stopShowing();
+      }, saveFailed);
     });
     controls.appendChild(toggle);
 
@@ -740,11 +861,11 @@
     removeBtn.title = "Remove";
     removeBtn.setAttribute("aria-label", "Remove " + displayLabel(rule));
     removeBtn.addEventListener("click", () => {
-      if (previewable()) sendToActiveTab({ type: "unplug:preview-end" });
       removeRule(site.id, rule.id).then(() => {
+        stopShowing();
         renderCustomHides();
         showToast("Removed — it's back on the page");
-      });
+      }, saveFailed);
     });
     controls.appendChild(removeBtn);
 
@@ -773,7 +894,7 @@
         patchRule(site.id, rule.id, { customLabel: value }).then(() => {
           rule.customLabel = value;
           labelBtn.textContent = value;
-        });
+        }, saveFailed);
       }
       if (input.isConnected) main.replaceChild(labelBtn, input);
       labelBtn.focus();
@@ -837,7 +958,7 @@
     pauseWrap.hidden = false;
 
     const paused = isPaused();
-    barSub.textContent = paused ? pauseSubText() : "Highlighted means hidden. Click to switch.";
+    pointedAt = null;
     body.setAttribute("role", "tabpanel");
     body.setAttribute("aria-label", activeSite.label + " settings");
     renderNotice();
@@ -1008,29 +1129,35 @@
     return loadSite(site).then(() => {
       // Fast clicks across tabs: only the last one renders.
       if (token === switchToken) renderSite();
-    });
+    }, cantRead);
+  }
+
+  // Without them there's nothing to show, and nothing that would be safe to
+  // change. The pages themselves go by the defaults then.
+  function cantRead(e) {
+    console.error("Unplug couldn't read your settings.", e);
+    body.textContent = "";
+    pauseWrap.hidden = true;
+    pickBtn.disabled = true;
+    setHeader(null, "Can't read your settings");
+    barSub.textContent = "Your browser didn't hand them over. Try restarting it.";
   }
 
   /* ── Picker ─────────────────────────────────────────── */
 
   function sendToActiveTab(message) {
-    return browser.tabs
-      .query({ active: true, currentWindow: true })
-      .then((tabs) => {
-        if (!tabs.length) return undefined;
-        return browser.tabs.sendMessage(tabs[0].id, message);
-      })
-      .catch(() => undefined);
+    if (currentTabId === null) return Promise.resolve(undefined);
+    return browser.tabs.sendMessage(currentTabId, message).catch(() => undefined);
   }
 
   function updatePickBtn() {
-    let label = "Point at something to hide it";
-    if (currentTabSiteId !== activeSite.id) label = "Switch to your " + activeSite.label + " tab to pick";
-    else if (tabStatus && !tabStatus.running) label = "Reload the tab to pick";
+    let instead = "";
+    if (currentTabSiteId !== activeSite.id) instead = "Switch to your " + activeSite.label + " tab to pick";
+    else if (tabStatus && !tabStatus.running) instead = "Reload the tab to pick";
     // A pick made now wouldn't disappear until the pause ends.
-    else if (isPaused()) label = "Resume to pick";
-    pickBtn.disabled = label !== "Point at something to hide it";
-    pickLabel.textContent = label;
+    else if (isPaused()) instead = "Resume to pick";
+    pickBtn.disabled = !!instead;
+    pickLabel.textContent = instead || "Point at something to hide it";
   }
 
   pickBtn.addEventListener("click", () => {
@@ -1081,12 +1208,13 @@
         }
         const site = host ? unplugSiteForHost(host) : null;
         return {
+          id: tabs.length ? tabs[0].id : null,
           siteId: site ? site.id : null,
           host: host ? host.replace(/^www\./, "") : "this page",
           related: site ? null : relatedSite(host),
         };
       })
-      .catch(() => ({ siteId: null, host: "this page", related: null }));
+      .catch(() => ({ id: null, siteId: null, host: "this page", related: null }));
   }
 
   // Asks the content script in the tab how things are. No answer means it
@@ -1107,8 +1235,13 @@
 
     detectTab().then((tab) => {
       currentTabSiteId = tab.siteId;
+      currentTabId = tab.id;
       if (tab.siteId) {
-        switchSite(SITES.find((s) => s.id === tab.siteId)).then(checkTab);
+        const site = SITES.find((s) => s.id === tab.siteId);
+        // The page usually answers in well under this, and then the counts
+        // are there from the start instead of nudging the chips along later.
+        const counted = Promise.race([connectToPage(site), new Promise((r) => setTimeout(r, 250))]);
+        counted.then(() => switchSite(site)).then(checkTab);
         return;
       }
       // Every site's values, so the counts on the standby screen are real.
@@ -1117,7 +1250,7 @@
           overview[site.id] = all[i];
         });
         renderUnsupported(tab);
-      });
+      }).catch(cantRead);
     });
   }
 
