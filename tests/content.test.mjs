@@ -161,6 +161,7 @@ function siteConfig(file) {
   loadScripts(["lib/settings.js", file], {
     location: { origin: "https://example.com", pathname: "/", search: "" },
     document: { documentElement: new FakeElement(), addEventListener() {} },
+    ResizeObserver: class { observe() {} unobserve() {} },
     performance: { now: () => 0 },
     unplugCalmCard: () => ({}),
     unplugLabel: () => "",
@@ -219,6 +220,7 @@ function youtube(path, on = ["hideShorts"], from = "") {
   loadScripts(["content/unplug.js"], {
     location,
     document: { documentElement: new FakeElement(), querySelectorAll: () => [], querySelector: () => null, referrer: from },
+    ResizeObserver: class { observe() {} unobserve() {} },
     setTimeout: (fn, ms) => (timers.set(nextTimer, { fn, ms }), nextTimer++),
     clearTimeout: (id) => timers.delete(id),
     unplugIsOn: (key) => on.includes(key),

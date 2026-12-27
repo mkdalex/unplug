@@ -1,11 +1,10 @@
 <!DOCTYPE html>
 <!--
   Stands in for the watch page YouTube has been trying out on some people since
-  October 2026: recommendations under the video, comments and the description in
-  a panel next to it, and a rail of buttons to open them. Follows the real
-  markup as of December 2026, which YouTube serves when flags like
-  web_watch_eligible_to_switch_to_grid and enable_web_side_rail are on in its
-  page. The rest of the site is the same: see youtube.html.
+  October 2026: recommendations, comments, live chat and the description take
+  turns in one panel beside the video, and a rail of buttons switches between
+  them. Follows the page YouTube gave one of our test browsers in December 2026.
+  The rest of the site is the same: see youtube.html.
 -->
 <html lang="en">
 <head>
@@ -14,53 +13,63 @@
 <style>
   :not(:defined) { display: block; }
   body { margin: 0; font: 14px/1.4 sans-serif; }
-  #columns { display: flex; gap: 16px; padding: 56px 16px 0; }
-  #primary { flex: 1; }
+  #columns { display: flex; padding: 56px 16px 0; }
+  #primary { flex: 1; min-width: 0; }
+  #secondary { width: 376px; }
+  #fixed-side-menu { width: 77px; }
   #movie_player { height: 500px; background: #222; color: #fff; }
-  ytd-engagement-panel-section-list-renderer { width: 360px; height: 600px; }
-  ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"] { display: none; }
-  ytd-comments[hidden] { display: none; }
+  ytd-engagement-panel-section-list-renderer, #chat, #related { height: 600px; }
+  ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"], [hidden] { display: none; }
   svg { width: 24px; height: 24px; }
 </style>
 </head>
 <body>
 <ytd-app><div id="content"><ytd-page-manager id="page-manager">
-  <ytd-watch-flexy fixed-default-panels side-rail-dismissible-panels using-fixed-panel><div id="columns">
+  <ytd-watch-flexy is-two-columns_ fixed-default-panels side-rail-with-border using-fixed-panel><div id="columns">
     <div id="primary"><div id="primary-inner">
       <div id="player"><div id="movie_player" class="html5-video-player">A video</div></div>
       <div id="below">
         <ytd-watch-metadata><div id="title"><h1><yt-formatted-string>How bread rises</yt-formatted-string></h1></div></ytd-watch-metadata>
         <div><ytd-comments id="comments" hidden></ytd-comments></div>
-        <div><div id="related">
-          <yt-lockup-view-model><yt-lockup-metadata-view-model><h3><a href="/watch?v=next0000001&new">Kneading, or not</a></h3></yt-lockup-metadata-view-model></yt-lockup-view-model>
-        </div></div>
       </div>
     </div></div>
-    <div id="secondary"><div id="secondary-inner"><div id="panels">
-      <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-comments-section" visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED">
-        <div id="content"><ytd-comments><ytd-comment-thread-renderer>Mine never rises.</ytd-comment-thread-renderer></ytd-comments></div>
-      </ytd-engagement-panel-section-list-renderer>
-      <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-structured-description" visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN">
-        <div id="content"><ytd-structured-description-content-renderer>Everything there is to know about yeast.</ytd-structured-description-content-renderer></div>
-      </ytd-engagement-panel-section-list-renderer>
-    </div></div></div>
+    <div id="secondary"><div id="secondary-inner">
+      <div id="panels">
+        <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-comments-section" visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN">
+          <div id="content"><ytd-comments><ytd-comment-thread-renderer>Mine never rises.</ytd-comment-thread-renderer></ytd-comments></div>
+        </ytd-engagement-panel-section-list-renderer>
+        <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-structured-description" visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN">
+          <div id="content"><ytd-structured-description-content-renderer>Everything there is to know about yeast.</ytd-structured-description-content-renderer></div>
+        </ytd-engagement-panel-section-list-renderer>
+      </div>
+      <div id="chat-container" hidden><ytd-live-chat-frame id="chat">first! hello from Leeds</ytd-live-chat-frame></div>
+      <div id="related"><yt-lockup-view-model><yt-lockup-metadata-view-model><h3><a href="/watch?v=next0000001&new">Kneading, or not</a></h3></yt-lockup-metadata-view-model></yt-lockup-view-model></div>
+    </div></div>
     <div id="fixed-side-menu"><yt-side-rail-view-model role="complementary" aria-label="Sidebar"><div role="tablist" aria-orientation="vertical">
+      <toggle-button-view-model><button-view-model><label role="none"><button role="tab" aria-selected="true" aria-label="More videos"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 00-2 2v14a2 2 0 002 2h18a2 2 0 002-2V5a2 2 0 00-2-2ZM3 19V5h18v14H3Zm13-7L9.5 8v8l6.5-4Z"/></svg></button></label></button-view-model></toggle-button-view-model>
       <toggle-button-view-model><button-view-model><label role="none"><button role="tab" aria-selected="false" aria-label="Description"><svg viewBox="0 0 24 24"><path d="M12 1C5.925 1 1 5.925 1 12s4.925 11 11 11 11-4.925 11-11S18.075 1 12 1Z"/></svg></button></label></button-view-model></toggle-button-view-model>
-      <toggle-button-view-model><button-view-model><label role="none"><button role="tab" aria-selected="true" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M1 6a4 4 0 014-4h14a4 4 0 014 4v10a4 4 0 01-4 4h-4.8l-5.105 2.836A1.41 1.41 0 018 21.6V20H5a4 4 0 01-4-4V6Z"/></svg></button></label></button-view-model></toggle-button-view-model>
+      <toggle-button-view-model><button-view-model><label role="none"><button role="tab" aria-selected="false" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M1 6a4 4 0 014-4h14a4 4 0 014 4v10a4 4 0 01-4 4h-4.8l-5.105 2.836A1.41 1.41 0 018 21.6V20H5a4 4 0 01-4-4V6Z"/></svg></button></label></button-view-model></toggle-button-view-model>
+      <toggle-button-view-model><button-view-model><label role="none"><button role="tab" aria-selected="false" aria-label="Live chat"><svg viewBox="0 0 24 24"><path d="M16 2H4a3 3 0 00-3 3v8a3 3 0 003 3h1v2.14a.8.8 0 001.188.7L11.3 16H16a3 3 0 003-3V5a3 3 0 00-3-3Z"/></svg></button></label></button-view-model></toggle-button-view-model>
     </div></yt-side-rail-view-model></div>
   </div></ytd-watch-flexy>
 </ytd-page-manager></div></ytd-app>
 <script>
-  // Each button opens its panel in place of the other one, or closes it.
+  // Each button opens its part in place of the one that's open, or closes it.
   // Pressing the title opens the description.
   const tabs = [...document.querySelectorAll("yt-side-rail-view-model [role=tab]")];
-  const panelOf = (tab) => document.querySelector(tab.getAttribute("aria-label") === "Comments"
-    ? "[target-id=engagement-panel-comments-section]" : "[target-id=engagement-panel-structured-description]");
+  const partOf = (tab) => document.querySelector({
+    "More videos": "#related",
+    Description: "[target-id=engagement-panel-structured-description]",
+    Comments: "[target-id=engagement-panel-comments-section]",
+    "Live chat": "#chat-container",
+  }[tab.getAttribute("aria-label")]);
   window.presses = 0;
   function show(open) {
     for (const tab of tabs) {
+      const part = partOf(tab);
       tab.setAttribute("aria-selected", String(tab === open));
-      panelOf(tab).setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_" + (tab === open ? "EXPANDED" : "HIDDEN"));
+      if (part.hasAttribute("visibility")) part.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_" + (tab === open ? "EXPANDED" : "HIDDEN"));
+      else part.hidden = tab !== open;
     }
   }
   for (const tab of tabs) {
@@ -69,7 +78,7 @@
       show(tab.getAttribute("aria-selected") === "true" ? null : tab);
     });
   }
-  document.querySelector("#title").addEventListener("click", () => show(tabs[0]));
+  document.querySelector("#title").addEventListener("click", () => show(tabs[1]));
 </script>
 </body>
 </html>

@@ -9,6 +9,7 @@
  * - Redirect /shorts/ links to the normal player
  * - Switch autoplay off (hiding its switch alone left it on)
  * - Close a hidden panel beside the video, which would leave a gap
+ * - Give the video the room the recommendations took up
  * - Score titles for the clickbait filter
  * - Rewrite shouted titles (lib/calm-titles.js)
  * - Put a calm card (lib/calm-card.js) where the home feed was
@@ -87,14 +88,15 @@
     subject: () => location.search,
   });
 
-  // On the watch page YouTube has been trying out since October 2026, comments
-  // and the description are panels beside the video, opened from a rail of
-  // buttons. Hiding an open one would leave a gap where it was. Closed, the
+  // On the watch page YouTube has been trying out since October 2026, comments,
+  // live chat and the description are panels beside the video, opened from a
+  // rail of buttons. Hiding an open one would leave a gap where it was. Closed, the
   // video gets the room, and YouTube keeps it closed for the next one. As with
   // autoplay, showing it again is one press, on the button that comes back.
   const PANEL_ICONS = {
     hideComments: 'path[d^="M1 6a4 4 0 014-4h14a4 4 0 014 4v10a4"]',
     hideDescription: 'path[d^="M12 1C5.925 1 1 5.925 1 12s4.925"]',
+    hideLiveChat: 'path[d^="M16 2H4a3 3 0 00-3 3v8a3 3 0 003"]',
   };
 
   const closeHiddenPanel = unplugPresser({
@@ -107,6 +109,42 @@
     tries: 5,
     subject: () => location.search,
   });
+
+  // On the usual watch page the recommendations have a column to themselves.
+  // Without them it's empty, and the video was left beside a blank strip. It
+  // gets that room instead, unless something else is in the column: a playlist,
+  // live chat, the transcript. Going by its height catches those, and whatever
+  // YouTube puts there next.
+  //
+  // CSS gives the empty column no width but its content the usual one
+  // (content/unplug.css), so what turns up in it can still be measured.
+  let sideColumn = null;
+  let sideHeight = null; // null until it has been measured
+  const sideColumnSize = new ResizeObserver(([{ contentRect }]) => {
+    if (!contentRect.width) return; // not on screen
+    sideHeight = contentRect.height;
+    giveVideoRoom();
+  });
+
+  function giveVideoRoom() {
+    const column = document.querySelector("ytd-watch-flexy #secondary-inner");
+    if (column !== sideColumn) {
+      if (sideColumn) sideColumnSize.unobserve(sideColumn);
+      if (column) sideColumnSize.observe(column);
+      sideColumn = column;
+      sideHeight = null;
+    }
+    // Switched off, the column is back at once, not when there's something in
+    // it: YouTube only loads recommendations that have somewhere to be seen.
+    const on = unplugIsOn("hideSidebar");
+    if (!column || (on && sideHeight === null)) return;
+    const page = column.closest("ytd-watch-flexy");
+    const empty = on && sideHeight === 0;
+    if (page.hasAttribute("data-unplug-side-empty") === empty) return;
+    page.toggleAttribute("data-unplug-side-empty", empty);
+    // YouTube works out the size of the video when the window changes size.
+    window.dispatchEvent(new Event("resize"));
+  }
 
   // Cached channel reputation scores (loaded once, updated in memory)
   let channelScores = null;
@@ -317,7 +355,7 @@
   }
 
   // Marks Shorts that only a "SHORTS" badge or their name identifies: tiles,
-  // shelves and a channel's Shorts tab. Anything that links to /shorts/ is
+  // shelves, a channel's Shorts tab and the filter for them in search. Anything that links to /shorts/ is
   // hidden by CSS alone (content/unplug.css).
   function markShorts() {
     const shorts = new Set();
@@ -332,6 +370,10 @@
     }
     for (const tab of document.querySelectorAll("yt-tab-shape[tab-title]")) {
       if (tab.getAttribute("tab-title") === name) shorts.add(tab);
+    }
+    // Above search results: it would lead to an empty page.
+    for (const filter of document.querySelectorAll("ytd-search yt-chip-cloud-chip-renderer")) {
+      if (filter.textContent.trim() === name) shorts.add(filter);
     }
     unplugMark("data-unplug-is-short", shorts);
   }
@@ -397,7 +439,8 @@
       { keys: ["hideShorts"], run: markShorts },
       { keys: ["hideSearchShelves"], run: markSearchClutter },
       { keys: ["hideAutoplay"], run: disableAutoplay, acts: true },
-      { keys: ["hideComments", "hideDescription"], run: closeHiddenPanel, acts: true },
+      { keys: ["hideComments", "hideDescription", "hideLiveChat"], run: closeHiddenPanel, acts: true },
+      { keys: ["hideSidebar"], run: giveVideoRoom, acts: true },
       { keys: ["calmTitles"], run: calmTitles, acts: true },
       { keys: ["clickbaitFilter"], run: scanClickbait, acts: true, marks: true },
     ],

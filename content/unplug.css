@@ -49,7 +49,9 @@ html[data-unplug-hideSponsored="true"] ytd-brand-video-shelf-renderer,
 html[data-unplug-hideSponsored="true"] ytd-companion-slot-renderer,
 html[data-unplug-hideSponsored="true"] ytd-action-companion-ad-renderer,
 html[data-unplug-hideSponsored="true"] ytd-rich-grid-renderer > #masthead-ad,
-html[data-unplug-hideSponsored="true"] ytd-watch-flexy #player-ads {
+html[data-unplug-hideSponsored="true"] ytd-watch-flexy #player-ads,
+/* The panel an ad opens beside the video */
+html[data-unplug-hideSponsored="true"] ytd-engagement-panel-section-list-renderer[target-id^="engagement-panel-ads"] {
   display: none !important;
 }
 
@@ -97,7 +99,8 @@ html[data-unplug-grayThumbnails="true"] ytd-compact-video-renderer #thumbnail {
    ========================================================================== */
 
 /* Shelves, tiles and pages YouTube itself labels as Shorts, plus what our JS
-   marked: tiles with a "SHORTS" badge, shelves and channel tabs called that */
+   marked: tiles with a "SHORTS" badge, and shelves, channel tabs and search
+   filters called that */
 html[data-unplug-hideShorts="true"] ytd-reel-shelf-renderer,
 html[data-unplug-hideShorts="true"] ytd-rich-shelf-renderer[is-shorts],
 html[data-unplug-hideShorts="true"] [data-unplug-is-short="true"],
@@ -177,8 +180,34 @@ html[data-unplug-hideNotifBell="true"] ytd-notification-topbar-button-renderer {
    ========================================================================== */
 
 html[data-unplug-hideSidebar="true"] #related,
-html[data-unplug-hideSidebar="true"] #secondary > div.circle {
+html[data-unplug-hideSidebar="true"] #secondary > div.circle,
+/* "More videos", on the watch page YouTube is trying out */
+html[data-unplug-hideSidebar="true"] yt-side-rail-view-model toggle-button-view-model:has(path[d$="M3 19V5h18v14H3Zm13-7L9.5 8v8l6.5-4Z"]) {
   display: none !important;
+}
+
+/* The video gets the room when nothing else is in that column (giveVideoRoom
+   in content/unplug.js). YouTube's own rules still keep it short enough for the
+   title to fit below it. The column's content keeps its width, so that
+   anything that turns up in it is noticed. */
+ytd-watch-flexy[data-unplug-side-empty][is-two-columns_] #secondary {
+  width: 0 !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+ytd-watch-flexy[data-unplug-side-empty][is-two-columns_] #secondary-inner {
+  width: var(--ytd-watch-flexy-sidebar-width, 400px) !important;
+}
+
+ytd-watch-flexy[data-unplug-side-empty][is-two-columns_] #columns {
+  justify-content: center !important;
+}
+
+/* The glow around the video is wider than the page now. */
+ytd-watch-flexy[data-unplug-side-empty][is-two-columns_] {
+  overflow-x: clip !important;
 }
 
 /* ==========================================================================
@@ -286,7 +315,12 @@ html[data-unplug-hideComments="true"] yt-side-rail-view-model toggle-button-view
 
 html[data-unplug-hideMerch="true"] ytd-merch-shelf-renderer,
 html[data-unplug-hideMerch="true"] ytd-donation-shelf-renderer,
-html[data-unplug-hideMerch="true"] ytd-offer-module-renderer {
+html[data-unplug-hideMerch="true"] ytd-offer-module-renderer,
+/* "Products": a shop that opens beside the video by itself */
+html[data-unplug-hideMerch="true"] ytd-engagement-panel-section-list-renderer[target-id^="shopping_panel"],
+/* and the product cards laid over it */
+html[data-unplug-hideMerch="true"] .ytp-suggested-action:has(> .ytp-featured-product),
+html[data-unplug-hideMerch="true"] ytd-watch-flexy #shopping-timely-shelf {
   display: none !important;
 }
 
@@ -307,7 +341,8 @@ html[data-unplug-hideInfoPanels="true"] ytd-info-panel-container-renderer {
    ========================================================================== */
 
 html[data-unplug-hideLiveChat="true"] #chat,
-html[data-unplug-hideLiveChat="true"] ytd-live-chat-frame {
+html[data-unplug-hideLiveChat="true"] ytd-live-chat-frame,
+html[data-unplug-hideLiveChat="true"] yt-side-rail-view-model toggle-button-view-model:has(path[d^="M16 2H4a3 3 0 00-3 3v8a3 3 0 003"]) {
   display: none !important;
 }
 

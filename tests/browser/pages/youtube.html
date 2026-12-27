@@ -20,8 +20,8 @@
   .text-wrapper { flex: 1; }
   ytd-video-renderer, ytd-rich-item-renderer { margin-bottom: 16px; }
   .yt-lockup-metadata-view-model__heading, h3 { margin: 0; }
-  #columns { display: flex; gap: 24px; }
-  ytd-watch-flexy #primary { width: 700px; }
+  #columns { display: flex; }
+  ytd-watch-flexy #primary { flex: 1; min-width: 0; padding-right: 24px; }
   ytd-watch-flexy #secondary { width: 370px; }
   #movie_player { position: relative; width: 700px; height: 394px; background: #222; color: #fff; }
   #filter-button, #voice-search-button, ytd-button-renderer, yt-button-shape, yt-button-view-model, button-view-model { width: max-content; }
@@ -96,7 +96,11 @@
     <template data-at="^/results$">
       <ytd-search>
         <ytd-search-header-renderer>
-          <div id="chip-bar" data-hidden-by="hideChipBar"><yt-chip-cloud-renderer>All Shorts Unwatched Videos</yt-chip-cloud-renderer></div>
+          <div id="chip-bar" data-hidden-by="hideChipBar"><yt-chip-cloud-renderer>
+            <yt-chip-cloud-chip-renderer><button>All</button></yt-chip-cloud-chip-renderer>
+            <yt-chip-cloud-chip-renderer data-hidden-by="hideShorts"><button>Shorts</button></yt-chip-cloud-chip-renderer>
+            <yt-chip-cloud-chip-renderer><button>Videos</button></yt-chip-cloud-chip-renderer>
+          </yt-chip-cloud-renderer></div>
           <div id="filter-button"><ytd-button-renderer><yt-button-shape><button aria-label="Search filters">Filters</button></yt-button-shape></ytd-button-renderer></div>
         </ytd-search-header-renderer>
         <div id="primary"><ytd-section-list-renderer>
@@ -158,11 +162,13 @@
     </template>
 
     <template data-at="^/watch$">
-      <ytd-watch-flexy><div id="columns">
+      <ytd-watch-flexy is-two-columns_><div id="columns">
         <div id="primary">
           <div id="movie_player" class="html5-video-player">
             <div class="ytp-ce-element" data-hidden-by="hideEndCards">Watch this next</div>
             <div class="html5-endscreen" data-hidden-by="hideVideoWall">Twelve more videos</div>
+            <div class="ytp-suggested-action" data-hidden-by="hideMerch"><div class="ytp-suggested-action-badge ytp-featured-product">The apron, $40</div></div>
+            <div class="ytp-suggested-action"><button class="ytp-suggested-action-badge">Something YouTube suggests</button></div>
             <button class="ytp-button ytp-cards-button" data-hidden-by="hideEndCards" aria-label="Info cards">i</button>
             <button class="ytp-button ytp-autonav-toggle" data-hidden-by="hideAutoplay" aria-label="Autoplay is on"><div class="ytp-autonav-toggle-button" aria-checked="true">▶</div></button>
             <button class="ytp-button ytp-fullscreen-button" aria-label="Full screen">⛶</button>
@@ -200,13 +206,18 @@
             <ytd-comment-thread-renderer><yt-formatted-string id="content-text">Have you tried yeast?</yt-formatted-string></ytd-comment-thread-renderer>
           </ytd-comments>
         </div>
-        <div id="secondary">
-          <ytd-live-chat-frame id="chat" data-hidden-by="hideLiveChat">Live chat</ytd-live-chat-frame>
+        <div id="secondary"><div id="secondary-inner">
+          <div id="panels">
+            <!-- Opens by itself a few seconds into the video. -->
+            <ytd-engagement-panel-section-list-renderer target-id="shopping_panel_for_entry_point_4" visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED" data-hidden-by="hideMerch"><ytd-product-list-renderer>Products: the apron</ytd-product-list-renderer></ytd-engagement-panel-section-list-renderer>
+            <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-ads" visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED" data-hidden-by="hideSponsored">About this flour</ytd-engagement-panel-section-list-renderer>
+          </div>
+          <div id="chat-container"><ytd-live-chat-frame id="chat" data-hidden-by="hideLiveChat">Live chat</ytd-live-chat-frame></div>
           <div id="player-ads" data-hidden-by="hideSponsored">Sponsored: flour</div>
           <div id="related" data-hidden-by="hideSidebar">
             <yt-lockup-view-model><yt-thumbnail-view-model data-restyled-by="grayThumbnails"><img alt=""></yt-thumbnail-view-model><yt-lockup-metadata-view-model><h3><a href="/watch?v=next0000001">Kneading, or not</a></h3></yt-lockup-metadata-view-model></yt-lockup-view-model>
           </div>
-        </div>
+        </div></div>
       </div></ytd-watch-flexy>
     </template>
 
@@ -217,6 +228,14 @@
   // while: by loading the page again, or by just changing the address.
   if (location.search === "?v=sent-back01") location.replace("/shorts/sent-back01");
   if (location.search === "?v=sent-back02") history.replaceState({}, "", "/shorts/sent-back02");
+
+  // The player's size comes from a script, which looks again when the window
+  // changes size.
+  addEventListener("resize", () => {
+    const player = document.getElementById("movie_player");
+    const { width, paddingRight } = getComputedStyle(player.parentElement);
+    player.style.width = parseFloat(width) - parseFloat(paddingRight) + "px";
+  });
 
   // The player switches autoplay when its button is pressed, once it's ready:
   // the real one ignores presses while it's still setting itself up.

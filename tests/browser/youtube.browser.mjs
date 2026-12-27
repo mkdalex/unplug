@@ -21,37 +21,83 @@ const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 test("each switch hides its own things and nothing else", () =>
   checkSwitches(unplug, "youtube", "content/unplug.css", [HOME, SEARCH, WATCH, "https://www.youtube.com/@bakery/videos"]));
 
-test("on the watch page YouTube is trying out, hidden panels are closed and lose their button", async () => {
+test("the video gets the room the recommendations had, unless something else needs it", async () => {
+  await unplug.reset("hideSidebar", "hideLiveChat", "hideMerch", "hideSponsored");
+  const page = await unplug.open(WATCH);
+  const wide = () => document.querySelector("#secondary").offsetWidth === 0 && document.querySelector("#movie_player").offsetWidth > 1000;
+  const usual = () => document.querySelector("#secondary").offsetWidth === 370 && document.querySelector("#movie_player").offsetWidth < 720;
+  await page.until(wide);
+
+  // Live chat, or the shop that opens by itself when it's allowed to.
+  for (const key of ["hideLiveChat", "hideMerch"]) {
+    await unplug.set({ [key]: false });
+    await page.until(usual);
+    await unplug.set({ [key]: true });
+    await page.until(wide);
+  }
+
+  await unplug.set({ hideSidebar: false });
+  await page.until(usual);
+  assert.ok(await page.run(() => document.querySelector("#related").checkVisibility()));
+
+  // Allowed again before there's anything to show: YouTube fills the column
+  // once it can be seen.
+  await page.run(() => document.querySelector("#related").replaceChildren());
+  await unplug.set({ hideSidebar: true });
+  await page.until(wide);
+  await unplug.set({ hideSidebar: false });
+  await page.until(usual);
+});
+
+test("on the watch page YouTube is trying out, what's hidden takes its button and its panel along", async () => {
   await unplug.reset();
   const page = await unplug.open(WATCH + "&new");
-  const PANEL = { comments: "[target-id=engagement-panel-comments-section]", description: "[target-id=engagement-panel-structured-description]" };
-  const look = () => page.run((panel) => {
-    const isThere = (css) => { const el = document.querySelector(css); return !!el && el.checkVisibility(); };
+  const look = () => page.run(() => {
+    const seen = (css) => [...document.querySelectorAll(css)].filter((el) => el.checkVisibility());
     return {
-      related: isThere("#related"), comments: isThere(panel.comments), description: isThere(panel.description),
-      buttons: [...document.querySelectorAll("yt-side-rail-view-model [role=tab]")].filter((b) => b.checkVisibility()).map((b) => b.getAttribute("aria-label")),
-      open: [...document.querySelectorAll("[visibility$=EXPANDED]")].map((p) => p.getAttribute("target-id")),
+      buttons: seen("yt-side-rail-view-model [role=tab]").map((b) => b.getAttribute("aria-label")).join(),
+      beside: seen("#related, #chat, #panels > *").map((el) => el.getAttribute("target-id") || el.id).join(),
+      column: document.querySelector("#secondary").offsetWidth,
       presses: window.presses,
     };
-  }, PANEL);
-  const all = { related: true, comments: true, description: false, buttons: ["Description", "Comments"], open: ["engagement-panel-comments-section"], presses: 0 };
+  });
+  const becomes = async (want) => {
+    const end = Date.now() + 4000;
+    let now = await look();
+    while (JSON.stringify(now) !== JSON.stringify(want) && Date.now() < end) {
+      await settled(50);
+      now = await look();
+    }
+    assert.deepEqual(now, want);
+  };
+  const press = (name) => page.click(`yt-side-rail-view-model [aria-label="${name}"]`);
+
+  const all = { buttons: "More videos,Description,Comments,Live chat", beside: "related", column: 376, presses: 0 };
   await settled(300);
-  assert.deepEqual(await look(), all, "nothing on, nothing touched");
+  await becomes(all); // nothing on, nothing touched
 
   await unplug.set({ hideSidebar: true });
-  await page.until(() => !document.querySelector("#related").checkVisibility());
-  assert.deepEqual(await look(), { ...all, related: false });
+  await becomes({ buttons: "Description,Comments,Live chat", beside: "", column: 0, presses: 0 });
 
+  // The rest still opens there, and needs the room.
+  await press("Comments");
+  await becomes({ buttons: "Description,Comments,Live chat", beside: "engagement-panel-comments-section", column: 376, presses: 1 });
+
+  // Hidden while open. With recommendations allowed, Unplug has to close it:
+  // YouTube would keep the empty panel there.
   await unplug.set({ hideSidebar: false, hideComments: true });
-  await page.until(() => !document.querySelector("[visibility$=EXPANDED]"));
-  assert.deepEqual(await look(), { ...all, comments: false, buttons: ["Description"], open: [], presses: 1 });
+  await becomes({ buttons: "More videos,Description,Live chat", beside: "", column: 376, presses: 2 });
+
+  await press("Live chat");
+  await becomes({ buttons: "More videos,Description,Live chat", beside: "chat", column: 376, presses: 3 });
+  await unplug.set({ hideComments: false, hideLiveChat: true });
+  await becomes({ buttons: "More videos,Description,Comments", beside: "", column: 376, presses: 4 });
 
   // The description opens from the title as well.
-  await unplug.set({ hideComments: false, hideDescription: true });
-  await page.until(() => document.querySelector("yt-side-rail-view-model [aria-label=Comments]").checkVisibility());
+  await unplug.set({ hideLiveChat: false, hideDescription: true });
+  await page.until(() => document.querySelector("yt-side-rail-view-model [aria-label='Live chat']").checkVisibility());
   await page.click("#title");
-  await page.until(() => !document.querySelector("[visibility$=EXPANDED]") && window.presses === 2);
-  assert.deepEqual(await look(), { ...all, comments: false, buttons: ["Comments"], open: [], presses: 2 });
+  await becomes({ buttons: "More videos,Comments,Live chat", beside: "", column: 376, presses: 5 });
 });
 
 test("a Short opens in the normal player, however it's reached", async () => {
