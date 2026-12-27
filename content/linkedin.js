@@ -426,13 +426,19 @@
 
   /* ── Mark sidebar modules by heading text ─────────────────────────── */
 
+  // Cards of your own in the left rail, by where their links go. Only
+  // "Add to your feed", which suggests people, has a reason to hold such links.
+  const YOUR_PLACES = 'a[href*="/groups"], a[href*="/newsletters"], a[href*="/events"], a[href*="/my-items"]';
+  const YOURS = 'a[href*="/in/"], a[href*="/me/"], ' + YOUR_PLACES;
+
   // Whole-phrase matching, not substrings. Bare "news" is deliberately absent:
   // the left rail has a "Newsletters" row, and both a substring test and a
-  // startsWith test would hide it.
+  // startsWith test would hide it. `never` is what a module can't contain: the
+  // card with your name on it has a "Try Premium" of its own.
   const MODULE_TEXT = [
-    { attr: "data-unplug-li-news",     match: ["linkedin news", "today's news", "top stories"] },
-    { attr: "data-unplug-li-discover", match: ["add to your feed", "people you may know", "recommended for you", "who to follow"] },
-    { attr: "data-unplug-li-premium",  match: ["try premium", "unlock premium", "reactivate premium"] },
+    { attr: "data-unplug-li-news",     never: YOURS, match: ["linkedin news", "today's news", "top stories"] },
+    { attr: "data-unplug-li-discover", never: "",    match: ["add to your feed", "people you may know", "recommended for you", "who to follow"] },
+    { attr: "data-unplug-li-premium",  never: YOURS, match: ["try premium", "unlock premium", "reactivate premium"] },
   ];
 
   const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -446,8 +452,6 @@
   const titleText = (s) =>
     (s || "").replace(/[\u2018\u2019]/g, "'").replace(/\d+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
-  // Modules are wrapped in an artdeco card; fall back to the element itself
-  // rather than risk climbing out to the whole rail.
   // Landmarks that mean "this element already contains a different card".
   // The rail's cards are siblings under one container, so the moment a climb
   // would take in one of these, it has gone a card too far. A text-length
@@ -461,18 +465,18 @@
   // both, climb as far as possible without engulfing a neighbour, so that the
   // card's own border and padding go with its contents rather than being left
   // behind as an empty box.
-  function moduleRoot(el, rail) {
+  function moduleRoot(el, rail, never) {
     const card = el.closest(
       '[id*="RightNav"], [id*="ComponentRef"], section, [class*="artdeco-card"]'
     );
-    if (card && rail.contains(card) && card !== rail) return card;
+    const others = never ? RAIL_NEIGHBOURS + ", " + never : RAIL_NEIGHBOURS;
+    if (card && rail.contains(card) && card !== rail && !(never && card.querySelector(never))) return card;
 
     let node = el;
     for (let i = 0; i < 9; i++) {
       const parent = node.parentElement;
       if (!parent || parent === rail || !rail.contains(parent)) break;
-      const neighbour = parent.querySelector(RAIL_NEIGHBOURS);
-      if (neighbour && !node.contains(neighbour)) break;
+      if (Array.prototype.some.call(parent.querySelectorAll(others), (n) => !node.contains(n))) break;
       node = parent;
     }
     return node;
@@ -514,16 +518,14 @@
       for (const [el, text] of railTitles(rail)) {
         for (const mod of MODULE_TEXT) {
           if (!mod.re.test(text)) continue;
-          const target = moduleRoot(el, rail);
-          if (target) want.get(mod.attr).add(target);
+          want.get(mod.attr).add(moduleRoot(el, rail, mod.never));
         }
       }
 
       // Games gets found by its link rather than a heading, since the shelf
       // labels itself with the individual puzzle names.
       for (const link of rail.querySelectorAll('a[href*="/games"]')) {
-        const target = moduleRoot(link, rail);
-        if (target) want.get("data-unplug-li-games").add(target);
+        want.get("data-unplug-li-games").add(moduleRoot(link, rail, YOURS));
       }
     }
     for (const [attr, els] of want) unplugMark(attr, els);
@@ -591,7 +593,7 @@
       for (let i = 0; i < 5; i++) {
         const parent = node.parentElement;
         if (!parent || parent === rail || !rail.contains(parent)) break;
-        if ((parent.textContent || "").trim().length > 400) break;
+        if ((parent.textContent || "").trim().length > 400 || parent.querySelector(YOUR_PLACES)) break;
         node = parent;
       }
       card = node;
@@ -725,7 +727,7 @@
       },
       { keys: ["linkedinHideAds"], run: markAds },
       { keys: ["linkedinHideProfileCard"], run: markProfileCard },
-      { keys: ["linkedinSortRecent"], run: keepSorted },
+      { keys: ["linkedinSortRecent"], run: keepSorted, acts: true },
     ],
     onApply: (changed) => {
       // Turned on just now: switch, even if an earlier attempt gave up.
