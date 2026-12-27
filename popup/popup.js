@@ -244,11 +244,15 @@
     return known.length ? known.reduce((n, k) => n + here.counts[k], 0) : null;
   }
 
-  // "Hiding 12 here." The count first: the hint after it may get cut off.
+  // What a switch does, if that takes explaining. Its count is on it already,
+  // so that's only put into words for the ones that need no explanation.
   function explain(what) {
     const n = countOf(what);
     const one = what.keys && what.keys.length === 1 ? activeSite.settings.find((s) => s.key === what.keys[0]) : null;
-    const hint = (one && one.hint) || "";
+    if (one && val(one.key) && peekLeft(one.key) > 0) {
+      return "Showing for " + Math.ceil(peekLeft(one.key) / 60000) + " more min, then hidden again.";
+    }
+    if (one && one.hint) return (n === 0 ? "None here right now. " : "") + one.hint;
     let state = "";
     if (n === 0) state = "Nothing like this on the page right now.";
     else if (n) {
@@ -258,7 +262,7 @@
       else if (on) state = (changes ? "Changing " : "Hiding ") + n + " here.";
       else state = n + " here, showing.";
     }
-    return [state, hint].filter(Boolean).join(" ");
+    return state;
   }
 
   let pointedAt = null;
@@ -412,7 +416,6 @@
     n.className = "chip-n";
     n.setAttribute("aria-hidden", "true"); // the line under the title says it in words
     main.append(label, n);
-    if (opts.title) main.title = opts.title;
     const extra = opts.extraClass ? " " + opts.extraClass : "";
 
     if (!opts.badge) {
@@ -443,14 +446,10 @@
     // Peeked at from the page ("Show the feed for 5 minutes"): still hidden
     // as far as your settings go, just showing for now.
     const peeking = !!val(s.key) && peekLeft(s.key) > 0;
-    const peekNote = peeking
-      ? "Showing for " + Math.ceil(peekLeft(s.key) / 60000) + " more min, then hidden again."
-      : "";
     const chip = makeChip(shortLabel(s), !!val(s.key), {
       keys: [s.key],
       badge: !!sel,
       extraClass: (s.kind === "feature" ? "feature" : "") + (peeking ? " peeking" : ""),
-      title: [peekNote, s.hint || ""].filter(Boolean).join(" "),
     });
 
     chip.main.addEventListener("click", () => {

@@ -226,8 +226,9 @@ class Page {
     await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...event, text: undefined });
   }
 
-  close() {
-    return this.browser.send("Target.closeTarget", { targetId: this.targetId }).catch(() => {}); // closed itself
+  async close() {
+    await this.browser.send("Target.closeTarget", { targetId: this.targetId }).catch(() => {}); // closed itself
+    await this.browser.gone(this.targetId); // the next popup would be taken for this one
   }
 }
 
@@ -283,14 +284,22 @@ class Browser {
     return to;
   }
 
+  async #find(matches) {
+    const { targetInfos } = await this.send("Target.getTargets", { filter: [{}] });
+    return targetInfos.find(matches);
+  }
+
   async #target(matches) {
     for (let i = 0; i < 100; i++) {
-      const { targetInfos } = await this.send("Target.getTargets", { filter: [{}] });
-      const found = targetInfos.find(matches);
+      const found = await this.#find(matches);
       if (found) return found.targetId;
       await sleep(50);
     }
     throw new Error("No such page: " + matches);
+  }
+
+  async gone(targetId) {
+    for (let i = 0; i < 100 && (await this.#find((t) => t.targetId === targetId)); i++) await sleep(20);
   }
 
   async #attach(targetId) {

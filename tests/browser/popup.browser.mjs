@@ -78,7 +78,7 @@ test("pointing at a switch shows what it hides, and leaving hides it again", asy
 
   await popup.point(chip("hideShorts"));
   await page.until(() => [...document.querySelectorAll("[data-hidden-by=hideShorts]")].every((el) => el.checkVisibility()));
-  assert.match(await text(popup, "bar-sub"), /^Hiding 4 here\./);
+  assert.match(await text(popup, "bar-sub"), /^Hides Shorts/);
   assert.ok((await page.inside(outlined)) >= 1);
 
   await popup.point("#bar-title");
@@ -93,6 +93,27 @@ test("pointing at a switch shows what it hides, and leaving hides it again", asy
   assert.equal(await page.inside(outlined), 0);
   assert.equal(await unplug.get("hideShorts"), true); // looking changed nothing
   assert.deepEqual([...page.errors, ...popup.errors], []);
+});
+
+test("no explanation is cut off", async () => {
+  let explained = 0;
+  // Where little of what the switches hide is around: "None here right now."
+  // comes first then, so these are the longest.
+  for (const address of [SEARCH, "https://www.reddit.com/r/bread/", "https://x.com/messages", "https://www.linkedin.com/jobs/"]) {
+    const popup = await unplug.popup(await unplug.open(address));
+    await popup.until(hasCounted);
+    const lines = await popup.run(() => {
+      const sub = document.getElementById("bar-sub");
+      return [...document.querySelectorAll("[data-show]")].map((el) => {
+        el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+        return { text: sub.textContent, cut: sub.scrollHeight > sub.clientHeight + 1 };
+      });
+    });
+    assert.deepEqual(lines.filter((line) => line.cut).map((line) => line.text), [], address);
+    explained += lines.filter((line) => line.text.startsWith("None here right now. ")).length;
+    await popup.close();
+  }
+  assert.ok(explained >= 5, "only explained " + explained);
 });
 
 test("clicking a switch changes the page straight away", async () => {

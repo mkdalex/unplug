@@ -31,14 +31,14 @@ body {
 
 /* ── Header ───────────────────────────────────────────── */
 .bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 11px;
+  gap: 3px 11px;
   padding: 13px 16px 12px;
   background: var(--chrome);
 }
-.mark { width: 30px; height: 30px; border-radius: 8px; flex: none; }
-.bar-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.mark { grid-row: span 2; width: 30px; height: 30px; border-radius: 8px; }
 .bar-title {
   display: flex;
   align-items: baseline;
@@ -53,10 +53,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 /* Always two lines tall: it explains whatever you point at, and the chips
-   mustn't move because of that. */
+   mustn't move because of that. Hints are kept short enough to fit. */
 .bar-sub {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  height: 2.6em; font: 400 12px/1.3 system-ui, sans-serif; color: var(--ink-dim);
+  grid-column: 2 / -1; height: 2.6em; overflow: hidden;
+  font: 400 12px/1.3 system-ui, sans-serif; color: var(--ink-dim);
 }
 /* ── Site tabs ────────────────────────────────────────── */
 .site-switch {
