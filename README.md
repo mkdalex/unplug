@@ -131,15 +131,15 @@ dopamine layer is switched on out of the box.
 - **Peek** — where a feed is hidden, one click brings back just that feed for 5 minutes
 - **Any site, from anywhere** — the popup opens on the page you're on. The site's name at the top takes you to the levels and to the other three sites
 - **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It can also reset everything. Restoring and resetting can both be undone
-- **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other. It also says so when it can't find something that such a page always has: then the site has probably changed, and one click opens a filled-in report for you to send, or not
+- **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other. If your browser only lets it run on a site when you press its button, as Firefox does with a site that came with an update, one click sorts that out. It also says so when it can't find something that such a page always has: then the site has probably changed, and one click opens a filled-in report for you to send, or not
 - **Instant apply** — changes take effect immediately without refreshing the page
 
 ## Installation
 
 Unplug is Manifest V3 and runs on Chrome and Edge 121+, and Firefox 140+.
 
-### From Firefox Add-ons (AMO)
-*Pending review* — link will be added once approved.
+### Firefox
+[Get Unplug from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/unplug/).
 
 ### Manual — Firefox (temporary)
 1. Clone or download this repo
@@ -171,7 +171,7 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 - Reddit and YouTube seal off the inside of some parts of their pages. Those can only be hidden whole; the picker says so
 - Old Reddit (old.reddit.com) is a different design and isn't supported; the popup says so
 - LinkedIn is moving accounts to a new page layout. The messaging bubble toggle only knows the old one
-- Temporary add-on installs don't persist across browser restarts (use AMO version once approved)
+- Firefox forgets a copy loaded from a folder when it closes. The one from Firefox Add-ons stays
 - Desktop only — not designed for mobile browsers
 
 ## How It Works

@@ -357,6 +357,25 @@ test("the clickbait filter can be made stricter", async () => {
   assert.equal(await unplug.get("clickbaitSensitivity"), "high");
 });
 
+// As Firefox has it for a site that an update added, until you say otherwise.
+test("says so when it may only run when its button is pressed", async () => {
+  const page = await unplug.open(SEARCH);
+  await unplug.access("ON_CLICK");
+  try {
+    const popup = await unplug.popup(page);
+    await popup.until(() => /only lets Unplug run on YouTube when you press its button/.test(document.getElementById("notice").textContent));
+    // The browser's own question is in a window that no test can get at.
+    await popup.run(() => {
+      browser.permissions.request = (what) => (window.askedFor = what);
+      window.close = () => (window.outOfTheWay = true);
+    });
+    await popup.click("#notice button");
+    assert.deepEqual(await popup.run(() => [window.askedFor, window.outOfTheWay]), [{ origins: ["*://www.youtube.com/*"] }, true]);
+  } finally {
+    await unplug.access("ON_ALL_SITES");
+  }
+});
+
 test("says so when the settings can't be read", async () => {
   const { popup } = await open(SEARCH);
   await popup.run(() => {

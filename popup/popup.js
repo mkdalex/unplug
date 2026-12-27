@@ -28,7 +28,7 @@
   }
 
   // The tab the popup was opened on. `running` is null until it has answered.
-  const tab = { id: null, site: null, host: "", path: "", related: null, running: null, otherCopy: false };
+  const tab = { id: null, site: null, host: "", path: "", related: null, access: null, allowed: true, running: null, otherCopy: false };
 
   // What the popup is showing, and what's stored about it.
   let site = UNPLUG_SITES[0];
@@ -631,22 +631,37 @@
 
   /* ── Something's wrong in the tab ─────────────────────── */
 
-  // Unplug isn't running there yet (the page was open before it was installed
-  // or updated), or another copy of it is running there too.
+  // Unplug may not run there by itself, isn't running there yet (the page was
+  // open before it was installed or updated), or another copy of it is running
+  // there too.
   function paintNotice() {
     let text = "";
-    let reload = false;
-    if (here() && tab.running === false) {
+    let fix = null;
+    if (here() && !tab.allowed) {
+      // Pressing the button lets Unplug run, but only for that one page. It's
+      // what Firefox does with a site that came with an update, without a word
+      // to anybody, and what "On click" means in Chrome and Edge.
+      text = "Your browser only lets Unplug run on " + site.label + " when you press its button.";
+      fix = button("", "Always allow", allow);
+    } else if (here() && tab.running === false) {
       text = "Unplug isn't running in this tab yet. The page was open before Unplug was installed or updated.";
-      reload = true;
+      fix = button("", "Reload tab", reloadTab);
     } else if (here() && tab.otherCopy) {
       text = "Another copy of Unplug is running in this tab, and the two overwrite each other. So what you change here may seem to do nothing. Turn one of them off on your browser's extensions page.";
     }
     $("ask").hidden = $("wants").hidden = !!text;
     if (!text) $("notice").hidden = true;
     if (!text || (!$("notice").hidden && $("notice").firstChild.textContent === text)) return;
-    $("notice").replaceChildren(el("p", "", text), ...(reload ? [button("", "Reload tab", reloadTab)] : []));
+    $("notice").replaceChildren(el("p", "", text), ...(fix ? [fix] : []));
     $("notice").hidden = false;
+  }
+
+  // The browser asks whether that's all right, and Firefox can do so behind
+  // the popup, where nobody sees it (its bug 1798454). So the popup goes. This
+  // page has Unplug already: pressing the button started it.
+  function allow() {
+    browser.permissions.request(tab.access);
+    window.close();
   }
 
   function reloadTab() {
@@ -769,16 +784,19 @@
         tab.host = host.replace(/^www\./, "") || "this page";
         tab.path = url ? url.pathname : "";
         tab.related = tab.site || !host ? null : relatedSite(host);
+        tab.access = { origins: ["*://" + host + "/*"] };
       },
       () => (tab.host = "this page")
     );
   }
 
-  // Asks the content script how things are. No answer means it isn't running.
+  // Asks the content script how things are: no answer means it isn't running.
+  // And the browser whether it may run there by itself.
   function checkTab() {
-    return tellTab({ type: "unplug:status" }).then((res) => {
+    return Promise.all([tellTab({ type: "unplug:status" }), browser.permissions.contains(tab.access)]).then(([res, allowed]) => {
       tab.running = !!(res && res.ok);
       tab.otherCopy = !!(res && res.otherCopy);
+      tab.allowed = allowed;
       paint();
     });
   }

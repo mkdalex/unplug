@@ -389,6 +389,18 @@ class Browser {
     await this.set(Object.assign(allOff(), Object.fromEntries(keys.map((k) => [k, true]))));
   }
 
+  // Where Unplug may run by itself: "ON_ALL_SITES" is everywhere it asks for,
+  // "ON_CLICK" nowhere. People choose on the browser's page for extensions, so
+  // that's where this does it.
+  async access(how) {
+    if (!this.extensions) {
+      const { targetId } = await this.send("Target.createTarget", { url: "chrome://extensions/" });
+      this.extensions = await this.#attach(targetId);
+    }
+    await this.extensions.until(() => !!chrome.developerPrivate);
+    await this.extensions.run((extensionId, hostAccess) => chrome.developerPrivate.updateExtensionConfiguration({ extensionId, hostAccess }), this.id, how);
+  }
+
   // Sends every tab what the popup would send to one.
   tell(message) {
     return this.welcome.run(async (msg) => {
