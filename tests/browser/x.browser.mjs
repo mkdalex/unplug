@@ -39,6 +39,23 @@ for (const [version, query] of [["the older X", "?"], ["the rebuilt X", "?new"]]
     await page.until(() => document.getElementById("following").getAttribute("aria-selected") === "true");
   });
 
+  test(version + ": going to For You yourself, you're left there until you come back", async () => {
+    await unplug.reset("xForceFollowing");
+    const page = await unplug.open(at("/home"));
+    const isOpen = (id) => document.getElementById(id).getAttribute("aria-selected") === "true";
+    await page.until(isOpen, "following");
+    await page.click("#for-you");
+    await page.run(() => document.body.append(document.createElement("i")));
+    await settled(1300);
+    assert.equal(await page.run(isOpen, "for-you"), true);
+
+    await page.run(() => window.go("/notifications"));
+    await settled(300);
+    await page.run(() => window.go("/home"));
+    await page.until(isOpen, "following");
+    assert.deepEqual(await page.run(() => window.pressed), ["following", "for-you", "following"]);
+  });
+
   test(version + ": the tabs on somebody's profile are left alone", async () => {
     await unplug.reset("xForceFollowing", "xHideForYouTab");
     const page = await unplug.open(at("/alice"));

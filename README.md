@@ -25,11 +25,11 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | Feature | What It Does |
 |---------|-------------|
 | **Homepage Feed** | Swaps the home page's recommendations for a search box and shortcuts to your subscriptions, Watch later, history and playlists |
-| **Sponsored** | Hides the ad cards mixed into the home page, search results and "Up next". Ads inside the video player are left to your ad blocker |
+| **Sponsored** | Hides the ad cards mixed into the home page, search results and "Up next", and the panel an ad opens beside the video. Ads inside the video player are left to your ad blocker |
 | **Search Clutter** | Removes the "People also watched", "For you" and "People also search for" shelves from search results. Shelves that answer your search, like "From health sources", "Top news" or a channel's latest videos, stay |
 | **Calm Titles** | Turns SHOUTED TITLES!!! back into normal ones and drops the emoji, right in your browser. Names and acronyms keep their capitals, and hovering over a title shows the original |
-| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, channels' Shorts tabs, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead, and a channel's page of Shorts opens its videos |
-| **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
+| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, channels' Shorts tabs, the Shorts filter in search, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead, and a channel's page of Shorts opens its videos |
+| **Sidebar Recommendations** | Hides the "Up next" video list on the watch page, and gives the video its room. A playlist, live chat or transcript still opens there |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
 | **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). For a title that's borderline, a loud thumbnail or a channel's track record can settle it, but a harmless title is never dimmed for its picture or for who posted it. Acronyms like NASA or BBC NEWS don't count as shouting. |
@@ -40,7 +40,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **End Screen Cards & Video Wall** | Removes overlay cards and the end-of-video recommendation grid |
 | **Autoplay** | Turns autoplay off on every video and hides the switch |
 | **AI Summary** | Hides YouTube's AI-generated video summaries |
-| **Merch & Donations** | Removes merch shelves, donation prompts and offers |
+| **Merch & Donations** | Removes merch shelves, donation prompts and offers, the product cards laid over the video, and the Products list that opens by itself beside it |
 | **Fact-check Panels** | Off by default. Hides the notes from Wikipedia and others that YouTube puts by videos on disputed topics. Help for people in a crisis is never hidden |
 | **Live Chat** | Hides the live chat panel on streams |
 | **Channel Info** | Options to hide channel profile pic, name, and subscriber count |
@@ -76,7 +76,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 
 | Feature | What It Does |
 |---------|-------------|
-| **Always Stay on Following** | Switches you to the Following tab whenever X puts you on "For You" — the actual fix, since hiding the tab alone doesn't stop X putting you back there. Note it keeps enforcing this, so clicking "For You" yourself will bounce you back; turn it off to browse For You. X sorts Following by what's popular as well: for the newest posts first, press the tab again and pick Recent |
+| **Always Open on Following** | Switches you to the Following tab whenever X puts you on "For You" — the actual fix, since hiding the tab alone doesn't stop X putting you back there. If you show the For You tab and go there yourself, it leaves you there until you next come back to the home page. X sorts Following by what's popular as well: for the newest posts first, press the tab again and pick Recent |
 | **For You Tab** | Hides the algorithmic tab on the home timeline (cosmetic — it doesn't switch feeds on its own). Profile, Explore and Notifications tabs are untouched |
 | **Trending / Today's News** | Removes the trending and news sidebar modules |
 | **Who to Follow** | Removes follow suggestions |

@@ -70,26 +70,16 @@
   }
 
   // Somebody who picks a tab themselves is left there until they come back.
-  let picked = false;
-  function notePick(e) {
-    if (!e.isTrusted || e.key === "Tab" || !HOME.test(location.pathname)) return;
-    if (e.target.closest && e.target.closest(TAB_ROW)) picked = true;
-  }
-  document.addEventListener("click", notePick, true);
-  document.addEventListener("keydown", notePick, true);
-
   const openFollowing = unplugPresser({
     find() {
-      if (!HOME.test(location.pathname)) picked = false;
-      else if (unplugIsOn("redditOpenFollowing") && !unplugIsOn("redditHideFeed") && !picked) {
-        const tabs = feedTabs();
-        if (tabs && isOpen(tabs.forYou) && !isOpen(tabs.following)) return tabs.following;
-      }
-      return null;
+      if (!HOME.test(location.pathname) || !unplugIsOn("redditOpenFollowing") || unplugIsOn("redditHideFeed")) return null;
+      const tabs = feedTabs();
+      return tabs && isOpen(tabs.forYou) && !isOpen(tabs.following) ? tabs.following : null;
     },
     every: 1000,
     tries: 5,
-    subject: () => location.pathname,
+    subject: () => HOME.test(location.pathname),
+    yours: TAB_ROW,
   });
 
   // With the home feed hidden, the tabs only switch between two blanks.

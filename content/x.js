@@ -15,18 +15,21 @@
 (function () {
   "use strict";
 
-  /* ── Force the Following feed ─────────────────────────────────────── */
+  /* ── Open the home page on Following ──────────────────────────────── */
   //
   // The complaint isn't that a "For You" tab exists, it's that X keeps
   // putting you back on it. Hiding the tab does nothing about that, so
-  // this actively switches to Following when For You is the live tab.
+  // this actively switches to Following when For You is the live tab. Going
+  // there yourself is another matter: you're left there until you come back.
+
+  const TAB_ROW = ':is(main, [data-testid="primaryColumn"]) [role="tablist"]';
 
   // The home timeline's tabs: For you first, Following second, then any
   // pinned lists. The rebuilt X says which is which. On the older one English
   // labels are checked first; in any other language the positions are what's
   // left to go on.
   function homeTabs() {
-    const tabs = document.querySelectorAll(':is(main, [data-testid="primaryColumn"]) [role="tablist"] [role="tab"]');
+    const tabs = document.querySelectorAll(TAB_ROW + ' [role="tab"]');
     if (tabs.length < 2) return null;
     let forYou = null;
     let following = null;
@@ -38,7 +41,7 @@
     return { forYou: forYou || tabs[0], following: following || tabs[1] };
   }
 
-  const forceFollowingFeed = unplugPresser({
+  const openFollowing = unplugPresser({
     find() {
       // Only the home timeline has these tabs.
       if (!unplugIsOn("xForceFollowing") || location.pathname !== "/home") return null;
@@ -48,6 +51,7 @@
     every: 1000,
     tries: 5,
     subject: () => location.pathname,
+    yours: TAB_ROW,
   });
 
   /* ── Mark the boxes in the right sidebar ──────────────────────────── */
@@ -276,7 +280,7 @@
 
   unplugStartSite({
     site: unplugSiteById("x"),
-    onApply: () => forceFollowingFeed(),
+    onApply: () => openFollowing(),
     passes: [
       { keys: ["xHideTrending", "xHideWhoToFollow", "xHidePremiumNag"], run: markSidebarModules },
       {
@@ -288,7 +292,7 @@
         run: markNavItems,
       },
       { keys: ["xHideReplies"], run: markReplies },
-      { keys: ["xForceFollowing"], run: forceFollowingFeed, acts: true },
+      { keys: ["xForceFollowing"], run: openFollowing, acts: true },
     ],
     // The For You tab rule in content/x.css only applies on the home timeline.
     route: (path) => (path === "/home" ? "home" : ""),
