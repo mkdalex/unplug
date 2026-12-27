@@ -16,13 +16,18 @@ Pair it with an ad blocker like [uBlock Origin](https://addons.mozilla.org/en-US
 
 Unplug gives you granular control over which UI elements appear on YouTube, Reddit, X, and LinkedIn. Toggle off the parts you don't want — recommendations, shorts, comments, trending, engagement buttons — and keep the parts you actually use.
 
+In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest extras, **Balanced** (the default) also hides recommendations, trending and suggestions, and **Strict** makes each site as quiet as it gets.
+
 ## Features
 
 ### YouTube
 
 | Feature | What It Does |
 |---------|-------------|
-| **Homepage Feed** | Hides the recommendation grid on the home page |
+| **Homepage Feed** | Swaps the home page's recommendations for a search box and shortcuts to your subscriptions, Watch later, history and playlists |
+| **Sponsored** | Hides the ad cards mixed into the home page, search results and "Up next". Ads inside the video player are left to your ad blocker |
+| **Search Clutter** | Removes the "People also watched", "For you" and "Channels new to you" shelves from search results |
+| **Calm Titles** | Turns SHOUTED TITLES!!! back into normal ones and drops the emoji, right in your browser. Names and acronyms keep their capitals, and hovering over a title shows the original |
 | **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, and individual Shorts in feeds. Visiting a `/shorts/` link directly redirects to the normal video player instead. |
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
@@ -44,7 +49,7 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 
 | Feature | What It Does |
 |---------|-------------|
-| **Home Feed** | Hides the feed on the home page. Subreddits, Popular and search are left alone |
+| **Home Feed** | Swaps the feed on the home page for a search box that also takes you straight to a community (type `r/` and its name). Subreddits, Popular and search are left alone |
 | **Promoted Posts** | Removes sponsored/promoted posts and ads |
 | **Trending Today** | Hides the trending news carousel |
 | **Recommended Communities** | Removes "Communities you might like" suggestions |
@@ -85,7 +90,7 @@ Unplug gives you granular control over which UI elements appear on YouTube, Redd
 | **Posts Resurfaced by Reactions** | Hides posts that only reached you because someone in your network liked or commented on them ("Jane Doe likes this"). Genuine reposts are left alone. |
 | **Promoted Posts** | Removes sponsored posts from the feed |
 | **Suggested Posts** | Removes algorithmically injected "suggested" content |
-| **Whole Home Feed** | Hides the feed entirely, leaving search, jobs and messaging |
+| **Whole Home Feed** | Swaps the feed for a search box and links to My Network, Jobs, Messaging and Notifications |
 | **"Start a Post" Box** | Hides the composer at the top of the feed |
 | **LinkedIn News** | Removes the "Today's top news" module from the right rail |
 | **Add to Your Feed** | Removes follow and page suggestions |
@@ -108,15 +113,18 @@ dopamine layer is switched on out of the box.
 ### General
 
 - **Custom Element Picker** — click "Point at something to hide it," then click anything on the page to hide it permanently, for anything the built-in toggles don't cover. Widen or narrow the selection with the arrow keys, press Enter to hide, and undo from the toast. Saved elements can be renamed, paused without deleting, and previewed on hover. A pick that would hide more than 30 elements asks for confirmation.
+- **Levels** — Gentle, Balanced or Strict, for one site in the popup or for all of them on the settings page. A mix you've put together yourself is kept under "Yours" while you try the others
+- **Pause** — shows everything on a site for 5 minutes, 15 minutes, an hour, or until you resume. It ends by itself, your settings don't change, and the toolbar icon is gray in the meantime
+- **Peek** — where a feed is hidden, one click brings back just that feed for 5 minutes
 - **Per-site settings** — each site's toggles are independent
 - **Auto-detect** — popup automatically switches to the tab matching the site you're on
-- **Show everything again** — one click shows a site exactly as it comes, and "Put it all back" restores your configuration
-- **Backup & restore** — "Back up or restore" in the popup opens a page where you can download your settings and picked elements as a file and restore them on another browser. It also clears the clickbait filter's channel memory, or resets everything
+- **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It also clears the clickbait filter's channel memory, or resets everything
+- **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other
 - **Instant apply** — changes take effect immediately without refreshing the page
 
 ## Installation
 
-Unplug is Manifest V3 and runs on Chrome, Edge, and Firefox 140+.
+Unplug is Manifest V3 and runs on Chrome and Edge 121+, and Firefox 140+.
 
 ### From Firefox Add-ons (AMO)
 *Pending review* — link will be added once approved.
@@ -132,6 +140,8 @@ Unplug is Manifest V3 and runs on Chrome, Edge, and Firefox 140+.
 2. Open `chrome://extensions` (or `edge://extensions`)
 3. Enable "Developer mode" (top right)
 4. Click "Load unpacked" and select the project folder
+
+If you also have Unplug from a store, switch that copy off first. Two copies overwrite each other, so toggles appear to do nothing. A copy loaded from a folder says "Test copy" in its popup, and keeps its own settings.
 
 ## Early Development
 
@@ -151,9 +161,9 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 
 ## How It Works
 
-The extension uses CSS attribute selectors driven by `data-unplug-*` attributes on the `<html>` element. A thin JS content script syncs user settings from `browser.storage.local` onto these attributes, and a `MutationObserver` handles dynamically loaded content (infinite scroll, SPA navigation).
+The extension uses CSS attribute selectors driven by `data-unplug-*` attributes on the `<html>` element. A thin JS content script syncs user settings from `browser.storage.local` onto these attributes, and a `MutationObserver` handles dynamically loaded content (infinite scroll, SPA navigation). Pauses and peeks sit on top of the settings instead of rewriting them: the attributes carry what applies right now, and a timer in the page ends them. A small background script opens the welcome page after installing and turns the toolbar icon gray in paused tabs.
 
-The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density) and per-channel reputation tracking.
+The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density) and per-channel reputation tracking. Calm Titles rewrites titles with a handful of rules (which words are shouting, which are names) — no server, no AI, no crowd-sourced database.
 
 No data leaves your browser. No analytics. The only network request Unplug makes is the clickbait filter fetching thumbnails from YouTube's own image server (`i.ytimg.com`), without cookies, to check their colors locally.
 
@@ -175,7 +185,15 @@ Tests use Node's built-in runner (Node 20 or newer), no install needed:
 node --test tests/
 ```
 
-They check that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), the clickbait scorer against titles it used to get wrong, and backup and restore.
+They check that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, and the background script.
+
+Where things live:
+
+- `lib/settings.js` — every site and toggle, the levels, pauses and peeks. Adding a toggle starts here
+- `lib/site-runtime.js` — what every site script shares: settings, attributes, page scans
+- `content/` — one script and one stylesheet per site
+- `popup/`, `options/` — the toolbar popup and the settings page, with their shared parts in `lib/ui.js` and `lib/ui.css`
+- `icons/` — `icon.svg` is the source for every size except 16px, which has its own drawing (`icon-16.svg`) so it stays sharp
 
 ## License
 
