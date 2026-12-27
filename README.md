@@ -158,7 +158,7 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 - Additional toggles for existing sites as they update their UI
 
 ### Known Limitations
-- These sites change their pages often, and a switch may stop working until Unplug catches up. X changes the most: it's replacing its web app with a rebuilt one, country by country, and Unplug handles both
+- These sites change their pages often, and a switch may stop working until Unplug catches up. X changes the most: it's replacing its web app with a rebuilt one, country by country, and Unplug handles both. It also knows the video page YouTube is trying out on some people, with comments beside the video and recommendations under it
 - YouTube is tested on the real site. Reddit, X and LinkedIn need an account or turn automated browsers away, so they're tested on stand-in pages written from what's known about the real ones. If a button's count stays empty while the thing it hides is right there on the page, please open an issue
 - Some toggles find things by their English text (LinkedIn's sort menu and sidebar headings, Reddit's trending and recommendation boxes, some of X's sidebar, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. The Following tabs on X and Reddit are then found by their position
 - Things you point at are found again by the names the site gives them. Some of those names are in the site's language, and a part with no name is found by its position, so either can come back one day. The picker warns you about the second kind
@@ -200,7 +200,7 @@ npm run package        # unplug.zip for the stores, from the last commit
 
 The quick checks make sure that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), and cover the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, and how the picker names things.
 
-The browser tests load the extension into a real browser, press its toolbar button and use its mouse and keyboard, on stand-in pages served at the sites' own addresses. They turn every switch on by itself: it has to hide what the page marks as its own (`data-hidden-by="hideShorts"`) and nothing else, so a new switch needs an example in `tests/browser/pages/`. YouTube's stand-in follows the real site's markup. The other three are written from what's known about it, so check those sites by hand when you change something there. X has two, one for each version of its site. Set `BROWSER_PATH` to use a particular browser.
+The browser tests load the extension into a real browser, press its toolbar button and use its mouse and keyboard, on stand-in pages served at the sites' own addresses. They turn every switch on by itself: it has to hide what the page marks as its own (`data-hidden-by="hideShorts"`) and nothing else, so a new switch needs an example in `tests/browser/pages/`. YouTube's stand-in follows the real site's markup. The other three are written from what's known about it, so check those sites by hand when you change something there. X has two, one for each version of its site, and YouTube one more for the video page it's trying out. Set `BROWSER_PATH` to use a particular browser.
 
 Where things live:
 

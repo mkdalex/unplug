@@ -251,7 +251,11 @@ html[data-unplug-hideChannelSubs="true"] #owner-sub-count {
    ========================================================================== */
 
 html[data-unplug-hideDescription="true"] ytd-watch-metadata #description,
-html[data-unplug-hideDescription="true"] ytd-watch-flexy #description {
+html[data-unplug-hideDescription="true"] ytd-watch-flexy #description,
+/* On the watch page YouTube is trying out: a panel beside the video, and its
+   button, known by its icon (see closeHiddenPanel in content/unplug.js) */
+html[data-unplug-hideDescription="true"] ytd-watch-flexy ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-structured-description"],
+html[data-unplug-hideDescription="true"] yt-side-rail-view-model toggle-button-view-model:has(path[d^="M12 1C5.925 1 1 5.925 1 12s4.925"]) {
   display: none !important;
 }
 
@@ -271,7 +275,8 @@ html[data-unplug-hideAiSummary="true"] ytd-watch-flexy #expandable-metadata {
 
 html[data-unplug-hideComments="true"] #comments,
 html[data-unplug-hideComments="true"] #comment-teaser,
-html[data-unplug-hideComments="true"] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"] {
+html[data-unplug-hideComments="true"] ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-comments-section"],
+html[data-unplug-hideComments="true"] yt-side-rail-view-model toggle-button-view-model:has(path[d^="M1 6a4 4 0 014-4h14a4 4 0 014 4v10a4"]) {
   display: none !important;
 }
 

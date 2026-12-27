@@ -8,6 +8,7 @@
  * - Mark the search shelves that aren't about your search
  * - Redirect /shorts/ links to the normal player
  * - Switch autoplay off (hiding its switch alone left it on)
+ * - Close a hidden panel beside the video, which would leave a gap
  * - Score titles for the clickbait filter
  * - Rewrite shouted titles (lib/calm-titles.js)
  * - Put a calm card (lib/calm-card.js) where the home feed was
@@ -75,6 +76,27 @@
     },
     every: 2000,
     tries: 10,
+    subject: () => location.search,
+  });
+
+  // On the watch page YouTube has been trying out since October 2026, comments
+  // and the description are panels beside the video, opened from a rail of
+  // buttons. Hiding an open one would leave a gap where it was. Closed, the
+  // video gets the room, and YouTube keeps it closed for the next one. As with
+  // autoplay, showing it again is one press, on the button that comes back.
+  const PANEL_ICONS = {
+    hideComments: 'path[d^="M1 6a4 4 0 014-4h14a4 4 0 014 4v10a4"]',
+    hideDescription: 'path[d^="M12 1C5.925 1 1 5.925 1 12s4.925"]',
+  };
+
+  const closeHiddenPanel = unplugPresser({
+    find() {
+      const open = document.querySelector('yt-side-rail-view-model [role="tab"][aria-selected="true"]');
+      const hidden = open && Object.keys(PANEL_ICONS).some((key) => unplugIsOn(key) && open.querySelector(PANEL_ICONS[key]));
+      return hidden ? open : null;
+    },
+    every: 1000,
+    tries: 5,
     subject: () => location.search,
   });
 
@@ -367,6 +389,7 @@
       { keys: ["hideShorts"], run: markShorts },
       { keys: ["hideSearchShelves"], run: markSearchClutter },
       { keys: ["hideAutoplay"], run: disableAutoplay, acts: true },
+      { keys: ["hideComments", "hideDescription"], run: closeHiddenPanel, acts: true },
       { keys: ["calmTitles"], run: calmTitles, acts: true },
       { keys: ["clickbaitFilter"], run: scanClickbait, acts: true, marks: true },
     ],

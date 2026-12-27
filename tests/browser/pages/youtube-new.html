@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!--
+  Stands in for the watch page YouTube has been trying out on some people since
+  October 2026: recommendations under the video, comments and the description in
+  a panel next to it, and a rail of buttons to open them. Follows the real
+  markup as of December 2026, which YouTube serves when flags like
+  web_watch_eligible_to_switch_to_grid and enable_web_side_rail are on in its
+  page. The rest of the site is the same: see youtube.html.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YouTube's new watch page (stand-in)</title>
+<style>
+  :not(:defined) { display: block; }
+  body { margin: 0; font: 14px/1.4 sans-serif; }
+  #columns { display: flex; gap: 16px; padding: 56px 16px 0; }
+  #primary { flex: 1; }
+  #movie_player { height: 500px; background: #222; color: #fff; }
+  ytd-engagement-panel-section-list-renderer { width: 360px; height: 600px; }
+  ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"] { display: none; }
+  ytd-comments[hidden] { display: none; }
+  svg { width: 24px; height: 24px; }
+</style>
+</head>
+<body>
+<ytd-app><div id="content"><ytd-page-manager id="page-manager">
+  <ytd-watch-flexy fixed-default-panels side-rail-dismissible-panels using-fixed-panel><div id="columns">
+    <div id="primary"><div id="primary-inner">
+      <div id="player"><div id="movie_player" class="html5-video-player">A video</div></div>
+      <div id="below">
+        <ytd-watch-metadata><div id="title"><h1><yt-formatted-string>How bread rises</yt-formatted-string></h1></div></ytd-watch-metadata>
+        <div><ytd-comments id="comments" hidden></ytd-comments></div>
+        <div><div id="related">
+          <yt-lockup-view-model><yt-lockup-metadata-view-model><h3><a href="/watch?v=next0000001&new">Kneading, or not</a></h3></yt-lockup-metadata-view-model></yt-lockup-view-model>
+        </div></div>
+      </div>
+    </div></div>
+    <div id="secondary"><div id="secondary-inner"><div id="panels">
+      <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-comments-section" visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED">
+        <div id="content"><ytd-comments><ytd-comment-thread-renderer>Mine never rises.</ytd-comment-thread-renderer></ytd-comments></div>
+      </ytd-engagement-panel-section-list-renderer>
+      <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-structured-description" visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN">
+        <div id="content"><ytd-structured-description-content-renderer>Everything there is to know about yeast.</ytd-structured-description-content-renderer></div>
+      </ytd-engagement-panel-section-list-renderer>
+    </div></div></div>
+    <div id="fixed-side-menu"><yt-side-rail-view-model role="complementary" aria-label="Sidebar"><div role="tablist" aria-orientation="vertical">
+      <toggle-button-view-model><button-view-model><label role="none"><button role="tab" aria-selected="false" aria-label="Description"><svg viewBox="0 0 24 24"><path d="M12 1C5.925 1 1 5.925 1 12s4.925 11 11 11 11-4.925 11-11S18.075 1 12 1Z"/></svg></button></label></button-view-model></toggle-button-view-model>
+      <toggle-button-view-model><button-view-model><label role="none"><button role="tab" aria-selected="true" aria-label="Comments"><svg viewBox="0 0 24 24"><path d="M1 6a4 4 0 014-4h14a4 4 0 014 4v10a4 4 0 01-4 4h-4.8l-5.105 2.836A1.41 1.41 0 018 21.6V20H5a4 4 0 01-4-4V6Z"/></svg></button></label></button-view-model></toggle-button-view-model>
+    </div></yt-side-rail-view-model></div>
+  </div></ytd-watch-flexy>
+</ytd-page-manager></div></ytd-app>
+<script>
+  // Each button opens its panel in place of the other one, or closes it.
+  // Pressing the title opens the description.
+  const tabs = [...document.querySelectorAll("yt-side-rail-view-model [role=tab]")];
+  const panelOf = (tab) => document.querySelector(tab.getAttribute("aria-label") === "Comments"
+    ? "[target-id=engagement-panel-comments-section]" : "[target-id=engagement-panel-structured-description]");
+  window.presses = 0;
+  function show(open) {
+    for (const tab of tabs) {
+      tab.setAttribute("aria-selected", String(tab === open));
+      panelOf(tab).setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_" + (tab === open ? "EXPANDED" : "HIDDEN"));
+    }
+  }
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      window.presses++;
+      show(tab.getAttribute("aria-selected") === "true" ? null : tab);
+    });
+  }
+  document.querySelector("#title").addEventListener("click", () => show(tabs[0]));
+</script>
+</body>
+</html>

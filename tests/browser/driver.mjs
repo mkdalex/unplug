@@ -32,6 +32,7 @@ const PAGE_FOR = {
   "www.reddit.com": "reddit.html",
   "x.com": "x.html",
   "x.com?new": "x-new.html", // the site X is moving everybody to
+  "www.youtube.com?new": "youtube-new.html", // the watch page some people get
   "www.linkedin.com": "linkedin.html",
 };
 

@@ -21,6 +21,39 @@ const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 test("each switch hides its own things and nothing else", () =>
   checkSwitches(unplug, "youtube", "content/unplug.css", [HOME, SEARCH, WATCH, "https://www.youtube.com/@bakery/videos"]));
 
+test("on the watch page YouTube is trying out, hidden panels are closed and lose their button", async () => {
+  await unplug.reset();
+  const page = await unplug.open(WATCH + "&new");
+  const PANEL = { comments: "[target-id=engagement-panel-comments-section]", description: "[target-id=engagement-panel-structured-description]" };
+  const look = () => page.run((panel) => {
+    const isThere = (css) => { const el = document.querySelector(css); return !!el && el.checkVisibility(); };
+    return {
+      related: isThere("#related"), comments: isThere(panel.comments), description: isThere(panel.description),
+      buttons: [...document.querySelectorAll("yt-side-rail-view-model [role=tab]")].filter((b) => b.checkVisibility()).map((b) => b.getAttribute("aria-label")),
+      open: [...document.querySelectorAll("[visibility$=EXPANDED]")].map((p) => p.getAttribute("target-id")),
+      presses: window.presses,
+    };
+  }, PANEL);
+  const all = { related: true, comments: true, description: false, buttons: ["Description", "Comments"], open: ["engagement-panel-comments-section"], presses: 0 };
+  await settled(300);
+  assert.deepEqual(await look(), all, "nothing on, nothing touched");
+
+  await unplug.set({ hideSidebar: true });
+  await page.until(() => !document.querySelector("#related").checkVisibility());
+  assert.deepEqual(await look(), { ...all, related: false });
+
+  await unplug.set({ hideSidebar: false, hideComments: true });
+  await page.until(() => !document.querySelector("[visibility$=EXPANDED]"));
+  assert.deepEqual(await look(), { ...all, comments: false, buttons: ["Description"], open: [], presses: 1 });
+
+  // The description opens from the title as well.
+  await unplug.set({ hideComments: false, hideDescription: true });
+  await page.until(() => document.querySelector("yt-side-rail-view-model [aria-label=Comments]").checkVisibility());
+  await page.click("#title");
+  await page.until(() => !document.querySelector("[visibility$=EXPANDED]") && window.presses === 2);
+  assert.deepEqual(await look(), { ...all, comments: false, buttons: ["Comments"], open: [], presses: 2 });
+});
+
 test("a Short opens in the normal player, however it's reached", async () => {
   await unplug.reset("hideShorts");
   const page = await unplug.open(SHORT);
