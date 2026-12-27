@@ -65,28 +65,18 @@
   // CSS hides the switch. Turning the setting off again shows the switch but
   // leaves autoplay off; switching it back on is one click.
   //
-  // The player ignores the click until it has finished setting itself up, and
-  // a paused video may never change the page again to prompt another scan. So
-  // after each click this checks back, up to a limit per video.
-  let autoplayCheck = null;
-  let autoplayTries = 0;
-  let autoplayVideo = "";
-
-  function disableAutoplay() {
-    if (autoplayCheck || !unplugIsOn("hideAutoplay") || location.pathname !== "/watch") return;
-    if (location.search !== autoplayVideo) {
-      autoplayVideo = location.search;
-      autoplayTries = 0;
-    }
-    const toggle = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]');
-    if (!toggle || autoplayTries >= 10) return;
-    autoplayTries++;
-    (toggle.closest("button") || toggle).click();
-    autoplayCheck = setTimeout(() => {
-      autoplayCheck = null;
-      disableAutoplay();
-    }, 2000);
-  }
+  // The player ignores the click until it has finished setting itself up, so
+  // it can take a few.
+  const disableAutoplay = unplugPresser({
+    find() {
+      if (!unplugIsOn("hideAutoplay") || location.pathname !== "/watch") return null;
+      const toggle = document.querySelector('.ytp-autonav-toggle-button[aria-checked="true"]');
+      return toggle && (toggle.closest("button") || toggle);
+    },
+    every: 2000,
+    tries: 10,
+    subject: () => location.search,
+  });
 
   // Cached channel reputation scores (loaded once, updated in memory)
   let channelScores = null;
@@ -171,7 +161,6 @@
   // looked at again. The tooltip isn't touched, so hovering shows the original.
   const TITLES = "#video-title, yt-lockup-metadata-view-model h3, ytm-shorts-lockup-view-model h3, ytd-watch-metadata h1";
   const calmed = new WeakMap(); // text node -> { from, to }
-  let anyCalmed = false;
 
   function titleTextNode(el) {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -185,9 +174,7 @@
   }
 
   function calmTitles() {
-    const on = unplugIsOn("calmTitles");
-    if (!on && !anyCalmed) return;
-    anyCalmed = on;
+    const on = unplugIsOn("calmTitles"); // off: put them back
     for (const el of document.querySelectorAll(TITLES)) {
       const node = titleTextNode(el);
       if (!node) continue;
@@ -372,13 +359,13 @@
         scanClickbait();
       }
     },
-    scan() {
-      redirectShortsUrl();
-      markShorts();
-      markSearchClutter();
-      disableAutoplay();
-      calmTitles();
-      scanClickbait();
-    },
+    passes: [
+      { keys: ["hideShorts"], run: redirectShortsUrl },
+      { keys: ["hideShorts"], run: markShorts },
+      { keys: ["hideSearchShelves"], run: markSearchClutter },
+      { keys: ["hideAutoplay"], run: disableAutoplay },
+      { keys: ["calmTitles"], run: calmTitles },
+      { keys: ["clickbaitFilter"], run: scanClickbait },
+    ],
   });
 })();

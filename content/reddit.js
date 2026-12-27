@@ -360,24 +360,6 @@
     }
   }
 
-  /* ── Run all marking functions ────────────────────────────────────── */
-  //
-  // Grayscale is pure CSS (content/reddit.css) - no JS pass needed.
-
-  function scanAll() {
-    markPromoted();
-    markNavItems();
-    markHeadingModules();
-    markTrending();
-    markRecommended();
-    markRelated();
-    markJoinBtns();
-    markLoginNag();
-    markVoting();
-    markAwards();
-    markShare();
-  }
-
   // The home feed toggle only applies to the home page (content/reddit.css).
   const HOME = /^\/(best|hot|new|top|rising)?\/?$/;
 
@@ -399,9 +381,25 @@
     peek: { key: "redditHideFeed", minutes: 5, label: "Show the home feed for 5 minutes" },
   });
 
+  // Which settings need which pass. The rest is pure CSS (content/reddit.css).
   unplugStartSite({
     site: unplugSiteById("reddit"),
-    scan: scanAll,
+    passes: [
+      { keys: ["redditHideAds"], run: markPromoted },
+      {
+        keys: ["redditHidePopular", "redditHideExplore", "redditHideChat", "redditHideNotifs", "redditHideCreatePost"],
+        run: markNavItems,
+      },
+      { keys: ["redditHideTrending", "redditHideRecommended", "redditHideRelated"], run: markHeadingModules },
+      { keys: ["redditHideTrending"], run: markTrending },
+      { keys: ["redditHideRecommended"], run: markRecommended },
+      { keys: ["redditHideRelated"], run: markRelated },
+      { keys: ["redditHideJoinBtns"], run: markJoinBtns },
+      { keys: ["redditHideLoginNag"], run: markLoginNag },
+      { keys: ["redditHideVoting"], run: markVoting },
+      { keys: ["redditHideAwards"], run: markAwards },
+      { keys: ["redditHideShareBtn"], run: markShare },
+    ],
     cards: [homeCard],
     route: (path) => (HOME.test(path) ? "home" : ""),
   });

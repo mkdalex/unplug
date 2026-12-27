@@ -2,11 +2,12 @@
 // Shorts redirect (content/unplug.js), with stand-ins for the page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadScripts } from "./load.mjs";
+import { loadScripts, mockStorage, plain, read } from "./load.mjs";
 
 class FakeElement {
   attrs = {};
   writes = 0;
+  hasAttribute(name) { return name in this.attrs; }
   getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
   setAttribute(name, value) { this.attrs[name] = value; this.writes++; }
   removeAttribute(name) { delete this.attrs[name]; this.writes++; }
@@ -27,6 +28,184 @@ test("a mark comes off an element that no longer needs it", () => {
   assert.deepEqual(b.attrs, { "data-other": "true" });
 });
 
+test("a button that does nothing isn't pressed for ever", () => {
+  const presser = loadScripts(["lib/site-runtime.js"], {
+    setTimeout: (fn) => timers.push(fn),
+  })("unplugPresser");
+  const timers = [];
+  let clicks = 0;
+  let page = "/home";
+  let wrong = true;
+  const press = presser({ find: () => (wrong ? { click: () => clicks++ } : null), every: 1000, tries: 3, subject: () => page });
+  const wait = () => timers.shift()();
+
+  press();
+  press();
+  press();
+  assert.equal(clicks, 1, "one press, however often the page changes");
+  while (timers.length) wait();
+  press();
+  assert.equal(clicks, 3, "then it gives up");
+  page = "/other";
+  press();
+  assert.equal(clicks, 4, "and tries again on another page");
+
+  wrong = false; // it worked
+  wait();
+  assert.equal(timers.length, 0, "nothing left to check");
+  wrong = true; // switched back again
+  press();
+  assert.equal(clicks, 5);
+});
+
+// A site with a few passes on a page that never changes by itself.
+// `answer` can hold back what storage says, or make it fail.
+function startSite(stored, passes, { answer = (d) => d, onApply } = {}) {
+  const storage = mockStorage(stored);
+  const { get } = storage.browser.storage.local;
+  storage.browser.storage.local.get = (keys) => get(keys).then(answer);
+  const frames = [];
+  const listeners = [];
+  const errors = [];
+  const listen = { addListener() {}, removeListener() {} };
+  const run = loadScripts(["lib/settings.js", "lib/site-runtime.js"], {
+    document: { documentElement: new FakeElement(), body: {}, hidden: false, addEventListener() {} },
+    window: { addEventListener() {}, removeEventListener() {} },
+    location: { pathname: "/" },
+    performance: { now: () => 1e6 },
+    MutationObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: (fn) => frames.push(fn),
+    setTimeout: (fn) => frames.push(fn),
+    clearTimeout() {},
+    console: { warn() {}, error: (...a) => errors.push(a.join(" ")) },
+    browser: {
+      runtime: { id: "test", sendMessage: () => Promise.resolve(), onMessage: listen },
+      storage: { ...storage.browser.storage, onChanged: { addListener: (fn) => listeners.push(fn), removeListener() {} } },
+    },
+  });
+  run("unplugStartSite")({ site: run('unplugSiteById("youtube")'), passes, onApply });
+  const settle = async () => {
+    await new Promise(setImmediate); // lets everything already answered through
+    while (frames.length) frames.shift()();
+  };
+  const set = (key, newValue) => listeners.forEach((fn) => fn({ [key]: { newValue } }, "local"));
+  return { settle, set, errors };
+}
+
+test("a pass runs only while one of its settings is on, and once more to tidy up", async () => {
+  const runs = [];
+  const page = startSite({ hideShorts: true, hideComments: false }, [
+    { keys: ["hideShorts"], run: () => runs.push("shorts") },
+    { keys: ["hideComments", "hideLiveChat"], run: () => runs.push("comments") },
+  ]);
+  await page.settle();
+  assert.ok(runs.includes("shorts") && !runs.includes("comments"));
+
+  runs.length = 0;
+  page.set("hideShorts", false);
+  await page.settle();
+  assert.deepEqual(runs, ["shorts"], "once, to put things back");
+  page.set("hideLiveChat", true);
+  await page.settle();
+  assert.deepEqual(runs, ["shorts", "comments"]);
+});
+
+test("a pass that breaks doesn't stop the others, and says so once", async () => {
+  const runs = [];
+  const page = startSite({}, [
+    { keys: ["hideShorts"], run: () => { throw new Error("the site changed"); } },
+    { keys: ["hideSponsored"], run: () => runs.push("sponsored") },
+  ]);
+  await page.settle();
+  const before = runs.length;
+  assert.ok(before > 0);
+  page.set("hideComments", true);
+  await page.settle();
+  assert.ok(runs.length > before, "still running");
+  assert.equal(page.errors.length, 1);
+  assert.match(page.errors[0], /hideShorts/);
+});
+
+test("nothing acts on the page before the stored settings are in", async () => {
+  const seen = [];
+  let release;
+  const page = startSite(
+    { hideShorts: false },
+    [{ keys: ["hideShorts"], run: () => seen.push("redirected") }],
+    { answer: (d) => new Promise((r) => (release = () => r(d))), onApply: () => seen.push("applied") }
+  );
+  await page.settle();
+  page.set("hideComments", false); // another tab's popup, meanwhile
+  await page.settle();
+  assert.deepEqual(seen, [], "the defaults say Shorts are hidden; the user said otherwise");
+  release();
+  await page.settle();
+  assert.deepEqual(seen, ["applied"]);
+});
+
+test("settings that can't be read leave the defaults working", async () => {
+  const seen = [];
+  const page = startSite({}, [{ keys: ["hideShorts"], run: () => seen.push("ran") }], {
+    answer: () => Promise.reject(new Error("storage is broken")),
+  });
+  await page.settle();
+  assert.ok(seen.length > 0);
+  assert.match(page.errors[0], /couldn't read your settings/);
+});
+
+// A site script's configuration, without a page to run on.
+function siteConfig(file) {
+  let config = null;
+  loadScripts(["lib/settings.js", file], {
+    location: { origin: "https://example.com", pathname: "/", search: "" },
+    document: { documentElement: new FakeElement() },
+    performance: { now: () => 0 },
+    unplugCalmCard: () => ({}),
+    unplugLabel: () => "",
+    unplugPresser: () => () => {},
+    unplugStartSite: (c) => (config = c),
+  });
+  return config;
+}
+
+// The CSS hides what the passes mark, and passes only run for the settings
+// they list - so a mark used by a setting that isn't listed would never be
+// there, and the switch would do nothing.
+test("every mark a setting's CSS relies on is made by a pass that runs for it", () => {
+  for (const [file, css] of [
+    ["content/unplug.js", "content/unplug.css"],
+    ["content/reddit.js", "content/reddit.css"],
+    ["content/x.js", "content/x.css"],
+    ["content/linkedin.js", "content/linkedin.css"],
+  ]) {
+    const config = siteConfig(file);
+    const keys = new Set(plain(config.site.settings).map((s) => s.key));
+    for (const pass of config.passes) for (const k of pass.keys) assert.ok(keys.has(k), `${file}: no setting called ${k}`);
+
+    // Each pass's source, with everything in the script it uses.
+    const parts = new Map(
+      read(file).replace(/\r/g, "").split(/\n(?=  (?:const|let|function) \w)/).map((text) => [(/^  (?:const|let|function) (\w+)/.exec(text) || [])[1], text])
+    );
+    const sourceOf = (name, seen = new Set()) => {
+      if (seen.has(name) || !parts.has(name)) return "";
+      seen.add(name);
+      return parts.get(name) + [...new Set(parts.get(name).match(/\w+/g))].map((word) => sourceOf(word, seen)).join("");
+    };
+
+    let checked = 0;
+    for (const selector of read(css).replace(/\/\*[\s\S]*?\*\//g, "").split(/[,{}]/)) {
+      const key = (/html\[data-unplug-(\w+)="true"\]/.exec(selector) || [])[1];
+      if (!keys.has(key)) continue;
+      for (const [, mark] of selector.matchAll(/[^l]\[(data-unplug-[a-z-]+)="true"\]/g)) {
+        const made = config.passes.some((p) => p.keys.includes(key) && sourceOf(p.run.name).includes(mark));
+        assert.ok(made, `${key} needs ${mark}, which no pass makes for it`);
+        checked++;
+      }
+    }
+    assert.ok(checked > 1, `${file}: ${checked} marks checked`);
+  }
+});
+
 // The YouTube script on a page at `path`: where it sent the page, and its
 // timers, which only run when told to.
 function youtube(path, on = ["hideShorts"]) {
@@ -44,6 +223,7 @@ function youtube(path, on = ["hideShorts"]) {
     unplugSiteById: () => ({}),
     unplugCalmCard: () => ({}),
     unplugMark: () => {},
+    unplugPresser: () => () => {},
     unplugStartSite: (c) => (config = c),
   });
   const runTimer = () => {
@@ -52,7 +232,7 @@ function youtube(path, on = ["hideShorts"]) {
     fn();
     return ms;
   };
-  return { sentTo, timers, location, on, runTimer, open: () => config.onApply(null), scan: () => config.scan() };
+  return { sentTo, timers, location, on, runTimer, open: () => config.onApply(null), scan: () => config.passes.forEach((p) => p.run()) };
 }
 
 test("a Shorts link opens in the normal player", () => {

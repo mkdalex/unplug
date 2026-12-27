@@ -36,13 +36,17 @@
     return { forYou: forYou || tabs[0], following: following || tabs[1] };
   }
 
-  function forceFollowingFeed() {
-    if (!unplugIsOn("xForceFollowing")) return;
-    // Only the home timeline has these tabs.
-    if (location.pathname !== "/home") return;
-    const tabs = homeTabs();
-    if (tabs && tabs.forYou.getAttribute("aria-selected") === "true") tabs.following.click();
-  }
+  const forceFollowingFeed = unplugPresser({
+    find() {
+      // Only the home timeline has these tabs.
+      if (!unplugIsOn("xForceFollowing") || location.pathname !== "/home") return null;
+      const tabs = homeTabs();
+      return tabs && tabs.forYou.getAttribute("aria-selected") === "true" ? tabs.following : null;
+    },
+    every: 1000,
+    tries: 5,
+    subject: () => location.pathname,
+  });
 
   // An empty set of elements per attribute, to fill in and hand to unplugMark.
   const newMarks = (list) => new Map(list.map((m) => [m.attr, new Set()]));
@@ -251,21 +255,26 @@
     }
   }
 
-  /* ── Run all marking ──────────────────────────────────────────────── */
+  /* ── Which settings need which pass ───────────────────────────────── */
   //
-  // Grayscale is pure CSS (content/x.css) - no JS pass needed.
-
-  function scanAll() {
-    markSidebarModules();
-    markNavItems();
-    markReplies();
-    forceFollowingFeed();
-  }
+  // The rest is pure CSS (content/x.css).
 
   unplugStartSite({
     site: unplugSiteById("x"),
     onApply: () => forceFollowingFeed(),
-    scan: scanAll,
+    passes: [
+      { keys: ["xHideTrending", "xHideWhoToFollow", "xHidePremiumNag"], run: markSidebarModules },
+      {
+        keys: [
+          "xHideNavHome", "xHideNavExplore", "xHideNavNotifs", "xHideNavChat", "xHideNavGrok",
+          "xHideNavHistory", "xHideNavCreator", "xHideNavPremium", "xHideNavCommunities",
+          "xHideNavBookmarks", "xHideNavProfile", "xHideNavMore", "xHideNavPost", "xHideNotifBadge",
+        ],
+        run: markNavItems,
+      },
+      { keys: ["xHideReplies"], run: markReplies },
+      { keys: ["xForceFollowing"], run: forceFollowingFeed },
+    ],
     // The For You tab rule in content/x.css only applies on the home timeline.
     route: (path) => (path === "/home" ? "home" : ""),
   });

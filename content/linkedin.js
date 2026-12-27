@@ -657,29 +657,20 @@
     }
   }
 
-  /* ── Run all marking ──────────────────────────────────────────────── */
+  /* ── Sorting again on a new page ──────────────────────────────────── */
 
   function restartSort() {
     sortPhase = "idle";
     sortSince = performance.now();
   }
 
-  function scanAll() {
+  function keepSorted() {
     // SPA navigation: allow the sort switch a fresh set of attempts on the
     // new page, since each route gets its own feed control.
     if (location.pathname !== lastPath) {
       lastPath = location.pathname;
       restartSort();
     }
-
-    markFeedPosts();
-    markFeedContainer();
-    markActionBars();
-    markCounts();
-    markNavItems();
-    markSidebarModules();
-    markAds();
-    markProfileCard();
     sortFeedByRecent();
   }
 
@@ -704,15 +695,43 @@
     peek: { key: "linkedinHideFeed", minutes: 5, label: "Show the feed for 5 minutes" },
   });
 
+  // Which settings need which pass, in order: the action bars and the counts
+  // are looked for inside the posts the first pass marks.
   unplugStartSite({
     site: unplugSiteById("linkedin"),
     cards: [feedCard],
+    passes: [
+      {
+        keys: [
+          "linkedinHideReactionPosts", "linkedinHidePromoted", "linkedinHideSuggested",
+          "linkedinHideComposer", "linkedinGrayImages", "linkedinHideReactionBar", "linkedinHideMetrics",
+        ],
+        run: markFeedPosts,
+      },
+      { keys: ["linkedinHideFeed"], run: markFeedContainer },
+      { keys: ["linkedinHideReactionBar", "linkedinHideMetrics"], run: markActionBars },
+      { keys: ["linkedinHideMetrics"], run: markCounts },
+      {
+        keys: [
+          "linkedinHideNavHome", "linkedinHideNavNetwork", "linkedinHideNavJobs", "linkedinHideNavMessaging",
+          "linkedinHideNavNotifs", "linkedinHideNavMe", "linkedinHideNavBusiness", "linkedinHidePremiumBtn",
+          "linkedinHideNotifBadges",
+        ],
+        run: markNavItems,
+      },
+      {
+        keys: ["linkedinHideNews", "linkedinHideDiscover", "linkedinHidePremiumNag", "linkedinHideGames"],
+        run: markSidebarModules,
+      },
+      { keys: ["linkedinHideAds"], run: markAds },
+      { keys: ["linkedinHideProfileCard"], run: markProfileCard },
+      { keys: ["linkedinSortRecent"], run: keepSorted },
+    ],
     onApply: (changed) => {
       // Turned on just now: switch, even if an earlier attempt gave up.
       if (changed && changed.includes("linkedinSortRecent")) restartSort();
       sortFeedByRecent();
     },
-    scan: scanAll,
     // The whole-feed rule in content/linkedin.css only applies on /feed/.
     route: (path) => (/^\/feed\/?$/.test(path) ? "feed" : ""),
   });
