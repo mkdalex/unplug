@@ -28,11 +28,11 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Sponsored** | Hides the ad cards mixed into the home page, search results and "Up next". Ads inside the video player are left to your ad blocker |
 | **Search Clutter** | Removes the "People also watched", "For you" and "People also search for" shelves from search results. Shelves that answer your search, like "From health sources", "Top news" or a channel's latest videos, stay |
 | **Calm Titles** | Turns SHOUTED TITLES!!! back into normal ones and drops the emoji, right in your browser. Names and acronyms keep their capitals, and hovering over a title shows the original |
-| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, channels' Shorts tabs, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead. |
+| **Shorts** | Removes the Shorts shelves (search results included), the sidebar link, channels' Shorts tabs, and individual Shorts in feeds. Opening a Short, from a link or from inside YouTube, goes to the normal video player instead, and a channel's page of Shorts opens its videos |
 | **Sidebar Recommendations** | Hides the "Up next" video list on the watch page |
 | **Topic Chip Bar** | Removes the filter bar at the top of the feed (Gaming, Music, etc.) |
 | **Grayscale Thumbnails** | Strips color from thumbnails to reduce visual pull |
-| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). For a title that's borderline, a loud thumbnail or a channel's track record can settle it, but a harmless title is never dimmed for its picture. Acronyms like NASA or BBC NEWS don't count as shouting. |
+| **Clickbait Filter** | Scores video titles using heuristic analysis (ALL CAPS, emoji spam, sensational phrases) and dims videos that exceed the threshold, including in the "Up next" column. Adjustable sensitivity (low / medium / high). For a title that's borderline, a loud thumbnail or a channel's track record can settle it, but a harmless title is never dimmed for its picture or for who posted it. Acronyms like NASA or BBC NEWS don't count as shouting. |
 | **Comments** | Hides the entire comment section |
 | **Subscribe / Like / Dislike / Share** | Hides individual action buttons under the video |
 | **Notification Bell** | Removes the bell icon from the top bar |
@@ -113,13 +113,14 @@ dopamine layer is switched on out of the box.
 
 ### General
 
-- **Custom Element Picker** — click "Point at something to hide it," then click anything on the page to hide it permanently, for anything the built-in toggles don't cover. Widen or narrow the selection with the arrow keys, press Enter to hide, and undo from the toast. Saved elements can be renamed, paused without deleting, and previewed on hover. A pick that would hide more than 30 elements asks for confirmation.
+- **See what a button does** — open the popup on one of the four sites and its buttons say how many things they hide on the page you're on. Point at one and the page outlines those things, bringing back what's hidden for as long as you point. The number at the top is everything hidden on the page right now
+- **Point at something to hide it** — for anything the buttons don't cover. Unplug says in words what you've chosen and outlines everything that would go, before it saves anything. Take a bigger or smaller part with the arrow keys, or everything like it, then press Enter. Undo is right there, and everything you've picked is listed in the popup, where you can rename it, switch it off for a while or remove it
 - **Levels** — Gentle, Balanced or Strict, for one site in the popup or for all of them on the settings page. A mix you've put together yourself is kept under "Yours" while you try the others
 - **Pause** — shows everything on a site for 5 minutes, 15 minutes, an hour, or until you resume. It ends by itself, your settings don't change, and the toolbar icon is gray in the meantime
 - **Peek** — where a feed is hidden, one click brings back just that feed for 5 minutes
 - **Per-site settings** — each site's toggles are independent
 - **Auto-detect** — popup automatically switches to the tab matching the site you're on
-- **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It also clears the clickbait filter's channel memory, or resets everything
+- **Backup & restore** — "All settings and backup" in the popup opens the settings page, where you can download your settings and picked elements as a file and restore them on another browser. It also clears the clickbait filter's channel memory, or resets everything. Restoring and resetting can both be undone
 - **Says when something's wrong** — the popup tells you when a page needs a reload before Unplug can run on it, and when two copies of Unplug are running in the same tab and overwriting each other
 - **Instant apply** — changes take effect immediately without refreshing the page
 
@@ -155,6 +156,8 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 ### Known Limitations
 - These sites change their DOM frequently — some selectors may break and need updating. X is the most volatile of the four
 - Some toggles find things by their English text (X's sidebar modules, LinkedIn's sort menu and sidebar headings, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. Stay on Following on X falls back to the tabs' positions
+- Things you point at are found again by the names the site gives them. Some of those names are in the site's language, and a part with no name is found by its position, so either can come back one day. The picker warns you about the second kind
+- Reddit and YouTube seal off the inside of some parts of their pages. Those can only be hidden whole; the picker says so
 - Old Reddit (old.reddit.com) is a different design and isn't supported; the popup says so
 - LinkedIn is moving accounts to a new page layout. The messaging bubble toggle only knows the old one
 - Temporary add-on installs don't persist across browser restarts (use AMO version once approved)
@@ -162,7 +165,9 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 
 ## How It Works
 
-The extension uses CSS attribute selectors driven by `data-unplug-*` attributes on the `<html>` element. A thin JS content script syncs user settings from `browser.storage.local` onto these attributes, and a `MutationObserver` handles dynamically loaded content (infinite scroll, SPA navigation). Pauses and peeks sit on top of the settings instead of rewriting them: the attributes carry what applies right now, and a timer in the page ends them. A small background script opens the welcome page after installing and turns the toolbar icon gray in paused tabs.
+The extension uses CSS attribute selectors driven by `data-unplug-*` attributes on the `<html>` element. A thin JS content script syncs user settings from `browser.storage.local` onto these attributes, and a `MutationObserver` handles dynamically loaded content (infinite scroll, SPA navigation). Pauses and peeks sit on top of the settings instead of rewriting them: the attributes carry what applies right now, and a timer in the page ends them. Nothing is redirected or pressed until your stored settings have been read. A small background script opens the welcome page after installing and turns the toolbar icon gray in paused tabs.
+
+The stylesheets are the only place that says what a switch hides. The popup reads those same files to count and outline things on the page, so what it tells you can't drift from what's really hidden.
 
 The clickbait filter scores titles against a database of ~1000 sensational phrases across categories (shock bait, curiosity gaps, fake urgency, etc.) combined with structural analysis (ALL CAPS ratio, punctuation spam, emoji density) and per-channel reputation tracking. Calm Titles rewrites titles with a handful of rules (which words are shouting, which are names) — no server, no AI, no crowd-sourced database.
 
@@ -180,22 +185,29 @@ Unplug doesn't ask for your browsing history or for access to every site.
 
 There's no build step: the folder is the extension. Load it unpacked (see Installation) and reload it after a change.
 
-Tests use Node's built-in runner (Node 20 or newer), no install needed:
+With Node 22 or newer, and nothing to install:
 
 ```
-node --test tests/
+npm test               # quick checks in Node
+npm run test:browser   # the real extension in Chrome or Edge, offline
+npm run package        # unplug.zip for the stores, from the last commit
 ```
 
-They check that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, the Shorts redirect, and the background script.
+The quick checks make sure that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), and cover the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, and how the picker names things.
+
+The browser tests load the extension into a real browser, press its toolbar button and use its mouse and keyboard, on stand-in pages served at the sites' own addresses. They turn every switch on by itself: it has to hide what the page marks as its own (`data-hidden-by="hideShorts"`) and nothing else, so a new switch needs an example in `tests/browser/pages/`. YouTube's stand-in follows the real site's markup. The other three are written from what's known about it, so check those sites by hand when you change something there. Set `BROWSER_PATH` to use a particular browser.
 
 Where things live:
 
 - `lib/settings.js` — every site and toggle, the levels, pauses and peeks. Adding a toggle starts here
 - `lib/site-runtime.js` — what every site script shares: settings, attributes, page scans
 - `content/` — one script and one stylesheet per site
+- `lib/picker.js` — pointing at something to hide it. `lib/target.js` works out what you mean and how to find it again, and `lib/picked.js` keeps it hidden
+- `lib/show-me.js` — counts and outlines what a switch hides, while the popup is open. `lib/selectors.js` reads that from the stylesheets
+- `lib/clickbait.js`, `lib/calm-titles.js`, `lib/calm-card.js` — the clickbait filter, Calm Titles, and the card that stands in for a hidden feed
 - `popup/`, `options/` — the toolbar popup and the settings page, with their shared parts in `lib/ui.js` and `lib/ui.css`
 - `icons/` — `icon.svg` is the source for every size except 16px, which has its own drawing (`icon-16.svg`) so it stays sharp
 
 ## License
 
-MIT
+[MIT](LICENSE)
