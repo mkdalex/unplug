@@ -86,9 +86,11 @@
 
   function loadChannelScores() {
     if (channelScores !== null) return Promise.resolve();
-    return browser.storage.local.get({ _channelScores: {} }).then((data) => {
-      channelScores = clickbaitChannelTable(data._channelScores);
-    });
+    return browser.storage.local.get({ _channelScores: {} })
+      .catch(() => ({})) // do without
+      .then((data) => {
+        channelScores = clickbaitChannelTable(data._channelScores);
+      });
   }
 
   // What's been learned since the last save, as [channel, score] pairs.
@@ -117,7 +119,7 @@
       for (const [channel, score] of batch) updateChannelScore(channel, score, table);
       channelScores = table;
       return browser.storage.local.set({ _channelScores: table });
-    });
+    }).catch(() => {}); // it'll learn from other videos
   }
 
   // Every kind of video tile YouTube currently renders. yt-lockup-view-model
@@ -253,16 +255,17 @@
           learnChannelScore(channel, titleScore);
         }
 
+        // A harmless title is left alone, whoever posted it and whatever its
+        // picture looks like, which also saves fetching most of them.
+        if (titleScore < CLICKBAIT_SUSPECT_FROM) continue;
+
         const combinedScore = titleScore + channelBonus;
         if (combinedScore >= threshold) {
           renderer.setAttribute("data-unplug-clickbait", "true");
           continue;
         }
 
-        // For a title that's suspicious but not enough, the picture can
-        // settle it (async). A harmless title is left alone whatever its
-        // picture looks like, which also saves fetching most of them.
-        if (titleScore < CLICKBAIT_PICTURE_FROM) continue;
+        // Suspicious but not enough: the picture can settle it (async).
         const thumbUrl = getThumbnailUrl(renderer, videoId);
         if (!thumbUrl) continue;
         scoreThumbnail(thumbUrl).then((thumbScore) => {
