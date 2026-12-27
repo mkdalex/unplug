@@ -17,22 +17,35 @@
 
   const root = document.documentElement;
 
-  // Feed-level hiding does nothing for a direct link straight into the
+  // Feed-level hiding does nothing for a link straight into the
   // vertical-scroll Shorts player (a shared link, a bookmark, someone
   // else's link) - redirect to the normal watch page for the same video
   // instead, since it's the same content either way, just without the
   // swipe-to-next-video feed wrapped around it.
+  //
+  // Checked on every scan: a Short opened from inside YouTube changes the
+  // address without loading a page, and YouTube's own event for that comes a
+  // second later, with the Short already on screen. Asking again while the
+  // first request is under way would start it over, so a second try waits,
+  // longer each time in case the connection is slow.
+  let shortsPath = "";
+  let shortsWait = 0;
+  let shortsRetry = null;
+
   function redirectShortsUrl() {
-    if (!unplugIsOn("hideShorts")) return;
+    const path = location.pathname;
+    if (!unplugIsOn("hideShorts") || !/^\/shorts(\/|$)/.test(path)) return;
+    if (shortsRetry && path === shortsPath) return;
+    shortsWait = path === shortsPath ? shortsWait * 2 : 8000;
+    shortsPath = path;
+    clearTimeout(shortsRetry);
+    shortsRetry = setTimeout(() => {
+      shortsRetry = null;
+      redirectShortsUrl();
+    }, shortsWait);
+    const id = path.split("/")[2];
     // Same origin as the page, so m.youtube.com stays on mobile.
-    const idMatch = location.pathname.match(/^\/shorts\/([^/?]+)/);
-    if (idMatch) {
-      location.replace(location.origin + "/watch?v=" + encodeURIComponent(idMatch[1]));
-      return;
-    }
-    if (/^\/shorts\/?$/.test(location.pathname)) {
-      location.replace(location.origin + "/");
-    }
+    location.replace(location.origin + (id ? "/watch?v=" + encodeURIComponent(id) : "/"));
   }
 
   // Hiding the autoplay switch used to be all "Autoplay" did, so the next
@@ -121,11 +134,12 @@
   }
 
   // The loaded thumbnail if there is one (usually already cached), otherwise
-  // the small standard thumbnail for the id - lazy tiles have no src yet.
+  // the small standard thumbnail for the id - lazy tiles have no src yet, and
+  // a reused tile can still hold the last video's picture.
   function getThumbnailUrl(renderer, videoId) {
     const img = renderer.querySelector("yt-thumbnail-view-model img, ytd-thumbnail img, #thumbnail img");
     const src = img && (img.currentSrc || img.src);
-    if (src && /^https:\/\/i\d*\.ytimg\.com\//.test(src)) return src;
+    if (src && /^https:\/\/i\d*\.ytimg\.com\//.test(src) && (!videoId || src.includes(videoId))) return src;
     return videoId ? "https://i.ytimg.com/vi/" + videoId + "/mqdefault.jpg" : null;
   }
 
@@ -190,10 +204,13 @@
 
   // ── Clickbait filter ──
 
+  // Which video each tile was last scored for. YouTube reuses tiles: after
+  // another search or a change of sort order, the same element shows a
+  // different video, which needs a score of its own.
+  let scored = new WeakMap(); // tile -> video id and title
+
   function clearClickbaitMarks() {
-    for (const el of document.querySelectorAll("[data-unplug-clickbait-scanned]")) {
-      el.removeAttribute("data-unplug-clickbait-scanned");
-    }
+    scored = new WeakMap();
     for (const el of document.querySelectorAll("[data-unplug-clickbait]")) {
       el.removeAttribute("data-unplug-clickbait");
     }
@@ -209,8 +226,8 @@
 
     // Ensure channel scores are loaded
     loadChannelScores().then(() => {
+      const pass = scored; // replaced when the sensitivity changes
       for (const renderer of document.querySelectorAll(ALL_TILES)) {
-        if (renderer.hasAttribute("data-unplug-clickbait-scanned")) continue;
         // A lockup inside an older wrapper is handled through the wrapper.
         if (renderer.localName === "yt-lockup-view-model" && renderer.parentElement &&
             renderer.parentElement.closest(VIDEO_TILES)) continue;
@@ -219,13 +236,15 @@
         if (!titleEl) continue;
 
         const title = originalTitle(titleEl).replace(/\s+/g, " ").trim();
-        if (!title) continue;
+        if (!title) continue; // not filled in yet
 
-        // Only mark as scanned once we have a real title to score
-        renderer.setAttribute("data-unplug-clickbait-scanned", "true");
+        const videoId = getVideoId(renderer);
+        const video = videoId + " " + title;
+        if (pass.get(renderer) === video) continue;
+        pass.set(renderer, video);
+        renderer.removeAttribute("data-unplug-clickbait");
 
         const titleScore = scoreClickbait(title);
-        const videoId = getVideoId(renderer);
 
         // Channel reputation: the bonus from what we've seen before, then
         // this video added to the running average (once per page load).
@@ -247,7 +266,7 @@
         if (!thumbUrl) continue;
         scoreThumbnail(thumbUrl).then((thumbScore) => {
           if (thumbScore <= 0 || !unplugIsOn("clickbaitFilter")) return;
-          if (!renderer.hasAttribute("data-unplug-clickbait-scanned")) return; // re-scan started since
+          if (scored !== pass || pass.get(renderer) !== video) return; // out of date
           if (combinedScore + thumbScore >= threshold) {
             renderer.setAttribute("data-unplug-clickbait", "true");
           }
@@ -259,35 +278,17 @@
   // Marks Shorts that only a "SHORTS" badge or a "Shorts" heading identifies.
   // Anything that links to /shorts/ is hidden by CSS alone (content/unplug.css).
   function markShorts() {
-    const shortsBadges = document.querySelectorAll(
-      'ytd-thumbnail-overlay-time-status-renderer[overlay-style="SHORTS"]'
-    );
-    for (const badge of shortsBadges) {
-      const item = badge.closest(
-        "ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer"
-      );
-      if (item && !item.hasAttribute("data-unplug-is-short")) {
-        item.setAttribute("data-unplug-is-short", "true");
-      }
+    const shorts = new Set();
+    for (const badge of document.querySelectorAll('ytd-thumbnail-overlay-time-status-renderer[overlay-style="SHORTS"]')) {
+      const tile = badge.closest(VIDEO_TILES);
+      if (tile) shorts.add(tile);
     }
-
-    const shelfTitles = document.querySelectorAll(
-      'ytd-rich-shelf-renderer #title-text, ytd-rich-section-renderer #title-text'
-    );
-    for (const title of shelfTitles) {
-      if (title.textContent && title.textContent.trim() === "Shorts") {
-        const shelf = title.closest("ytd-rich-shelf-renderer, ytd-rich-section-renderer");
-        if (shelf && !shelf.hasAttribute("data-unplug-is-short")) {
-          shelf.setAttribute("data-unplug-is-short", "true");
-        }
-      }
+    const SHELF = ":is(ytd-rich-shelf-renderer, ytd-rich-section-renderer)";
+    for (const title of document.querySelectorAll(SHELF + " #title-text")) {
+      if (title.textContent.trim() === "Shorts") shorts.add(title.closest(SHELF));
     }
-
+    unplugMark("data-unplug-is-short", shorts);
   }
-
-  // YouTube is a SPA - a Shorts link clicked inside the app never reloads
-  // the page, so re-check the redirect on every in-app navigation.
-  document.addEventListener("yt-navigate-finish", redirectShortsUrl);
 
   // What the home page shows instead of recommendations. YouTube keeps the
   // home page's elements around (hidden) while you watch something, so the
@@ -324,6 +325,7 @@
       }
     },
     scan() {
+      redirectShortsUrl();
       markShorts();
       disableAutoplay();
       calmTitles();

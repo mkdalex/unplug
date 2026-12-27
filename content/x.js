@@ -44,6 +44,9 @@
     if (tabs && tabs.forYou.getAttribute("aria-selected") === "true") tabs.following.click();
   }
 
+  // An empty set of elements per attribute, to fill in and hand to unplugMark.
+  const newMarks = (list) => new Map(list.map((m) => [m.attr, new Set()]));
+
   /* ── Mark sidebar modules by heading text ─────────────────────────── */
   //
   // The right sidebar's modules (trends, who to follow, premium upsell)
@@ -54,7 +57,6 @@
   // marker and its content across sibling divs. Guarded so it can never
   // grab the whole column and take the search box with it.
   function safeModuleRoot(el, sidebar) {
-    if (!el) return null;
     const parent = el.parentElement;
     if (!parent || parent === sidebar || !sidebar.contains(parent)) return el;
     if (parent.querySelector('[data-testid="SearchBox_Search_Input"]')) return el;
@@ -81,14 +83,12 @@
   function markSidebarModules() {
     const sidebar = document.querySelector('[data-testid="sidebarColumn"]');
     if (!sidebar) return;
+    const marks = newMarks(MODULE_TEXT);
 
     // The news/trends module identifies itself by testid - the most
     // reliable handle available, so use it before falling back to text.
     const news = sidebar.querySelector('[data-testid="news_sidebar"]');
-    if (news) {
-      const root = safeModuleRoot(news, sidebar);
-      if (root && root.getAttribute("data-unplug-x-trending") !== "true") root.setAttribute("data-unplug-x-trending", "true");
-    }
+    if (news) marks.get("data-unplug-x-trending").add(safeModuleRoot(news, sidebar));
 
     // Module titles live in anything from an <h2 role="heading"> to a bare
     // <span>, so check headings and leaf spans, plus the aria-label X puts
@@ -107,10 +107,12 @@
 
       for (const mod of MODULE_TEXT) {
         if (!mod.titles.some((t) => isTitle(text, t))) continue;
-        const root = el.localName === "aside" ? el : safeModuleRoot(el.closest("aside, section") || el, sidebar);
-        if (root && root.getAttribute(mod.attr) !== "true") root.setAttribute(mod.attr, "true");
+        marks.get(mod.attr).add(
+          el.localName === "aside" ? el : safeModuleRoot(el.closest("aside, section") || el, sidebar)
+        );
       }
     }
+    marks.forEach((els, attr) => unplugMark(attr, els));
   }
 
   /* ── Mark nav items by destination ────────────────────────────────── */
@@ -172,18 +174,18 @@
   }
 
   function markNavItems() {
+    const marks = newMarks(NAV_MARKS);
+
     // The Post button lives outside <nav> (nav holds destinations, Post is
     // a separate CTA beneath it) and has a clean testid, so mark it directly.
     for (const el of document.querySelectorAll(
       '[data-testid="SideNav_NewTweet_Button"], a[href="/compose/post"], a[href="/compose/tweet"]'
     )) {
-      if (el.getAttribute("data-unplug-x-nav-post") !== "true") el.setAttribute("data-unplug-x-nav-post", "true");
+      marks.get("data-unplug-x-nav-post").add(el);
     }
 
     const nav = document.querySelector("nav");
-    if (!nav) return;
-
-    const candidates = nav.querySelectorAll('a[href], [role="button"], [role="link"], span, div[dir]');
+    const candidates = nav ? nav.querySelectorAll('a[href], [role="button"], [role="link"], span, div[dir]') : [];
 
     for (const item of candidates) {
       const label = navLabel(item);
@@ -193,10 +195,10 @@
         const byLabel = label && mark.labels.includes(label);
         const byPath = href && mark.paths.some((p) => href === p || href.startsWith(p + "/"));
         if (!byLabel && !byPath) continue;
-        const row = navRowRoot(item, nav);
-        if (row && row.getAttribute(mark.attr) !== "true") row.setAttribute(mark.attr, "true");
+        marks.get(mark.attr).add(navRowRoot(item, nav));
       }
     }
+    marks.forEach((els, attr) => unplugMark(attr, els));
   }
 
   /* ── Mark replies on a post page ──────────────────────────────────── */

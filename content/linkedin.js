@@ -51,24 +51,6 @@
     else if (!want && has) el.removeAttribute(attr);
   }
 
-  // Puts `attr` on exactly the elements in `want` and takes it off the ones
-  // that had it last time and shouldn't now. Used where the element a marker
-  // belongs on can change between passes (cards render in stages, rows
-  // recycle): clearing everything and marking again would rewrite
-  // attributes on every pass. Last pass's elements are remembered rather
-  // than queried, so this doesn't walk the whole page each time.
-  const marked = new Map(); // attr -> Set of elements
-  function syncMarks(attr, want) {
-    const had = marked.get(attr);
-    if (had) {
-      for (const el of had) if (!want.has(el)) el.removeAttribute(attr);
-    }
-    for (const el of want) {
-      if (el.getAttribute(attr) !== "true") el.setAttribute(attr, "true");
-    }
-    marked.set(attr, want);
-  }
-
   /* ── Force the "Recent" feed sort ─────────────────────────────────── */
   //
   // LinkedIn defaults the feed to "Top" - its algorithmic ranking - and
@@ -324,7 +306,7 @@
     const feed = isFeedPage()
       ? document.querySelector(FEED) || document.querySelector('[class*="scaffold-finite-scroll"]')
       : null;
-    syncMarks("data-unplug-li-feed", new Set(feed ? [feed] : []));
+    unplugMark("data-unplug-li-feed", new Set(feed ? [feed] : []));
   }
 
   /* ── Mark nav items ───────────────────────────────────────────────── */
@@ -544,7 +526,7 @@
         if (target) want.get("data-unplug-li-games").add(target);
       }
     }
-    for (const [attr, els] of want) syncMarks(attr, els);
+    for (const [attr, els] of want) unplugMark(attr, els);
   }
 
   /* ── Mark the action bar (like / comment / repost / send) ─────────── */
@@ -614,7 +596,7 @@
       }
       card = node;
     }
-    syncMarks("data-unplug-li-profilecard", new Set(card ? [card] : []));
+    unplugMark("data-unplug-li-profilecard", new Set(card ? [card] : []));
   }
 
   /* ── Engagement counts ────────────────────────────────────────────── */
@@ -647,7 +629,7 @@
         if (t && t.length <= 28 && SUMMARY_RE.test(t)) want.add(el);
       }
     }
-    syncMarks("data-unplug-li-count", want);
+    unplugMark("data-unplug-li-count", want);
   }
 
   /* ── Sidebar ads ──────────────────────────────────────────────────── */
