@@ -160,7 +160,7 @@ function siteConfig(file) {
   let config = null;
   loadScripts(["lib/settings.js", file], {
     location: { origin: "https://example.com", pathname: "/", search: "" },
-    document: { documentElement: new FakeElement() },
+    document: { documentElement: new FakeElement(), addEventListener() {} },
     performance: { now: () => 0 },
     unplugCalmCard: () => ({}),
     unplugLabel: () => "",

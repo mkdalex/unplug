@@ -42,7 +42,9 @@
 
   <main id="main-content">
     <template data-at="^/$">
-      <community-highlight-carousel data-hidden-by="redditHideTrending">Community highlights</community-highlight-carousel>
+      <!-- Two feeds since the end of 2026. The open tab is the one you can tab to. -->
+      <faceplate-tabgroup id="feed-tabs" data-hidden-by="redditHideFeed"><button id="for-you" tabindex="0">For You</button> <button id="following" tabindex="-1">Following</button></faceplate-tabgroup>
+      <shreddit-trending-topics data-hidden-by="redditHideTrending">Everybody is talking about this</shreddit-trending-topics>
       <shreddit-feed data-hidden-by="redditHideFeed">
         <article><shreddit-post id="ordinary">
           <a slot="title" href="/r/test/comments/1/x/">How to create a budget for chat apps</a>
@@ -64,6 +66,9 @@
     </template>
 
     <template data-at="^/r/[^/]+/$">
+      <!-- What the moderators pinned: the rules, this week's thread. -->
+      <community-highlight-carousel>Community highlights</community-highlight-carousel>
+      <faceplate-tabgroup><button id="all-posts" tabindex="0">For You</button> <button id="wiki" tabindex="-1">Following</button></faceplate-tabgroup>
       <shreddit-feed><article><shreddit-post id="in-a-community"><a slot="title" href="/r/test/comments/4/z/">Somebody asked something</a></shreddit-post></article></shreddit-feed>
     </template>
 
@@ -86,8 +91,22 @@
     <div data-hidden-by="redditHideTrending"><h2>Trending today</h2><div>a</div><div>b</div><div>c</div></div>
     <div data-hidden-by="redditHideRecommended"><h3>Popular Communities</h3><div>r/a</div><div>r/b</div><div>r/c</div></div>
     <div role="region" aria-label="r/news community info"><p>About r/news</p></div>
+    <!-- A box the moderators made. -->
+    <div id="widget"><h3>Related Communities</h3><div>r/d</div><div>r/e</div><div>r/f</div></div>
   </aside>
 </div>
+
+<script>
+  // Which feed tabs got pressed, and whether pressing them does anything.
+  window.pressed = [];
+  window.tabsWork = !location.search.includes("broken");
+  document.addEventListener("click", (e) => {
+    const tab = e.target.closest("faceplate-tabgroup button");
+    if (!tab) return;
+    window.pressed.push(tab.id);
+    if (window.tabsWork) for (const other of tab.parentElement.querySelectorAll("button")) other.tabIndex = other === tab ? 0 : -1;
+  });
+</script>
 <script src="/stand-in.js"></script>
 </body>
 </html>

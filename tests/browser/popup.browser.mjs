@@ -53,7 +53,8 @@ for (const [siteId, address] of [
         })
       )
     );
-    const unknown = new Set(["calmTitles", "clickbaitFilter", "xForceFollowing", "linkedinSortRecent"]); // hide nothing, or only find out once on
+    // These hide nothing, or only find out what once they're on.
+    const unknown = new Set(["calmTitles", "clickbaitFilter", "redditOpenFollowing", "xForceFollowing", "linkedinSortRecent"]);
     let compared = 0;
     for (const { key } of switchesOf(siteId)) {
       if (unknown.has(key) || !(key in shown)) continue;

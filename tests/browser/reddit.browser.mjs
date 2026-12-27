@@ -15,6 +15,10 @@ let unplug;
 before(async () => { unplug = await startBrowser(); });
 after(() => unplug.close());
 
+const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const isShown = (selector) => document.querySelector(selector).checkVisibility();
+const isOpen = (id) => document.getElementById(id).tabIndex === 0;
+
 test("each switch hides its own things and nothing else", () =>
   checkSwitches(unplug, "reddit", "content/reddit.css", [HOME, COMMUNITY, POST]));
 
@@ -47,4 +51,71 @@ test("the box on the empty home page searches, or goes straight to a community",
   await page.goto(HOME);
   await type("bread & butter");
   await page.until(() => location.pathname === "/search/" && location.search === "?q=bread%20%26%20butter");
+});
+
+test("the home page opens on Following", async () => {
+  await unplug.reset("redditOpenFollowing");
+  const page = await unplug.open(HOME);
+  await page.until(isOpen, "following");
+  await settled(300);
+  assert.deepEqual(await page.run(() => window.pressed), ["following"]);
+
+  // Somebody who picks For You is left there, until they come back.
+  await page.click("#for-you");
+  await settled(1300);
+  assert.equal(await page.run(isOpen, "for-you"), true);
+  await page.run(() => window.go("/r/test/"));
+  await settled(300);
+  await page.run(() => window.go("/"));
+  await page.until(isOpen, "following");
+  assert.deepEqual(await page.run(() => window.pressed), ["following", "for-you", "following"]);
+  assert.deepEqual(page.errors, []);
+});
+
+test("Following is found in other languages, and nothing else is taken for it", async () => {
+  await unplug.reset();
+  const page = await unplug.open(HOME);
+  await page.run(() => {
+    document.documentElement.lang = "de";
+    document.getElementById("for-you").textContent = "Fuer dich";
+    document.getElementById("following").textContent = "Abonniert";
+  });
+  await unplug.set({ redditOpenFollowing: true });
+  await page.until(isOpen, "following");
+
+  // In English, with other names, it's something else. So is any row of tabs
+  // on another page.
+  await unplug.reset();
+  const other = await unplug.open(HOME);
+  await other.run(() => {
+    document.getElementById("for-you").textContent = "Posts";
+    document.getElementById("following").textContent = "Communities";
+  });
+  const community = await unplug.open(COMMUNITY);
+  await unplug.set({ redditOpenFollowing: true });
+  await settled(300);
+  assert.deepEqual(await other.run(() => window.pressed), []);
+  assert.deepEqual(await community.run(() => window.pressed), []);
+});
+
+test("with the home feed hidden, there's nothing to open until you ask to see it", async () => {
+  await unplug.reset("redditOpenFollowing", "redditHideFeed");
+  const page = await unplug.open(HOME);
+  await page.until(() => !document.getElementById("feed-tabs").checkVisibility());
+  await settled(300);
+  assert.deepEqual(await page.run(() => window.pressed), []);
+  await unplug.set({ _peeks: { redditHideFeed: Date.now() + 60000 } });
+  await page.until(isOpen, "following");
+});
+
+test("a box is shown again once it turns into something else", async () => {
+  await unplug.reset("redditHideRelated");
+  const page = await unplug.open(POST);
+  await page.run(() => { document.querySelector("#widget h3").textContent = "More posts you may like"; });
+  await page.until(() => !document.getElementById("widget").checkVisibility());
+  await page.run(() => {
+    window.go("/r/test/");
+    document.querySelector("#widget h3").textContent = "About this community";
+  });
+  await page.until(isShown, "#widget");
 });

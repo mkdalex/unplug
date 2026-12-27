@@ -1,9 +1,9 @@
 /**
  * Unplug - Reddit CSS Rules
  *
- * Most selectors target data-unplug-reddit-* marker attributes that
- * the JS content script applies after finding elements by text/structure.
- * This makes the rules resilient to Reddit's frequent DOM changes.
+ * What has a name of its own is matched directly. What's only known by its
+ * text, or by what's around it, content/reddit.js finds and marks with
+ * data-unplug-reddit-* attributes.
  *
  * Pattern:
  *   html[data-unplug-<settingKey>="true"]  →  setting is ON
@@ -17,6 +17,7 @@
    /best, /hot, /new, /top and /rising; subreddits, profiles and search keep
    their feeds (this used to blank every one of them). */
 html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] shreddit-feed,
+html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] [data-unplug-reddit-feed-tabs="true"],
 html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] [data-scroller-first] {
   display: none !important;
 }
@@ -43,6 +44,8 @@ html[data-unplug-redditHidePopular="true"] [data-unplug-reddit-nav-popular="true
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideAds="true"] [data-unplug-reddit-promoted="true"],
 html[data-unplug-redditHideAds="true"] shreddit-ad-post,
+html[data-unplug-redditHideAds="true"] shreddit-post[is-promoted],
+html[data-unplug-redditHideAds="true"] shreddit-post[post-type="promoted"],
 html[data-unplug-redditHideAds="true"] .promotedlink {
   display: none !important;
 }
@@ -96,10 +99,11 @@ html[data-unplug-redditHideSidebar="true"] #right-sidebar-container {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   10. HIDE TRENDING TODAY / NEWS CAROUSEL
+   10. HIDE TRENDING TODAY
+   Not community-highlight-carousel, which this used to hide too: that's what
+   a community's moderators pinned, like its rules or a big thread.
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideTrending="true"] [data-unplug-reddit-trending="true"],
-html[data-unplug-redditHideTrending="true"] community-highlight-carousel,
 html[data-unplug-redditHideTrending="true"] shreddit-trending-topics {
   display: none !important;
 }
@@ -123,21 +127,30 @@ html[data-unplug-redditHideComments="true"] [data-testid="comment"] {
 /* ══════════════════════════════════════════════════════════════════════════
    13. HIDE UPVOTE / DOWNVOTE
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideVoting="true"] [data-unplug-reddit-voting="true"] {
+html[data-unplug-redditHideVoting="true"] [data-unplug-reddit-voting="true"],
+html[data-unplug-redditHideVoting="true"] button[aria-label*="vote" i],
+html[data-unplug-redditHideVoting="true"] shreddit-post faceplate-number,
+html[data-unplug-redditHideVoting="true"] [data-testid="post-votes-container"] {
   display: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
    14. HIDE AWARDS
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideAwards="true"] [data-unplug-reddit-award="true"] {
+html[data-unplug-redditHideAwards="true"] award-button,
+html[data-unplug-redditHideAwards="true"] shreddit-post-award-button,
+html[data-unplug-redditHideAwards="true"] button[aria-label*="award" i],
+html[data-unplug-redditHideAwards="true"] [data-testid="award-button"] {
   display: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
    15. HIDE SHARE BUTTON
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideShareBtn="true"] [data-unplug-reddit-share="true"] {
+html[data-unplug-redditHideShareBtn="true"] shreddit-post-share-button,
+html[data-unplug-redditHideShareBtn="true"] [data-testid="share-button"],
+html[data-unplug-redditHideShareBtn="true"] button[aria-label*="share" i],
+html[data-unplug-redditHideShareBtn="true"] button:has(> span:is([icon-name="share"], [icon-name="share-ios"])) {
   display: none !important;
 }
 
@@ -166,6 +179,8 @@ html[data-unplug-redditHideReplies="true"] shreddit-comment[depth]:not([depth="0
    16. HIDE RELATED POSTS
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideRelated="true"] [data-unplug-reddit-related="true"],
+html[data-unplug-redditHideRelated="true"] [data-testid="related-posts"],
+html[data-unplug-redditHideRelated="true"] [id*="related-posts"],
 html[data-unplug-redditHideRelated="true"] shreddit-related-posts {
   display: none !important;
 }
@@ -182,6 +197,11 @@ html[data-unplug-redditHideJoinBtns="true"] shreddit-join-button {
    18. HIDE LOGIN / SIGNUP PROMPTS
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideLoginNag="true"] [data-unplug-reddit-login-nag="true"],
+html[data-unplug-redditHideLoginNag="true"] [id*="login-wall"],
+html[data-unplug-redditHideLoginNag="true"] [class*="login-wall"],
+html[data-unplug-redditHideLoginNag="true"] [class*="XPromo"],
+html[data-unplug-redditHideLoginNag="true"] [id*="xpromo"],
+html[data-unplug-redditHideLoginNag="true"] [data-testid="xpromo"],
 html[data-unplug-redditHideLoginNag="true"] shreddit-app-promo {
   display: none !important;
 }
