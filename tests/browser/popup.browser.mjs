@@ -37,6 +37,8 @@ for (const [siteId, address] of [
   ["reddit", "https://www.reddit.com/r/test/comments/1/x/"],
   ["x", "https://x.com/home"],
   ["x", "https://x.com/bob/status/200"],
+  ["x", "https://x.com/home?new"],
+  ["x", "https://x.com/bob/status/200?new"],
   ["linkedin", "https://www.linkedin.com/feed/"],
 ]) {
   test("says how much each switch hides at " + address, async () => {

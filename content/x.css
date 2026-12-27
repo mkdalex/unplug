@@ -1,9 +1,11 @@
 /**
  * Unplug - X / Twitter CSS Rules
  *
- * X uses hashed class names, so these target data-testid attributes and the
+ * These go by attributes that say what something is, and by the
  * data-unplug-x-* markers content/x.js applies after finding elements by
- * heading text or structure.
+ * heading text or structure. X is being replaced by a rebuilt version, country
+ * by country: [data-testid] rules are for the older one, and the ones with
+ * data-slot, data-icon and the like for the new one.
  *
  * Pattern:
  *   html[data-unplug-<settingKey>="true"]  →  setting is ON
@@ -12,13 +14,14 @@
 
 /* ══════════════════════════════════════════════════════════════════════════
    1. HIDE THE "FOR YOU" TAB
-   The tablist has no per-tab testid, so match the tab by position and let
-   JS-forced switching (xForceFollowing) handle where you actually land.
+   Only the rebuilt X names its tabs; on the older one it's the first. Where
+   you actually land is up to JS-forced switching (xForceFollowing).
    Scoped to the home timeline (content/x.js sets data-unplug-route="home"
    on /home): profiles, search, Explore and Notifications use the same tab
    markup, and their first tab used to vanish too.
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-xHideForYouTab="true"][data-unplug-route="home"] [data-testid="primaryColumn"] [role="tablist"] [role="presentation"]:first-child {
+html[data-unplug-xHideForYouTab="true"][data-unplug-route="home"] [data-testid="primaryColumn"] [role="tablist"] [role="presentation"]:first-child,
+html[data-unplug-xHideForYouTab="true"][data-unplug-route="home"] [role="tab"][data-pinned-timeline="for-you"] {
   display: none !important;
 }
 
@@ -62,14 +65,15 @@ html[data-unplug-xHideWhoToFollow="true"] [data-testid="sidebarColumn"] [data-te
 
 /* ══════════════════════════════════════════════════════════════════════════
    5. HIDE PREMIUM / VERIFIED UPSELLS
-   The upsell is an <aside aria-label="Subscribe to Premium"> - the label
-   is the durable handle, the classes underneath are hashed.
+   On the older X the upsell is an <aside aria-label="Subscribe to Premium">.
+   The callout is the rebuilt one's: a strip between posts.
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHidePremiumNag="true"] [data-unplug-x-premium="true"],
 html[data-unplug-xHidePremiumNag="true"] aside[aria-label*="Premium" i],
 html[data-unplug-xHidePremiumNag="true"] aside[aria-label*="Subscribe" i],
-html[data-unplug-xHidePremiumNag="true"] a[href="/i/premium_sign_up"],
-html[data-unplug-xHidePremiumNag="true"] [data-testid="super-upsell-UpsellCard"] {
+html[data-unplug-xHidePremiumNag="true"] a[href^="/i/premium_sign_up"],
+html[data-unplug-xHidePremiumNag="true"] [data-slot="xds-callout"]:has(a[href^="/i/premium_sign_up"]),
+html[data-unplug-xHidePremiumNag="true"] [data-testid^="super-upsell-UpsellCard"] {
   display: none !important;
 }
 
@@ -94,12 +98,15 @@ html[data-unplug-xHideNavPost="true"] [data-unplug-x-nav-post="true"] {
 
 /* Grok and Chat also get drawer/panel surfaces beyond the nav entry. */
 html[data-unplug-xHideNavGrok="true"] [data-testid="GrokDrawer"],
-html[data-unplug-xHideNavChat="true"] [data-testid="DMDrawer"] {
+html[data-unplug-xHideNavGrok="true"] [data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"] [data-icon="icon-logo-grok"]),
+html[data-unplug-xHideNavChat="true"] [data-testid="DMDrawer"],
+html[data-unplug-xHideNavChat="true"] [data-slot="xds-dock-window"]:has([data-slot="xds-dock-launcher"] [data-icon="icon-chat"]) {
   display: none !important;
 }
 
 /* The Post button sits outside <nav>, so it gets its own direct rule. */
 html[data-unplug-xHideNavPost="true"] [data-testid="SideNav_NewTweet_Button"],
+html[data-unplug-xHideNavPost="true"] #sidebar-compose-post,
 html[data-unplug-xHideNavPost="true"] a[href="/compose/post"] {
   display: none !important;
 }
@@ -108,6 +115,7 @@ html[data-unplug-xHideNavPost="true"] a[href="/compose/post"] {
    7. HIDE THE NOTIFICATION BADGE (the unread pip, not the nav item itself)
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHideNotifBadge="true"] [data-testid="pillLabel"],
+html[data-unplug-xHideNotifBadge="true"] [data-unplug-x-nav-notifs="true"] .bg-btn-brand,
 html[data-unplug-xHideNotifBadge="true"] [data-unplug-x-nav-notifs="true"] [aria-label*="unread" i] {
   display: none !important;
 }
@@ -121,6 +129,7 @@ html[data-unplug-xHideMetrics="true"] [data-testid="retweet"] span,
 html[data-unplug-xHideMetrics="true"] [data-testid="unretweet"] span,
 html[data-unplug-xHideMetrics="true"] [data-testid="reply"] span,
 html[data-unplug-xHideMetrics="true"] [data-testid="app-text-transition-container"],
+html[data-unplug-xHideMetrics="true"] [data-engagement-action] .x-engagement-pill > span:has(.x-animated-count-visual),
 html[data-unplug-xHideMetrics="true"] a[href$="/analytics"] {
   display: none !important;
 }
@@ -128,6 +137,14 @@ html[data-unplug-xHideMetrics="true"] a[href$="/analytics"] {
 /* ══════════════════════════════════════════════════════════════════════════
    9. HIDE REPLIES ON A POST PAGE
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-xHideReplies="true"] [data-unplug-x-reply="true"] {
+html[data-unplug-xHideReplies="true"] [data-testid="cellInnerDiv"][data-unplug-x-reply="true"] {
   display: none !important;
+}
+
+/* On the rebuilt X the replies keep their place and are left blank. They're
+   rows of a list that asks X for more until the screen is full, so with every
+   one of them gone it would load the whole conversation, however long. */
+html[data-unplug-xHideReplies="true"] li[data-unplug-x-reply="true"],
+html[data-unplug-xHideReplies="true"] li[data-unplug-x-reply="true"] * {
+  visibility: hidden !important;
 }

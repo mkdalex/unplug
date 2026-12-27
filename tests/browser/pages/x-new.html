@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<!--
+  Stands in for x.com as rebuilt in 2026. X moves people over country by
+  country, so for now Unplug has to manage on both; x.html is the older one.
+
+  Not one of the old test ids is left in it. X needs a login and turns automated
+  browsers away, so this is written from what others have worked out about it,
+  chiefly github.com/insin/control-panel-for-twitter, which keeps up with X's
+  changes. See stand-in.js.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>X, rebuilt (stand-in)</title>
+<style>
+  body { margin: 0; font: 14px/1.4 sans-serif; }
+  [data-app-frame] { display: flex; gap: 24px; }
+  [data-app-frame-nav] { width: 220px; }
+  nav > a, nav > button { display: block; height: 44px; }
+  main { width: 600px; }
+  main + aside { width: 350px; }
+  [role="tablist"] { display: flex; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  article { padding: 12px; border-bottom: 1px solid #ccc; }
+  article img { width: 200px; height: 120px; background: #cde; }
+  svg { width: 20px; height: 20px; }
+  [data-slot="xds-dock"] { position: fixed; right: 24px; bottom: 0; }
+</style>
+</head>
+<body>
+<div data-app-frame>
+  <div data-app-frame-nav>
+    <a href="/home" aria-label="X"><svg data-icon="icon-logo-x"><circle r="8"/></svg></a>
+    <nav>
+      <a data-hidden-by="xHideNavHome" href="/home" aria-current="page"><span><svg data-icon="icon-home-fill"><circle r="8"/></svg><span>Home</span></span></a>
+      <a data-hidden-by="xHideNavExplore" href="/explore"><span><svg data-icon="icon-search"><circle r="8"/></svg><span>Explore</span></span></a>
+      <a data-hidden-by="xHideNavNotifs" href="/notifications"><span><span><svg data-icon="icon-bell"><circle r="8"/></svg><span data-hidden-by="xHideNotifBadge" class="bg-btn-brand" aria-label="13 unread">13</span></span><span>Notifications</span></span></a>
+      <a data-hidden-by="xHideNavChat" id="nav-chat" href="/i/chat"><span><svg data-icon="icon-chat"><circle r="8"/></svg><span>Chat</span></span></a>
+      <a data-hidden-by="xHideNavGrok" href="/i/grok"><span><svg data-icon="icon-logo-grok"><circle r="8"/></svg><span>Grok</span></span></a>
+      <a data-hidden-by="xHideNavHistory" href="/i/history"><span><svg data-icon="icon-history"><circle r="8"/></svg><span>History</span></span></a>
+      <a data-hidden-by="xHideNavCreator" href="/i/jf/creators/studio"><span><svg data-icon="icon-studio"><circle r="8"/></svg><span>Creator Studio</span></span></a>
+      <a data-hidden-by="xHideNavPremium xHidePremiumNag" href="/i/premium_sign_up?referring_page=nav"><span><svg data-icon="icon-premium"><circle r="8"/></svg><span>Premium</span></span></a>
+      <a data-hidden-by="xHideNavCommunities" href="/me/communities"><span><svg data-icon="icon-communities"><circle r="8"/></svg><span>Communities</span></span></a>
+      <a data-hidden-by="xHideNavBookmarks" href="/i/bookmarks"><span><svg data-icon="icon-bookmark"><circle r="8"/></svg><span>Bookmarks</span></span></a>
+      <a href="/me/lists"><span><svg data-icon="icon-lists"><circle r="8"/></svg><span>Lists</span></span></a>
+      <a data-hidden-by="xHideNavProfile" href="/me"><span><svg data-icon="icon-person"><circle r="8"/></svg><span>Profile</span></span></a>
+      <button data-hidden-by="xHideNavMore" data-slot="xds-menu-trigger"><span><svg data-icon="icon-more-circle"><circle r="8"/></svg><span>More</span></span></button>
+    </nav>
+    <a data-hidden-by="xHideNavPost" id="sidebar-compose-post" data-slot="xds-button" href="/compose/post">Post</a>
+  </div>
+
+  <main><div>
+    <template data-at="^/home$">
+      <header data-page-header><section><div role="tablist">
+        <button role="tab" id="for-you" data-pinned-timeline="for-you" data-hidden-by="xHideForYouTab" aria-selected="true"><span>For you</span></button>
+        <button role="tab" id="following" data-pinned-timeline="following" aria-selected="false"><span>Following</span></button>
+        <button role="tab" id="my-list" aria-selected="false"><span>My list</span></button>
+      </div></section></header>
+      <div style="overflow-anchor: none"><ul>
+        <li data-index="0"><div data-navigation-stop data-href="/dan/status/300" tabindex="0"><article>
+          <a href="/dan">Dan</a> <a href="/dan/status/300"><time>30m</time></a>
+          <div>Premium coffee is trending. Who to follow for news about it?</div>
+          <a href="/dan/status/300/photo/1"><img alt="Coffee" data-restyled-by="xGrayImages"></a>
+          <div role="group">
+            <button data-engagement-action="reply" aria-label="3 replies"><span class="x-engagement-pill"><svg data-icon="icon-reply"><circle r="8"/></svg><span data-hidden-by="xHideMetrics"><span class="x-animated-count-visual">3</span></span></span></button>
+            <button data-engagement-action="retweet" aria-label="5 reposts"><span class="x-engagement-pill"><svg data-icon="icon-repost"><circle r="8"/></svg><span data-hidden-by="xHideMetrics"><span class="x-animated-count-visual">5</span></span></span></button>
+            <button data-engagement-action="like" aria-label="12 likes"><span class="x-engagement-pill"><span><svg data-icon="icon-heart-fill"><circle r="8"/></svg></span><span data-hidden-by="xHideMetrics"><span class="x-animated-count-visual">12</span></span></span></button>
+            <div><a data-hidden-by="xHideMetrics" class="x-engagement-button" href="/dan/status/300/analytics">900</a></div>
+            <button data-engagement-action="share" aria-label="Share post"><svg data-icon="icon-share"><circle r="8"/></svg></button>
+          </div>
+        </article></div></li>
+      </ul></div>
+    </template>
+
+    <!-- Somebody's profile has tabs too. -->
+    <template data-at="^/alice$">
+      <div role="tablist">
+        <a role="tab" id="posts" aria-selected="true" href="/alice"><span>Posts</span></a>
+        <a role="tab" id="replies" aria-selected="false" href="/alice/with_replies"><span>Replies</span></a>
+      </div>
+    </template>
+
+    <!-- An opened post that is itself a reply. -->
+    <template data-at="/status/200$">
+      <div style="overflow-anchor: none"><ul>
+        <li data-index="0"><div data-navigation-stop data-href="/alice/status/100" tabindex="0"><article><a href="/alice">Alice</a> <a href="/alice/status/100"><time>1h</time></a><div>The post it answers.</div></article></div></li>
+        <li data-index="1"><div data-navigation-stop tabindex="-1"><article>
+          <a href="/bob">Bob</a>
+          <div>The opened post. It quotes another: <div data-slot="embedded-tweet-frame"><a href="/carol/status/2001"><time>2d</time></a> a quoted post</div></div>
+          <a href="/bob/status/200/photo/1"><img alt="" data-restyled-by="xGrayImages"></a>
+          <a href="/bob/status/200"><time>3:45 PM</time></a>
+          <a data-hidden-by="xHideMetrics" href="/bob/status/200/analytics">8.1K Views</a>
+        </article></div></li>
+        <li data-index="2" data-hidden-by="xHideReplies"><div><form>Post your reply</form></div></li>
+        <li data-index="3" data-hidden-by="xHideReplies"><div><div data-navigation-stop data-href="/dan/status/301" tabindex="0"><article><a href="/dan">Dan</a> <a href="/dan/status/301"><time>30m</time></a><div>Reply one</div></article></div></div></li>
+        <li data-index="4" data-hidden-by="xHideReplies"><div><div data-navigation-stop data-href="/eve/status/400" tabindex="0"><article><a href="/eve">Eve</a> <a href="/eve/status/400"><time>20m</time></a><div>Quoting <a href="/bob/status/200">the post</a></div></article></div></div></li>
+      </ul></div>
+    </template>
+  </div></main>
+
+  <aside><div><div>
+    <div><form role="search"><input placeholder="Search" aria-label="Search query"></form></div>
+    <section data-hidden-by="xHidePremiumNag">
+      <h2>Subscribe to Premium</h2><p>Unlock new features.</p><a data-slot="xds-button" href="/i/premium_sign_up?referring_page=sidebar">Subscribe</a>
+    </section>
+    <section id="live"><h2>Live on X</h2><div data-fleetline-rows><a href="/i/broadcasts/1">Trending: somebody talking</a></div></section>
+    <section data-hidden-by="xHideTrending" id="todays-news">
+      <h2>Today's News</h2><a href="/i/trending/1">Netflix Premium price hike</a>
+    </section>
+    <section data-hidden-by="xHideTrending" id="happening">
+      <h2>What's happening</h2><div data-navigation-stop><span>Entertainment · Trending</span> <a href="/search?q=coffee">Coffee</a></div><a href="/explore">Show more</a>
+    </section>
+    <!-- Accounts with misleading names. -->
+    <section data-hidden-by="xHideWhoToFollow" id="who-to-follow">
+      <h2>Who to follow</h2>
+      <div data-who-to-follow>
+        <div data-href="/BBCWorld"><span class="x-avatar"></span><span>BBC News</span> <span>@BBCWorld</span></div>
+        <div data-href="/premium"><span class="x-avatar"></span><span>Premium</span> <span>@premium</span></div>
+      </div>
+      <a href="/i/connect_people">Show more</a>
+    </section>
+    <nav><a href="/tos">Terms of Service</a> <span>Premium pricing</span></nav>
+  </div></div></aside>
+</div>
+
+<div data-slot="xds-dock">
+  <div data-slot="xds-dock-window" data-hidden-by="xHideNavGrok"><button data-slot="xds-dock-launcher" aria-label="Open Grok"><svg data-icon="icon-logo-grok"><circle r="8"/></svg></button></div>
+  <div data-slot="xds-dock-window" data-hidden-by="xHideNavChat"><button data-slot="xds-dock-launcher" aria-label="Open chat"><svg data-icon="icon-chat"><circle r="8"/></svg></button></div>
+</div>
+
+<script>
+  // Which tabs got pressed, and whether pressing them still does anything.
+  window.pressed = [];
+  window.tabsWork = !location.search.includes("broken");
+  document.addEventListener("click", (e) => {
+    const tab = e.target.closest("[role=tab]");
+    if (!tab) return;
+    e.preventDefault();
+    window.pressed.push(tab.id);
+    // Pressing Following while you're on it opens its menu instead.
+    if (tab.getAttribute("aria-selected") === "true") document.body.dataset.menu = tab.id;
+    if (!window.tabsWork) return;
+    for (const other of document.querySelectorAll("[role=tab]")) other.setAttribute("aria-selected", String(other === tab));
+  });
+</script>
+<script src="/stand-in.js"></script>
+</body>
+</html>

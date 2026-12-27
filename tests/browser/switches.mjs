@@ -16,8 +16,9 @@ import { switchesOf } from "./driver.mjs";
 // Notes how the page looks with nothing on, and which switches it has an
 // example for.
 function remember() {
+  window.isThere = (el) => el.checkVisibility({ visibilityProperty: true });
   window.things = [...document.body.querySelectorAll("*")]
-    .filter((el) => el.checkVisibility() && !el.closest("[data-unplug-card]"))
+    .filter((el) => window.isThere(el) && !el.closest("[data-unplug-card]"))
     .map((el) => ({ el, filter: getComputedStyle(el).filter }));
   return window.things.flatMap(({ el }) => [el.dataset.hiddenBy, el.dataset.restyledBy].join(" ").split(" ")).filter(Boolean);
 }
@@ -36,7 +37,7 @@ function whatsWrong(key) {
   const restyles = `[data-restyled-by~="${key}"]`;
   const problems = [];
   for (const { el, filter } of window.things) {
-    if (!el.checkVisibility()) {
+    if (!window.isThere(el)) {
       if (!el.closest(hides)) problems.push(`${key} also hides ${describe(el)}`);
       continue;
     }

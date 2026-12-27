@@ -1,5 +1,8 @@
 /**
  * X, in a real browser. See driver.mjs.
+ *
+ * X is moving everybody to a rebuilt site, country by country. Until that's
+ * over, everything has to work on both.
  */
 
 import assert from "node:assert/strict";
@@ -12,61 +15,101 @@ before(async () => { unplug = await startBrowser(); });
 after(() => unplug.close());
 
 const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const isShown = (selector) => document.querySelector(selector).checkVisibility();
+const isShown = (selector) => document.querySelector(selector).checkVisibility({ visibilityProperty: true });
 
-test("each switch hides its own things and nothing else", () =>
-  checkSwitches(unplug, "x", "content/x.css", ["https://x.com/home", "https://x.com/bob/status/200", "https://x.com/alice"]));
+for (const [version, query] of [["the older X", "?"], ["the rebuilt X", "?new"]]) {
+  const at = (path) => "https://x.com" + path + query;
 
-test("you land on Following, in any language", async () => {
-  await unplug.reset("xForceFollowing");
+  test(version + ": each switch hides its own things and nothing else", () =>
+    checkSwitches(unplug, "x", "content/x.css", [at("/home"), at("/bob/status/200"), at("/alice")]));
+
+  test(version + ": you land on Following, in any language", async () => {
+    await unplug.reset("xForceFollowing");
+    const page = await unplug.open(at("/home"));
+    await page.until(() => document.getElementById("following").getAttribute("aria-selected") === "true");
+    assert.deepEqual(await page.run(() => window.pressed), ["following"]);
+
+    // X put you back on For you, now in Spanish.
+    await page.run(() => {
+      document.querySelector("#for-you span").textContent = "Para ti";
+      document.querySelector("#following span").textContent = "Siguiendo";
+      document.getElementById("for-you").click();
+      document.body.append(document.createElement("i"));
+    });
+    await page.until(() => document.getElementById("following").getAttribute("aria-selected") === "true");
+  });
+
+  test(version + ": the tabs on somebody's profile are left alone", async () => {
+    await unplug.reset("xForceFollowing", "xHideForYouTab");
+    const page = await unplug.open(at("/alice"));
+    await settled(300);
+    assert.deepEqual(await page.run(() => window.pressed), []);
+    assert.equal(await page.run(isShown, "#posts"), true);
+  });
+
+  test(version + ": a tab that has stopped working is pressed a few times, not for ever", async () => {
+    await unplug.reset("xForceFollowing");
+    const page = await unplug.open(at("/home") + "&broken");
+    // A busy page, which is what used to set off another press each time.
+    await page.run(() => void setInterval(() => document.body.append(document.createElement("i")), 50));
+    await page.until(() => window.pressed.length === 5);
+    await settled(1300);
+    assert.equal(await page.run(() => window.pressed.length), 5);
+  });
+
+  test(version + ": things are shown again once they turn into something else", async () => {
+    await unplug.reset("xHideReplies", "xHideWhoToFollow", "xHideNavChat");
+    const page = await unplug.open(at("/bob/status/200"));
+    await page.until(() => document.querySelectorAll("[data-unplug-x-reply]").length === 3);
+    await page.run(() => {
+      // X reuses its elements: the replies become the next page's posts, and a
+      // sidebar box or a menu row another one.
+      window.replies = [...document.querySelectorAll("[data-unplug-x-reply]")];
+      history.pushState({}, "", "/home");
+      const box = document.getElementById("who-to-follow");
+      for (const el of box.querySelectorAll("[aria-label]")) el.setAttribute("aria-label", "Live on X");
+      for (const el of box.querySelectorAll("h2")) el.innerHTML = "<span>Live on X</span>";
+      for (const el of box.querySelectorAll("[data-testid=UserCell], [data-who-to-follow]")) el.remove();
+      const row = document.getElementById("nav-chat");
+      row.removeAttribute("href");
+      [...row.querySelectorAll("span")].at(-1).textContent = "Lists";
+    });
+    await page.until(() => window.replies.every((el) => el.checkVisibility({ visibilityProperty: true })));
+    await page.until(isShown, "#who-to-follow");
+    await page.until(isShown, "#nav-chat");
+  });
+}
+
+test("the older X: a box goes without the one it shares a wrapper with", async () => {
+  await unplug.reset();
   const page = await unplug.open("https://x.com/home");
-  await page.until(() => document.getElementById("following").getAttribute("aria-selected") === "true");
-  assert.deepEqual(await page.run(() => window.pressed), ["following"]);
+  await page.run(() => document.getElementById("happening").append(document.querySelector("#who-to-follow aside")));
+  await unplug.set({ xHideWhoToFollow: true });
+  await page.until(() => !document.querySelector("#happening aside").checkVisibility());
+  await settled(200);
+  assert.equal(await page.run(isShown, "#happening section"), true);
+});
 
-  // X put you back on For you, now in Spanish.
+test("the rebuilt X: boxes are told apart in any language, and the column itself is never one", async () => {
+  await unplug.reset();
+  const page = await unplug.open("https://x.com/home?new");
   await page.run(() => {
-    document.querySelector("#for-you span").textContent = "Para ti";
-    document.querySelector("#following span").textContent = "Siguiendo";
-    document.getElementById("for-you").click();
-    document.body.append(document.createElement("i"));
+    for (const title of document.querySelectorAll("main + aside h2")) title.textContent = "Was es Neues gibt";
+    // The small print, and a link that isn't in any box.
+    document.querySelector("main + aside nav").insertAdjacentHTML("beforeend", " <span>News</span> <span>Premium</span>");
   });
-  await page.until(() => document.getElementById("following").getAttribute("aria-selected") === "true");
+  await unplug.set({ xHideTrending: true, xHideWhoToFollow: true, xHidePremiumNag: true });
+  await page.until(() => ["todays-news", "happening", "who-to-follow"].every((id) => !document.getElementById(id).checkVisibility()));
+  await page.until(() => !document.querySelector("main + aside a[href^='/i/premium_sign_up']").checkVisibility());
+  for (const shown of ["main + aside", "main + aside input", "main + aside nav", "#live"]) assert.equal(await page.run(isShown, shown), true, shown);
 });
 
-test("the tabs on somebody's profile are left alone", async () => {
-  await unplug.reset("xForceFollowing", "xHideForYouTab");
-  const page = await unplug.open("https://x.com/alice");
-  await settled(300);
-  assert.deepEqual(await page.run(() => window.pressed), []);
-  assert.equal(await page.run(isShown, "#posts"), true);
-});
-
-test("a tab that has stopped working is pressed a few times, not for ever", async () => {
-  await unplug.reset("xForceFollowing");
-  const page = await unplug.open("https://x.com/home?broken");
-  // A busy page, which is what used to set off another press each time.
-  await page.run(() => void setInterval(() => document.body.append(document.createElement("i")), 50));
-  await page.until(() => window.pressed.length === 5);
-  await settled(1300);
-  assert.equal(await page.run(() => window.pressed.length), 5);
-});
-
-test("things are shown again once they turn into something else", async () => {
-  await unplug.reset("xHideReplies", "xHideWhoToFollow", "xHideNavChat");
-  const page = await unplug.open("https://x.com/bob/status/200");
-  await page.until(() => document.querySelectorAll("[data-unplug-x-reply]").length === 3);
-  await page.run(() => {
-    // X reuses its elements: the replies become the next page's posts, and a
-    // sidebar box or a menu row another one.
-    window.replies = [...document.querySelectorAll("[data-unplug-x-reply]")];
-    history.pushState({}, "", "/home");
-    const box = document.querySelector("#who-to-follow aside");
-    box.setAttribute("aria-label", "Live on X");
-    box.querySelector("h2 span").textContent = "Live on X";
-    for (const cell of box.querySelectorAll("[data-testid=UserCell]")) cell.remove();
-    document.querySelector("#nav-chat span").textContent = "Lists";
-  });
-  await page.until(() => window.replies.every((el) => el.checkVisibility()));
-  await page.until(isShown, "#who-to-follow");
-  await page.until(isShown, "#nav-chat");
+test("the rebuilt X: hidden replies leave the page as long as it was, so X doesn't keep loading more", async () => {
+  await unplug.reset();
+  const page = await unplug.open("https://x.com/bob/status/200?new");
+  const height = () => document.querySelector("main ul").offsetHeight;
+  const before = await page.run(height);
+  await unplug.set({ xHideReplies: true });
+  await page.until(() => !document.querySelector("[data-index='4'] article").checkVisibility({ visibilityProperty: true }));
+  assert.equal(await page.run(height), before);
 });

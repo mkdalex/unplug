@@ -31,6 +31,7 @@ const PAGE_FOR = {
   "www.youtube.com": "youtube.html",
   "www.reddit.com": "reddit.html",
   "x.com": "x.html",
+  "x.com?new": "x-new.html", // the site X is moving everybody to
   "www.linkedin.com": "linkedin.html",
 };
 
@@ -130,7 +131,8 @@ class Page {
   #answer({ requestId, request, resourceType }) {
     const url = new URL(request.url);
     this.asked.push(request.url);
-    const file = resourceType === "Document" ? PAGE_FOR[url.hostname] : url.pathname === "/stand-in.js" && "stand-in.js";
+    const site = url.hostname + (url.searchParams.has("new") ? "?new" : "");
+    const file = resourceType === "Document" ? PAGE_FOR[site] : url.pathname === "/stand-in.js" && "stand-in.js";
     const type = resourceType === "Document" ? "text/html" : "text/javascript";
     this.send("Fetch.fulfillRequest", {
       requestId,

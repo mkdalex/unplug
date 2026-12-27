@@ -4,11 +4,12 @@
  * Settings sync and page observation come from lib/site-runtime.js; this
  * finds X's elements and marks them for content/x.css.
  *
- * X is React with hashed class names (css-1dbjc4n and friends), so every
- * selector here keys off data-testid attributes instead - those back X's own
- * test suite, which makes them the most durable handle available. They still
- * change from time to time; a toggle that stops working is usually a testid
- * that moved.
+ * There are two X's. The older one has hashed class names (css-1dbjc4n and
+ * friends), and data-testid attributes that say what things are. The one
+ * rebuilt in 2026, which X is moving everybody to country by country, has none
+ * of those test ids, and other attributes instead. Nothing here asks which one
+ * it's on: each thing is looked for the way either of them has it. A toggle
+ * that stops working is usually one of those attributes having changed.
  */
 
 (function () {
@@ -21,17 +22,18 @@
   // this actively switches to Following when For You is the live tab.
 
   // The home timeline's tabs: For you first, Following second, then any
-  // pinned lists. English labels are checked first; in any other language
-  // the positions are what's left to go on.
+  // pinned lists. The rebuilt X says which is which. On the older one English
+  // labels are checked first; in any other language the positions are what's
+  // left to go on.
   function homeTabs() {
-    const tabs = document.querySelectorAll('[data-testid="primaryColumn"] [role="tablist"] [role="tab"]');
+    const tabs = document.querySelectorAll(':is(main, [data-testid="primaryColumn"]) [role="tablist"] [role="tab"]');
     if (tabs.length < 2) return null;
     let forYou = null;
     let following = null;
     for (const tab of tabs) {
-      const label = (tab.textContent || "").trim().toLowerCase();
-      if (label === "for you") forYou = tab;
-      else if (label === "following") following = tab;
+      const name = tab.getAttribute("data-pinned-timeline") || (tab.textContent || "").trim().toLowerCase();
+      if (name === "for-you" || name === "for you") forYou = tab;
+      else if (name === "following") following = tab;
     }
     return { forYou: forYou || tabs[0], following: following || tabs[1] };
   }
@@ -48,51 +50,70 @@
     subject: () => location.pathname,
   });
 
-  // An empty set of elements per attribute, to fill in and hand to unplugMark.
-  const newMarks = (list) => new Map(list.map((m) => [m.attr, new Set()]));
-
-  /* ── Mark sidebar modules by heading text ─────────────────────────── */
+  /* ── Mark the boxes in the right sidebar ──────────────────────────── */
   //
-  // The right sidebar's modules (trends, who to follow, premium upsell)
-  // share the same generic markup, so identify each by its heading and
-  // mark the section it belongs to.
+  // Trends, who to follow and the premium upsell share the same generic
+  // markup. They're told apart by what only one of them holds, which works in
+  // any language, or by their title.
 
-  // Climbs one level to the module's wrapper, since X splits a module's
-  // marker and its content across sibling divs. Guarded so it can never
-  // grab the whole column and take the search box with it.
-  function safeModuleRoot(el, sidebar) {
-    const parent = el.parentElement;
-    if (!parent || parent === sidebar || !sidebar.contains(parent)) return el;
-    if (parent.querySelector('[data-testid="SearchBox_Search_Input"]')) return el;
-    return parent;
+  // The older X's column has a test id; the rebuilt one's is an <aside>.
+  const SIDEBAR = '[data-testid="sidebarColumn"], main + aside';
+  const BOX = 'aside, section, [role="complementary"]';
+
+  // The box `el` is in. The older X splits some boxes' marker and content
+  // across sibling divs, so the wrapper is taken if this box is all it's for:
+  // not when the search field, the page's small print or another box is in
+  // there too.
+  function wholeBox(el, sidebar) {
+    const closest = el.closest(BOX);
+    const box = closest && closest !== sidebar && sidebar.contains(closest) ? closest : el;
+    const wrapper = box.parentElement;
+    if (!wrapper || wrapper === sidebar || !sidebar.contains(wrapper)) return box;
+    const others = wrapper.querySelectorAll(BOX + ", input, nav, footer");
+    return Array.prototype.some.call(others, (other) => !box.contains(other)) ? box : wrapper;
   }
 
-  // Module titles. Matched whole (a multi-word title may run on, as in
+  // Titles are matched whole (a multi-word title may run on, as in
   // "Who to follow · See all"): substring matching used to let an account
   // called "... News" in Who to follow, or a trend that mentioned
   // "premium", mark the wrong module.
-  const MODULE_TEXT = [
-    { attr: "data-unplug-x-trending",      titles: ["trending", "trends for you", "what's happening", "today's news", "news"] },
-    { attr: "data-unplug-x-who-to-follow", titles: ["who to follow", "you might like", "suggested", "suggested for you", "people to follow", "relevant people"] },
-    { attr: "data-unplug-x-premium",       titles: ["subscribe to premium", "upgrade to premium", "get verified", "premium"] },
+  const MODULES = [
+    {
+      attr: "data-unplug-x-trending",
+      holds: '[data-testid="news_sidebar"], a[href^="/i/trending/"], a[href="/explore"]',
+      titles: ["trending", "trends for you", "what's happening", "today's news", "news"],
+    },
+    {
+      attr: "data-unplug-x-who-to-follow",
+      holds: "[data-who-to-follow]",
+      titles: ["who to follow", "you might like", "suggested", "suggested for you", "people to follow", "relevant people"],
+    },
+    {
+      attr: "data-unplug-x-premium",
+      holds: 'a[href^="/i/premium_sign_up"]',
+      titles: ["subscribe to premium", "upgrade to premium", "get verified", "premium"],
+    },
   ];
 
   function isTitle(text, title) {
     return text === title || (title.includes(" ") && text.startsWith(title + " "));
   }
 
-  // Text inside an account card, a post or a trend is content, not a title.
-  const NOT_A_TITLE = '[data-testid="UserCell"], article, [data-testid="trend"], [data-testid="tweet"]';
+  // Text inside an account card, a post or a trend is content, not a title,
+  // and neither is the small print at the bottom.
+  const NOT_A_TITLE = [
+    '[data-testid="UserCell"]', '[data-testid="trend"]', '[data-testid="tweet"]',
+    "article", "[data-href]", "[data-navigation-stop]", "nav", "footer",
+  ].join(", ");
 
   function markSidebarModules() {
-    const sidebar = document.querySelector('[data-testid="sidebarColumn"]');
+    const sidebar = document.querySelector(SIDEBAR);
     if (!sidebar) return;
-    const marks = newMarks(MODULE_TEXT);
+    const marks = unplugMarks(MODULES.map((m) => m.attr));
 
-    // The news/trends module identifies itself by testid - the most
-    // reliable handle available, so use it before falling back to text.
-    const news = sidebar.querySelector('[data-testid="news_sidebar"]');
-    if (news) marks.get("data-unplug-x-trending").add(safeModuleRoot(news, sidebar));
+    for (const mod of MODULES) {
+      for (const el of sidebar.querySelectorAll(mod.holds)) marks.add(mod.attr, wholeBox(el, sidebar));
+    }
 
     // Module titles live in anything from an <h2 role="heading"> to a bare
     // <span>, so check headings and leaf spans, plus the aria-label X puts
@@ -109,37 +130,34 @@
         .toLowerCase();
       if (!text || text.length > 60) continue;
 
-      for (const mod of MODULE_TEXT) {
-        if (!mod.titles.some((t) => isTitle(text, t))) continue;
-        marks.get(mod.attr).add(
-          el.localName === "aside" ? el : safeModuleRoot(el.closest("aside, section") || el, sidebar)
-        );
+      for (const mod of MODULES) {
+        if (mod.titles.some((t) => isTitle(text, t))) marks.add(mod.attr, wholeBox(el, sidebar));
       }
     }
-    marks.forEach((els, attr) => unplugMark(attr, els));
+    marks.done();
   }
 
   /* ── Mark nav items by destination ────────────────────────────────── */
 
-  // Matched on the visible label rather than data-testid: X's newer nav
-  // items (Grok, History, and Chat since it was renamed from Messages)
-  // don't have testids worth guessing at, but the label is right there
-  // and it's what the user is pointing at anyway.
+  // Matched on where it goes, or on the visible label: on the older X the
+  // newer items (Chat, More) have no address, but the label is right there and
+  // it's what the user is pointing at anyway.
   const NAV_MARKS = [
-    { attr: "data-unplug-x-nav-home",        labels: ["home"],        paths: ["/home"] },
-    { attr: "data-unplug-x-nav-explore",     labels: ["explore"],     paths: ["/explore"] },
-    { attr: "data-unplug-x-nav-notifs",      labels: ["notifications"], paths: ["/notifications"] },
-    { attr: "data-unplug-x-nav-chat",        labels: ["chat", "messages"], paths: ["/messages"] },
-    { attr: "data-unplug-x-nav-grok",        labels: ["grok"],        paths: ["/i/grok"] },
-    { attr: "data-unplug-x-nav-history",     labels: ["history"],     paths: ["/i/history"] },
-    { attr: "data-unplug-x-nav-creator",     labels: ["creator studio"], paths: ["/i/creator-studio", "/i/studio"] },
-    { attr: "data-unplug-x-nav-premium",     labels: ["premium"],     paths: ["/i/premium", "/i/premium_sign_up"] },
-    { attr: "data-unplug-x-nav-communities", labels: ["communities"], paths: ["/communities"] },
-    { attr: "data-unplug-x-nav-bookmarks",   labels: ["bookmarks"],   paths: ["/i/bookmarks", "/bookmarks"] },
-    { attr: "data-unplug-x-nav-profile",     labels: ["profile"],     paths: [] },
-    { attr: "data-unplug-x-nav-more",        labels: ["more"],        paths: [] },
-    { attr: "data-unplug-x-nav-post",        labels: ["post"],        paths: ["/compose/post", "/compose/tweet"] },
+    { attr: "data-unplug-x-nav-home",        labels: ["home"],             path: "/home" },
+    { attr: "data-unplug-x-nav-explore",     labels: ["explore"],          path: "/explore" },
+    { attr: "data-unplug-x-nav-notifs",      labels: ["notifications"],    path: "/notifications" },
+    { attr: "data-unplug-x-nav-chat",        labels: ["chat", "messages"], path: "/messages|/i/chat" },
+    { attr: "data-unplug-x-nav-grok",        labels: ["grok"],             path: "/i/grok" },
+    { attr: "data-unplug-x-nav-history",     labels: ["history"],          path: "/i/history" },
+    { attr: "data-unplug-x-nav-creator",     labels: ["creator studio"],   path: "/i/creator-studio|/i/studio|/i/jf/creators" },
+    { attr: "data-unplug-x-nav-premium",     labels: ["premium"],          path: "/i/premium|/i/premium_sign_up" },
+    { attr: "data-unplug-x-nav-communities", labels: ["communities"],      path: "(/\\w+)?/communities" },
+    { attr: "data-unplug-x-nav-bookmarks",   labels: ["bookmarks"],        path: "(/i)?/bookmarks" },
+    { attr: "data-unplug-x-nav-profile",     labels: ["profile"] },
+    { attr: "data-unplug-x-nav-more",        labels: ["more"] },
+    { attr: "data-unplug-x-nav-post",        labels: ["post"],             path: "/compose/post|/compose/tweet" },
   ];
+  for (const mark of NAV_MARKS) mark.path = mark.path && new RegExp("^(" + mark.path + ")(?:[/?#]|$)", "i");
 
   // "13Notifications" -> "notifications": the unread badge sits inside the
   // same element, so unplugLabel strips digits before comparing.
@@ -178,31 +196,28 @@
   }
 
   function markNavItems() {
-    const marks = newMarks(NAV_MARKS);
+    const marks = unplugMarks(NAV_MARKS.map((m) => m.attr));
 
     // The Post button lives outside <nav> (nav holds destinations, Post is
-    // a separate CTA beneath it) and has a clean testid, so mark it directly.
+    // a separate CTA beneath it) and is easy to tell, so mark it directly.
     for (const el of document.querySelectorAll(
-      '[data-testid="SideNav_NewTweet_Button"], a[href="/compose/post"], a[href="/compose/tweet"]'
+      '[data-testid="SideNav_NewTweet_Button"], #sidebar-compose-post, a[href="/compose/post"], a[href="/compose/tweet"]'
     )) {
-      marks.get("data-unplug-x-nav-post").add(el);
+      marks.add("data-unplug-x-nav-post", el);
     }
 
-    const nav = document.querySelector("nav");
+    const nav = Array.from(document.querySelectorAll("nav")).find((n) => n.querySelector('a[href="/home"]'));
     const candidates = nav ? nav.querySelectorAll('a[href], [role="button"], [role="link"], span, div[dir]') : [];
 
     for (const item of candidates) {
       const label = navLabel(item);
-      const href = (item.getAttribute("href") || "").toLowerCase();
-
+      const href = item.getAttribute("href");
       for (const mark of NAV_MARKS) {
-        const byLabel = label && mark.labels.includes(label);
-        const byPath = href && mark.paths.some((p) => href === p || href.startsWith(p + "/"));
-        if (!byLabel && !byPath) continue;
-        marks.get(mark.attr).add(navRowRoot(item, nav));
+        if (!mark.labels.includes(label) && !(href && mark.path && mark.path.test(href))) continue;
+        marks.add(mark.attr, navRowRoot(item, nav));
       }
     }
-    marks.forEach((els, attr) => unplugMark(attr, els));
+    marks.done();
   }
 
   /* ── Mark replies on a post page ──────────────────────────────────── */
@@ -238,7 +253,7 @@
     }
     if (!m) return;
 
-    const cells = document.querySelectorAll('[data-testid="cellInnerDiv"]');
+    const cells = document.querySelectorAll('[data-testid="cellInnerDiv"], main li[data-index]');
     let focal = -1;
     for (let i = 0; i < cells.length; i++) {
       if (linksToStatus(cells[i], m[1])) { focal = i; break; }
