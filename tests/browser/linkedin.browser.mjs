@@ -49,3 +49,12 @@ test("only your own profile card is hidden, and only on the feed page", async ()
   assert.equal(await page.run(() => document.getElementById("someone").checkVisibility()), true);
   assert.equal(await page.run(() => document.querySelectorAll("[data-unplug-li-profilecard]").length), 0);
 });
+
+test("an ad on somebody's profile goes with its card, and nothing else does", async () => {
+  await unplug.reset("linkedinHideAds");
+  const page = await unplug.open("https://www.linkedin.com/in/someone-else/");
+  await page.until(() => !document.querySelector("#profile-ad iframe").checkVisibility());
+  await settled(200);
+  const shown = await page.run(() => ["someone", "also-viewed", "profile-ad"].filter((id) => document.getElementById(id).checkVisibility()));
+  assert.deepEqual(shown, ["someone", "also-viewed"]);
+});

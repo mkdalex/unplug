@@ -513,22 +513,22 @@
     // Worked out in full first, then synced: the climb can land on a
     // different element than last time (a card renders in stages), and a
     // marker left on the old one would hide the wrong thing.
-    const want = new Map(MODULE_ATTRS.map((a) => [a, new Set()]));
+    const marks = unplugMarks(MODULE_ATTRS);
     for (const rail of rails) {
       for (const [el, text] of railTitles(rail)) {
         for (const mod of MODULE_TEXT) {
           if (!mod.re.test(text)) continue;
-          want.get(mod.attr).add(moduleRoot(el, rail, mod.never));
+          marks.add(mod.attr, moduleRoot(el, rail, mod.never));
         }
       }
 
       // Games gets found by its link rather than a heading, since the shelf
       // labels itself with the individual puzzle names.
       for (const link of rail.querySelectorAll('a[href*="/games"]')) {
-        want.get("data-unplug-li-games").add(moduleRoot(link, rail, YOURS));
+        marks.add("data-unplug-li-games", moduleRoot(link, rail, YOURS));
       }
     }
-    for (const [attr, els] of want) unplugMark(attr, els);
+    marks.done();
   }
 
   /* ── Mark the action bar (like / comment / repost / send) ─────────── */
@@ -639,24 +639,27 @@
   // The ad is an <iframe title="advertisement"> with
   // componentkey="MainFeedDesktopNav_feed_ad", plus two sibling <dialog>s for
   // its "Ad Options" menus. Hiding only the iframe leaves the card's border
-  // behind, so this climbs to the card - but the ad shares an outer wrapper
-  // with LinkedIn's About/Accessibility/Help footer, so the climb stops the
-  // moment a step would include a <footer>.
+  // behind, so this climbs to the card - for as long as the ad is all there
+  // is. Further up it shares a wrapper with whatever is next to it: LinkedIn's
+  // footer on the feed, "People also viewed" on somebody's profile.
+
+  // An ad's own label is a word or two, and has no link.
+  const isContent = (el) =>
+    !el.matches("dialog, script, style, template") &&
+    (el.matches("a[href]") || !!el.querySelector("a[href]") || textOf(el, 41).length > 40);
+
+  function adCard(ad) {
+    let node = ad;
+    for (let p = ad.parentElement; p && !/^(BODY|MAIN|ASIDE)$/.test(p.tagName); p = p.parentElement) {
+      if (Array.prototype.some.call(p.children, (el) => el !== node && isContent(el))) break;
+      node = p;
+    }
+    return node;
+  }
 
   function markAds() {
-    const ads = document.querySelectorAll(
-      'iframe[title="advertisement" i], [componentkey*="feed_ad"]'
-    );
-    for (const ad of ads) {
-      let node = ad;
-      for (let i = 0; i < 4; i++) {
-        const parent = node.parentElement;
-        if (!parent || parent === document.body) break;
-        if (parent.querySelector("footer, nav")) break;
-        node = parent;
-      }
-      flag(node, "data-unplug-li-ad", true);
-    }
+    const ads = document.querySelectorAll('iframe[title="advertisement" i], [componentkey*="feed_ad"]');
+    unplugMark("data-unplug-li-ad", new Set(Array.from(ads, adCard)));
   }
 
   /* ── Sorting again on a new page ──────────────────────────────────── */
