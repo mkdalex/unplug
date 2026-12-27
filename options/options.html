@@ -47,6 +47,7 @@
         <button class="btn primary" id="download" type="button">Download backup</button>
         <button class="btn" id="restore" type="button">Restore from a file…</button>
         <span class="status" id="backup-status" role="status"></span>
+        <button class="btn" id="undo-restore" type="button" hidden>Undo</button>
       </div>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </section>
@@ -66,6 +67,7 @@
       <div class="row">
         <button class="btn danger" id="reset-all" type="button">Reset everything</button>
         <span class="status" id="reset-status" role="status"></span>
+        <button class="btn" id="undo-reset" type="button" hidden>Undo</button>
       </div>
     </section>
 

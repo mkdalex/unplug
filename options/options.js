@@ -97,6 +97,37 @@
     });
   }
 
+  /* ── Undo ── */
+  //
+  // Restoring a file and starting over both replace things nobody has another
+  // copy of. What was there before is kept for as long as this page is open.
+
+  function undoably(button, status, change) {
+    return browser.storage.local.get(null).then((before) =>
+      change().then((result) => {
+        button.hidden = false;
+        button.onclick = () => {
+          button.hidden = true;
+          putBack(before).then(
+            () => setStatus(status, "Everything's back how it was.", "ok"),
+            () => setStatus(status, "Couldn't undo that.", "err")
+          );
+        };
+        return result;
+      })
+    );
+  }
+
+  // First what was there, then away with what wasn't: stopping halfway loses
+  // nothing.
+  function putBack(before) {
+    const area = browser.storage.local;
+    return area
+      .set(before)
+      .then(() => area.get(null))
+      .then((now) => area.remove(Object.keys(now).filter((k) => !(k in before))));
+  }
+
   /* ── Back up ── */
 
   const backupStatus = $("backup-status");
@@ -143,7 +174,7 @@
         } catch (e) {
           throw new Error("not-json");
         }
-        return unplugRestoreBackup(data, unplugSelectorValidator());
+        return undoably($("undo-restore"), backupStatus, () => unplugRestoreBackup(data, unplugSelectorValidator()));
       })
       .then((res) => {
         const parts = [];
@@ -221,9 +252,8 @@
       patch[site.disabledKey] = false;
       patch[site.savedKey] = null;
     }
-    browser.storage.local
-      .set(patch)
-      .then(() => browser.storage.local.remove(["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY, UNPLUG_MIXES_KEY]))
+    const gone = ["_customHides", "_seenCustomIds", "_zoneChoice", UNPLUG_PEEKS_KEY, UNPLUG_MIXES_KEY];
+    undoably($("undo-reset"), status, () => browser.storage.local.set(patch).then(() => browser.storage.local.remove(gone)))
       .then(() => setStatus(status, "Done — every site is back to Balanced.", "ok"))
       .catch(() => setStatus(status, "Couldn't reset.", "err"));
   });
