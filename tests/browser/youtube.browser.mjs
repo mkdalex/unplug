@@ -78,6 +78,19 @@ test("a tile that shows another video is looked at again", async () => {
   assert.equal(await page.run(() => document.querySelectorAll("[data-unplug-clickbait]").length), 1);
 });
 
+test("a dimmed video can be seen once the keyboard gets to it", async () => {
+  await unplug.reset("clickbaitFilter");
+  const page = await unplug.open(SEARCH);
+  await page.until(isDimmed, LOUD);
+  await page.run((css) => {
+    const links = [...document.querySelectorAll("a[href]")];
+    const first = document.querySelector(css).closest("ytd-video-renderer").querySelector("a[href]");
+    links[links.indexOf(first) - 1].focus();
+  }, LOUD);
+  await page.press("Tab");
+  await page.until((css) => getComputedStyle(document.querySelector(css).closest("[data-unplug-clickbait]")).opacity > 0.6, LOUD);
+});
+
 test("a harmless title isn't dimmed for who posted it", async () => {
   await unplug.reset("clickbaitFilter");
   // Nothing but clickbait from the channel that also has the harmless one.
