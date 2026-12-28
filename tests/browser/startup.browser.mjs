@@ -14,36 +14,45 @@ before(async () => {
 });
 after(() => unplug.close());
 
-const isOn = (key) => document.documentElement.getAttribute("data-unplug-" + key) === "true";
-const isOff = (key) => document.documentElement.getAttribute("data-unplug-" + key) === "false";
+// Everything a switch has been set to, from the very start of the page.
+function record(attribute) {
+  window.had = [];
+  const note = () => {
+    const value = document.documentElement && document.documentElement.getAttribute(attribute);
+    if (value && value !== window.had.at(-1)) window.had.push(value);
+  };
+  new MutationObserver(note).observe(document, { attributes: true, childList: true, subtree: true });
+  note();
+}
 
-// Each opens on the defaults, which hide things: that's fine, and saves the
-// feed from flashing up. Going somewhere or pressing a button can't be undone.
+// Opens a page and waits for the settings to be in. Until then it goes by the
+// defaults, which hide things: that's fine, and saves the feed from flashing up.
+// Going somewhere or pressing a button can't be undone.
+async function open(address, key) {
+  const page = await unplug.open(address);
+  await page.early(record, "data-unplug-" + key);
+  await page.goto(address);
+  await page.until(() => window.had.at(-1) === "false");
+  assert.deepEqual(await page.run(() => window.had), ["true", "false"]);
+  return page;
+}
 
 test("a Short stays open if you allow Shorts", async () => {
-  const page = await unplug.open("https://www.youtube.com/shorts/abc-DEF_123");
-  assert.equal(await page.run(isOn, "hideShorts"), true);
-  await page.until(isOff, "hideShorts");
+  const page = await open("https://www.youtube.com/shorts/abc-DEF_123", "hideShorts");
   assert.equal(await page.run(() => location.pathname), "/shorts/abc-DEF_123");
 });
 
 test("autoplay isn't touched if you allow it", async () => {
-  const page = await unplug.open("https://www.youtube.com/watch?v=search00001");
-  assert.equal(await page.run(isOn, "hideAutoplay"), true);
-  await page.until(isOff, "hideAutoplay");
+  const page = await open("https://www.youtube.com/watch?v=search00001", "hideAutoplay");
   assert.equal(await page.run(() => window.autoplayPresses), 0);
 });
 
 test("X stays on For you if you allow it", async () => {
-  const page = await unplug.open("https://x.com/home");
-  assert.equal(await page.run(isOn, "xForceFollowing"), true);
-  await page.until(isOff, "xForceFollowing");
+  const page = await open("https://x.com/home", "xForceFollowing");
   assert.deepEqual(await page.run(() => window.pressed), []);
 });
 
 test("LinkedIn's sort order isn't touched if you like it", async () => {
-  const page = await unplug.open("https://www.linkedin.com/feed/");
-  assert.equal(await page.run(isOn, "linkedinSortRecent"), true);
-  await page.until(isOff, "linkedinSortRecent");
+  const page = await open("https://www.linkedin.com/feed/", "linkedinSortRecent");
   assert.deepEqual(await page.run(() => window.pressed), []);
 });
