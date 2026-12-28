@@ -8,6 +8,7 @@ import { startBrowser } from "./driver.mjs";
 
 const SEARCH = "https://www.youtube.com/results?search_query=bread";
 const WATCH = "https://www.youtube.com/watch?v=search00001";
+const LINKEDIN = "https://www.linkedin.com/feed/foryou/";
 
 let unplug;
 before(async () => { unplug = await startBrowser(); });
@@ -27,6 +28,7 @@ function drawn() {
     toast: text(".toast"),
     boxes: all(".box").filter((box) => box.style.display !== "none").length,
     height: Math.max(0, ...all(".box").map((box) => box.offsetHeight)),
+    width: Math.max(0, ...all(".box").map((box) => box.offsetWidth)),
     rect: all(".toast button").map((b) => b.getBoundingClientRect()).map((r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }))[0],
   };
 }
@@ -112,6 +114,7 @@ const KNOWN = [
   ["https://x.com/home?new", "a box, by its title", "#who-to-follow h2", "xHideWhoToFollow", "Hide “Who to follow”?"],
   ["https://x.com/home?new", "one of two such boxes", "#happening h2", "xHideTrending", "Hide “Trending”?"],
   ["https://www.linkedin.com/feed/", "an ad, by a line in it", "[data-hidden-by~=linkedinHidePromoted] [data-testid=expandable-text-box]", "linkedinHidePromoted", "Hide “Promoted posts”?"],
+  [LINKEDIN, "your card, by the line under your name", "[data-hidden-by=linkedinHideProfileCard] a + p", "linkedinHideProfileCard", "Hide “Profile card”?"],
 ];
 
 for (const [address, what, spot, key, title] of KNOWN) {
@@ -159,18 +162,40 @@ test("so does pointing at something Reddit seals off", async () => {
   assert.deepEqual(page.errors, []);
 });
 
-test("pointing at one post isn't asking for the whole feed to go", async () => {
-  const page = await startFromPopup("https://www.linkedin.com/feed/", "linkedinHideFeed");
-  await page.click("#friend [data-testid=expandable-text-box]");
-  const whole = await page.run(() => document.querySelector("[data-testid=mainFeed]").getBoundingClientRect().height);
-  const sizes = [];
-  for (let i = 0; i < 12; i++) {
-    sizes.push(await page.inside(drawn));
+for (const address of ["https://www.linkedin.com/feed/", LINKEDIN, LINKEDIN + "?without=section"]) {
+  test("pointing at one post isn't asking for the whole feed to go: " + address, async () => {
+    const page = await startFromPopup(address, "linkedinHideFeed");
+    await page.click("[role=listitem]:has(#friend) [data-testid=expandable-text-box]");
+    const { height, width } = await page.run(() => ({
+      height: document.getElementById("friend").closest("[role=list]").getBoundingClientRect().height,
+      width: document.getElementById("column").getBoundingClientRect().width,
+    }));
+    const sizes = [];
+    for (let i = 0; i < 14; i++) {
+      sizes.push(await page.inside(drawn));
+      await page.press("ArrowUp");
+    }
+    const offered = sizes.filter((it) => it.title === "Hide “Home feed”?");
+    assert.ok(offered.length > 0, "the feed itself has a switch");
+    assert.ok(offered.every((it) => it.height > height - 1), "but a post in it doesn't");
+    assert.ok(sizes.some((it) => it.width > width + 100), "the page is wider than the feed");
+    assert.ok(offered.every((it) => it.width < width + 20), "and has no switch either");
+  });
+}
+
+test("the box in a feed has a switch of its own, and that one comes first", async () => {
+  const page = await startFromPopup(LINKEDIN, "linkedinHideFeed", "linkedinHideComposer");
+  await page.click("#draft-text-replaceable-component");
+  let bar = await page.inside(drawn);
+  for (let i = 0; i < 10 && !/switch/.test(bar.note); i++) {
     await page.press("ArrowUp");
+    bar = await page.inside(drawn);
   }
-  const offered = sizes.filter((it) => it.title === "Hide “Home feed”?");
-  assert.ok(offered.length > 0, "the feed itself has a switch");
-  assert.ok(offered.every((it) => it.height > whole - 1), "but a post in it doesn't");
+  assert.equal(bar.title, "Hide “Start a post”?");
+  await page.press("Enter");
+  await page.until(() => !document.querySelector("[data-hidden-by=linkedinHideComposer]").checkVisibility());
+  assert.deepEqual([await unplug.get("linkedinHideComposer"), await unplug.get("linkedinHideFeed")], [true, false]);
+  assert.equal(await page.run(() => document.getElementById("friend").checkVisibility()), true);
 });
 
 test("a link among those a switch covers can go by itself, or with the rest", async () => {
@@ -221,7 +246,7 @@ test("Esc leaves everything as it was", async () => {
   await page.click("#filter-button button");
   assert.equal(await page.run(() => window.clicks), 0, "the click that chose it didn't reach the site");
   await page.press("Escape");
-  assert.deepEqual(await page.inside(drawn), { title: "", note: "", toast: "", boxes: 0, height: 0 });
+  assert.deepEqual(await page.inside(drawn), { title: "", note: "", toast: "", boxes: 0, height: 0, width: 0 });
   await page.click("#filter-button button");
   assert.equal(await page.run(() => window.clicks), 1);
   assert.deepEqual(await rules(), []);
