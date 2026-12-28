@@ -121,6 +121,21 @@ test("every name on the plans fits, and nothing covers it", async () => {
   assert.deepEqual(wrong, {});
 });
 
+// A pointer that jumps from button to button never noticed that the feed came
+// up over the ones drawn inside it as soon as it was touched.
+test("every part can be reached with the mouse", async () => {
+  const missed = [];
+  for (const site of ["youtube", "reddit", "linkedin"]) {
+    for (const [, address] of PAGES.filter(([id]) => id === site)) {
+      const { popup } = await open(address);
+      const inside = await popup.run(() => [...document.querySelectorAll("#plan button.part.within")].map((b) => b.dataset.key));
+      for (const key of inside) if (!(await popup.reach(`#plan button.within[data-key="${key}"]`))) missed.push(key);
+      await popup.close();
+    }
+  }
+  assert.deepEqual(missed, []);
+});
+
 test("no explanation is cut off", async () => {
   const wrong = await everyPlan((explain) => {
     const say = document.getElementById("say");

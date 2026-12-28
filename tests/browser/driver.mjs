@@ -239,6 +239,22 @@ class Page {
     await this.#mouse("mouseMoved", typeof at === "string" ? await this.spot(at) : at);
   }
 
+  // Goes there as a hand would, over whatever is in between. Says whether the
+  // pointer is on it at the end: something can have come up on the way.
+  async reach(selector) {
+    const to = await this.run((css) => {
+      const r = document.querySelector(css).getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, selector);
+    const from = this.pointer || { x: 1, y: 1 };
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 12) || 1;
+    for (let i = 1; i <= steps; i++) {
+      await this.#mouse("mouseMoved", { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps });
+    }
+    this.pointer = to;
+    return this.run((css) => document.querySelector(css).matches(":hover"), selector);
+  }
+
   async click(at) {
     const where = typeof at === "string" ? await this.spot(at) : at;
     await this.#mouse("mouseMoved", where);

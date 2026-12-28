@@ -94,7 +94,9 @@ body {
 .part.fixed { background: var(--fixed); color: var(--soft); font-weight: 500; }
 .part.screen { background: var(--screen); color: #cfcfc8; }
 .part.holds { align-items: flex-start; justify-content: flex-start; padding: 5px 7px; text-align: left; }
-.part.within { box-shadow: 0 0 0 2px var(--paper); }
+/* In front of the part around it, also when that one lights up or fades: both
+   would lift it over everything without a place of its own. */
+.part.within { z-index: 1; box-shadow: 0 0 0 2px var(--paper); }
 .screen ~ .part.within { box-shadow: none; }
 
 /* Not on the page at the moment. */
