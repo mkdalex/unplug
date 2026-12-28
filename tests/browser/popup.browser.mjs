@@ -19,6 +19,7 @@ const PAGES = [
   ["x", "https://x.com/home?new"],
   ["x", "https://x.com/bob/status/200?new"],
   ["linkedin", "https://www.linkedin.com/feed/"],
+  ["linkedin", "https://www.linkedin.com/feed/foryou/"],
 ];
 
 let unplug;
@@ -26,6 +27,7 @@ before(async () => { unplug = await startBrowser(); });
 beforeEach(() => unplug.reset());
 after(() => unplug.close());
 
+const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const said = (popup, id) => popup.run((i) => document.getElementById(i).textContent, id);
 const part = (key) => `button.part[data-key="${key}"]`;
 const chip = (key) => `.chip[data-key="${key}"] button`;
@@ -73,7 +75,7 @@ const explained = () => {
       whole: el.classList.contains("holds"),
       pale: el.classList.contains("pale"),
       text: say.textContent,
-      count: /none here now/.test(say.textContent) ? 0 : Number(n || 1),
+      count: /none found here/.test(say.textContent) ? 0 : Number(n || 1),
       cut: say.scrollHeight > say.clientHeight + 1,
     };
   });
@@ -154,7 +156,7 @@ test("no explanation is cut off", async () => {
 });
 
 // Runs fn on each plan of each site, opened where little of what's on it is
-// around: "none here now" makes the longest explanations.
+// around: "none found here" makes the longest explanations.
 async function everyPlan(fn, ...args) {
   const wrong = {};
   for (const address of ["https://www.youtube.com/@bakery", "https://www.reddit.com/r/bread/", "https://x.com/messages", "https://www.linkedin.com/jobs/"]) {
@@ -224,6 +226,9 @@ test("says so when something that's always there can't be found", async () => {
   await page.run((age) => new Promise((done) => setTimeout(done, age - performance.now())), 5000);
   await popup.until(() => document.getElementById("say").textContent.startsWith("Not found"));
   assert.equal(await said(popup, "say"), "Not found: For you. If you can see it on the page, X has changed. Report it");
+  await popup.point(part("xHideForYouTab"));
+  assert.equal(await said(popup, "say"), "For you, not found. If you can see it on the page, X has changed.");
+  await popup.point("#ask");
 
   await page.run(drop, "nav a");
   await popup.until(() => /^Not found: For you and \d more\. If you can see them on/.test(document.getElementById("say").textContent));
@@ -237,6 +242,31 @@ test("says so when something that's always there can't be found", async () => {
   assert.match(url.searchParams.get("title"), /^X, Home: .*For you.* not found$/);
   assert.match(url.searchParams.get("body"), /xHideForYouTab/);
   assert.deepEqual(popup.errors, []);
+});
+
+test("goes along when the page does, but not from a plan you picked", async () => {
+  const { page, popup } = await open("https://www.youtube.com/");
+  const shown = () => document.querySelector('#pages [aria-pressed="true"]').textContent;
+  assert.equal(await popup.run(shown), "Home");
+  await page.run((address) => window.go(address), WATCH);
+  await popup.until(() => document.querySelector('#pages [aria-pressed="true"]').textContent === "Watching");
+  assert.equal(await said(popup, "ask"), "This page wants your");
+
+  await popup.run(() => [...document.querySelectorAll("#pages button")].find((b) => b.textContent === "Search").click());
+  await page.run(() => window.go("/"));
+  await popup.until(() => document.getElementById("ask").textContent.startsWith("YouTube"));
+  await settled(1300);
+  assert.equal(await popup.run(shown), "Search");
+  assert.deepEqual([...page.errors, ...popup.errors], []);
+  await popup.close();
+
+  // LinkedIn does this a moment after it has opened.
+  const linkedin = await open("https://www.linkedin.com/feed/");
+  await linkedin.page.run(() => window.go("/feed/foryou/"));
+  await settled(1300);
+  assert.equal(await said(linkedin.popup, "ask"), "This page wants your");
+  assert.ok(!(await looks(linkedin.popup, part("linkedinHideFeed"))).includes("pale"));
+  assert.deepEqual(linkedin.popup.errors, []);
 });
 
 test("dragging across parts does the same to all of them", async () => {

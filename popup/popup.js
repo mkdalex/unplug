@@ -116,6 +116,7 @@
             port = browser.tabs.connect(tab.id, { name: "unplug:popup" });
             port.onMessage.addListener((msg) => {
               live = msg;
+              follow(msg.path);
               paint();
               resolve();
             });
@@ -129,6 +130,19 @@
           })
       )
       .catch((e) => console.error("Unplug couldn't count what's on the page.", e));
+  }
+
+  // The page can go somewhere else while the popup is open: LinkedIn sends you
+  // on from /feed/, and YouTube starts the next video. The plan goes along, but
+  // not if you've picked another one yourself.
+  function follow(path) {
+    if (path === tab.path) return;
+    const was = here() && unplugPlanAt(site, tab.path).page === page;
+    tab.path = path;
+    const now = unplugPlanAt(site, path).page;
+    if (!was || now === page) return;
+    page = now;
+    draw();
   }
 
   // Everything that can be pointed at: what to say about it, what to show.
@@ -235,13 +249,16 @@
     if (e.detail && sweep && sweep.far) e.stopPropagation();
   }, true);
 
-  // What one switch does. The page's count goes first: if it says there are
-  // none here, pointing at it won't show anything.
+  // What one switch does. The page's count goes first: if it found none here,
+  // pointing at it won't show anything.
   // A feed can be made of a few pieces, but nobody would call that "3 here".
   function explain(key, isWhole) {
     const setting = site.settings.find((s) => s.key === key);
+    if (lost().some((p) => p.key === key)) {
+      return [setting.short + ", not found.", `If you can see it on the page, ${site.label} has changed.`];
+    }
     const n = countOf([key]);
-    const name = setting.short + (n === 0 ? ", none here now." : n > 1 && !isWhole ? ", " + n + " here." : ".");
+    const name = setting.short + (n === 0 ? ", none found here." : n > 1 && !isWhole ? ", " + n + " here." : ".");
     if (settings[key] && peekLeft(key)) {
       return [name, "Showing for " + Math.ceil(peekLeft(key) / 60000) + " more min, then hidden again."];
     }
