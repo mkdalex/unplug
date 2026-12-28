@@ -73,9 +73,9 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Voting** | Removes upvote/downvote buttons and counts, on posts and comments |
 | **Awards** | Hides award buttons |
 | **Share Button** | Removes the share button on posts and comments |
-| **Related Posts** | Hides "More posts like this" sections |
+| **Related Posts** | Hides "More posts like this" sections, and the suggested videos laid over a video that has ended |
 | **Join Buttons** | Removes join/leave community buttons |
-| **Login / Signup Nags** | Hides login walls, signup prompts, and "Get the app" banners |
+| **Login / Signup Nags** | Hides signup prompts, "Get the app" banners, Google's sign-in box and the wall that covers the page if you aren't logged in, and lets the page scroll again. Reddit's question whether you're old enough for a community stays |
 | **Grayscale Images** | Strips color from post images |
 
 ### X / Twitter

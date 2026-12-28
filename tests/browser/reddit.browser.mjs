@@ -178,6 +178,30 @@ test("with the home feed hidden, there's nothing to open until you ask to see it
   await page.until(isOpen, "following");
 });
 
+test("without the wall for people who aren't logged in, the page scrolls again", async () => {
+  await unplug.reset();
+  const page = await unplug.open(COMMUNITY);
+  await page.run(() => {
+    document.body.style.height = "5000px";
+    document.body.classList.add("rpl-scroll-lock");
+  });
+  const scrolls = async () => {
+    await page.run(() => scrollTo(0, 0));
+    await page.press("ArrowDown");
+    await settled(400);
+    return (await page.run(() => scrollY)) > 0;
+  };
+  assert.equal(await scrolls(), false);
+  await unplug.set({ redditHideLoginNag: true });
+  await page.until(() => !document.getElementById("desktop-dynamic-upsell-dialog").shadowRoot.querySelector(".dialog").checkVisibility());
+  assert.equal(await scrolls(), true);
+  assert.equal(await page.run(() => getComputedStyle(document.body).paddingRight), "0px");
+
+  // Behind any other dialog of Reddit's it stays where it is.
+  await page.run(() => document.getElementById("desktop-dynamic-upsell-dialog").remove());
+  assert.equal(await scrolls(), false);
+});
+
 test("a box is shown again once it turns into something else", async () => {
   await unplug.reset("redditHideRelated");
   const page = await unplug.open(POST);

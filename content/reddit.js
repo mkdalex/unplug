@@ -270,11 +270,12 @@
     // A "Log in" button with a "Sign up" / "Get the app" button beside it is
     // a signup banner. Checked from the buttons outwards, two levels at most,
     // instead of querying under every div on the page. The top bar's own
-    // "Log in" is left alone - you may want to.
+    // "Log in" is left alone - you may want to. So is the question whether
+    // you're old enough (see content/reddit.css), which can have both.
     for (const btn of document.querySelectorAll("button, a")) {
       const t = norm(btn);
       if (t !== "log in" && t !== "sign in") continue;
-      if (btn.closest("header") || inUgc(btn)) continue;
+      if (btn.closest("header, configured-xpromo-modal, [id^='configured-xpromo']") || inUgc(btn)) continue;
       let box = btn.parentElement;
       for (let i = 0; i < 2 && box && box !== document.body; i++, box = box.parentElement) {
         const signup = Array.from(box.querySelectorAll("button, a")).some((b) => {

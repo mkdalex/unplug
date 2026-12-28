@@ -49,6 +49,8 @@ html[data-unplug-redditHidePopular="true"] left-nav-top-section::part(unplug-pop
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideAds="true"] [data-unplug-reddit-promoted="true"],
 html[data-unplug-redditHideAds="true"] shreddit-ad-post,
+/* Above the comments, among them, and in the right sidebar */
+html[data-unplug-redditHideAds="true"] :is(shreddit-comments-page-ad, shreddit-comment-tree-ad, shreddit-sidebar-ad),
 html[data-unplug-redditHideAds="true"] shreddit-post[is-promoted],
 html[data-unplug-redditHideAds="true"] shreddit-post[post-type="promoted"],
 html[data-unplug-redditHideAds="true"] .promotedlink {
@@ -184,6 +186,8 @@ html[data-unplug-redditHideReplies="true"] shreddit-comment[depth]:not([depth="0
 html[data-unplug-redditHideRelated="true"] [data-unplug-reddit-related="true"],
 html[data-unplug-redditHideRelated="true"] [data-testid="related-posts"],
 html[data-unplug-redditHideRelated="true"] [id*="related-posts"],
+/* "Suggested videos", over a video that has ended */
+html[data-unplug-redditHideRelated="true"] [slot="recommendation-overlay"],
 html[data-unplug-redditHideRelated="true"] shreddit-related-posts {
   display: none !important;
 }
@@ -198,13 +202,27 @@ html[data-unplug-redditHideJoinBtns="true"] shreddit-join-button {
 
 /* ══════════════════════════════════════════════════════════════════════════
    18. HIDE LOGIN / SIGNUP PROMPTS
+   Not everything with "xpromo" in its name, which this used to go by: the
+   question whether you're old enough for a community is a "configured-xpromo"
+   too. Without it the page stays blurred, and nothing says why.
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideLoginNag="true"] [data-unplug-reddit-login-nag="true"],
 html[data-unplug-redditHideLoginNag="true"] [id*="login-wall"],
 html[data-unplug-redditHideLoginNag="true"] [class*="login-wall"],
 html[data-unplug-redditHideLoginNag="true"] [class*="XPromo"],
-html[data-unplug-redditHideLoginNag="true"] [id*="xpromo"],
+html[data-unplug-redditHideLoginNag="true"] [id^="xpromo-"],
 html[data-unplug-redditHideLoginNag="true"] [data-testid="xpromo"],
-html[data-unplug-redditHideLoginNag="true"] shreddit-app-promo {
+html[data-unplug-redditHideLoginNag="true"] shreddit-app-promo,
+/* "Join the most real place on the internet": covers the page after half a
+   minute, and can't be closed */
+html[data-unplug-redditHideLoginNag="true"] :is(desktop-dynamic-upsell-modal, #desktop-dynamic-upsell, #desktop-dynamic-upsell-dialog),
+/* "Sign in to Reddit with Google" */
+html[data-unplug-redditHideLoginNag="true"] #credential_picker_container {
   display: none !important;
+}
+
+/* It also stops the page from scrolling. */
+[data-unplug-redditHideLoginNag="true"] body.rpl-scroll-lock:has(desktop-dynamic-upsell-modal, #desktop-dynamic-upsell, #desktop-dynamic-upsell-dialog) {
+  overflow-y: auto !important;
+  padding-right: 0 !important;
 }
