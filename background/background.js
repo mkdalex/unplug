@@ -1,10 +1,10 @@
 /**
  * Unplug - Background Script
  *
- * Does the two things only a background script can: opens the welcome page
- * after a first install, and turns the toolbar icon gray in tabs where Unplug
- * is paused. It remembers nothing, so the browser is free to stop it between
- * events.
+ * Does what only a background script can: opens the welcome page after a first
+ * install, tidies up after an update, and turns the toolbar icon gray in tabs
+ * where Unplug is paused. It remembers nothing, so the browser is free to stop
+ * it between events.
  *
  * Chrome runs this file as a service worker, Firefox as a background page.
  * manifest.json names it both ways, and each browser ignores the other's key.
@@ -24,6 +24,9 @@ api.runtime.onInstalled.addListener((details) => {
   // aren't Unplug's to keep. The others remembered where you were in the popup.
   if (details.reason === "update") {
     api.storage.local.remove(["_channelScores", "_zoneChoice", "_seenCustomIds", "_activeTab"]).catch(() => {});
+    // Up to 1.6 the popup was a list of buttons. It explains itself, once.
+    const [major, minor] = details.previousVersion.split(".").map(Number);
+    if (major === 1 && minor < 7) api.storage.local.set({ _newLook: true }).catch(() => {});
   }
 });
 

@@ -22,7 +22,7 @@ function setup() {
     },
     tabs: { create: record("tab") },
     action: { setIcon: record("icon"), setTitle: record("title") },
-    storage: { local: { remove: record("remove") } },
+    storage: { local: { remove: record("remove"), set: record("set") } },
   };
   loadScripts([manifest.background.service_worker], { browser });
   return { calls, listeners };
@@ -52,7 +52,7 @@ test("Chrome and Firefox run the same background script", () => {
 
 test("the welcome page opens after installing, not after updating", () => {
   const { calls, listeners } = setup();
-  listeners.installed({ reason: "update" });
+  listeners.installed({ reason: "update", previousVersion: "1.4.0" });
   listeners.installed({ reason: "browser_update" });
   assert.deepEqual(calls.filter(([name]) => name === "tab"), []);
   listeners.installed({ reason: "install" });
@@ -61,8 +61,17 @@ test("the welcome page opens after installing, not after updating", () => {
 
 test("an update forgets what older versions kept for nothing", () => {
   const { calls, listeners } = setup();
-  listeners.installed({ reason: "update" });
+  listeners.installed({ reason: "update", previousVersion: "1.7.0" });
   assert.deepEqual(plain(calls), [["remove", ["_channelScores", "_zoneChoice", "_seenCustomIds", "_activeTab"]]]);
+});
+
+test("the popup explains its new look to people who knew the old one", () => {
+  const isTold = (previousVersion) => {
+    const { calls, listeners } = setup();
+    listeners.installed({ reason: "update", previousVersion });
+    return calls.some(([name, arg]) => name === "set" && arg._newLook === true);
+  };
+  assert.deepEqual(["1.4.0", "1.6.0", "1.7.0", "1.10.0", "2.0.0"].map(isTold), [true, true, false, false, false]);
 });
 
 test("the toolbar icon is gray only in the tab that's paused", () => {

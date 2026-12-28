@@ -395,6 +395,20 @@ test("says so when it may only run when its button is pressed", async () => {
   }
 });
 
+test("explains its new look, until you've seen it", async () => {
+  await unplug.set({ _newLook: true });
+  const page = await unplug.open(SEARCH);
+  const popup = await unplug.popup(page);
+  assert.match(await said(popup, "notice"), /new look/);
+  await popup.click(part("hideShorts")); // it's no obstacle
+  await popup.click("#notice button");
+  assert.deepEqual(await popup.run(() => ["notice", "wants"].map((id) => document.getElementById(id).checkVisibility())), [false, true]);
+  await popup.close();
+  const again = await unplug.popup(page);
+  assert.equal(await again.run(() => document.getElementById("notice").checkVisibility()), false);
+  assert.equal(await unplug.get("hideShorts"), true);
+});
+
 test("says so when the settings can't be read", async () => {
   const { popup } = await open(SEARCH);
   await popup.run(() => {

@@ -39,6 +39,7 @@
   let peeks = {}; // setting key -> when its peek ends
   let mix = null; // your own settings for the site, set aside while a level is on
   let rules = []; // things you picked
+  let newLook = false; // you knew the popup before 1.7 (background.js)
 
   const here = () => tab.site === site;
   // The plan is of the very page in the tab, not just of one like it.
@@ -649,6 +650,13 @@
       fix = button("", "Reload tab", reloadTab);
     } else if (here() && tab.otherCopy) {
       text = "Another copy of Unplug is running in this tab, and the two overwrite each other. So what you change here may seem to do nothing. Turn one of them off on your browser's extensions page.";
+    } else if (here() && newLook) {
+      text = "Unplug has a new look: this is a map of the page you're on. Click a part to hide it, and its outline to bring it back. Your settings are the same.";
+      fix = button("", "Got it", () => {
+        newLook = false;
+        browser.storage.local.remove("_newLook").catch(() => {});
+        paintNotice();
+      });
     }
     $("ask").hidden = $("wants").hidden = !!text;
     if (!text) $("notice").hidden = true;
@@ -718,13 +726,14 @@
   // by the time it's in.
   function load() {
     const wanted = site;
-    return Promise.all([unplugLoadSite(wanted), browser.storage.local.get({ [UNPLUG_MIXES_KEY]: {}, _customHides: {} })]).then(([data, more]) => {
+    return Promise.all([unplugLoadSite(wanted), browser.storage.local.get({ [UNPLUG_MIXES_KEY]: {}, _customHides: {}, _newLook: false })]).then(([data, more]) => {
       if (wanted !== site) return false;
       settings = data.values;
       pauseValue = data.pause;
       peeks = data.peeks;
       mix = unplugCleanMix(site, more[UNPLUG_MIXES_KEY]);
       rules = unplugSanitizeRules(unplugIsPlainObject(more._customHides) ? more._customHides[site.id] : []);
+      newLook = more._newLook;
       return true;
     });
   }
