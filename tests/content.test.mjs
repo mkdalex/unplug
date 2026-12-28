@@ -439,12 +439,29 @@ test("when YouTube's server sends a Short back, its app is asked for it", () => 
   assert.deepEqual([later.sentTo.length, later.askedApp.length], [1, 0]);
 });
 
+test("a Short waits for your settings, even if YouTube is ready before they're in", () => {
+  const hasRefused = () => new Map([["unplug-refused", String(Date.now())]]);
+  for (const browser of [new Map(), hasRefused()]) {
+    const allowed = youtube("/shorts/abc123", ["hideShorts"], "", new Map(), browser);
+    allowed.appIsReady(); // so far these are only the defaults
+    allowed.on.length = 0;
+    allowed.open();
+    assert.deepEqual([allowed.sentTo, allowed.askedApp], [[], []]);
+  }
+  const page = youtube("/shorts/abc123", ["hideShorts"], "", new Map(), hasRefused());
+  page.appIsReady();
+  page.open();
+  assert.deepEqual([page.sentTo.length, page.askedApp.length], [0, 1]);
+});
+
 test("a channel's videos aren't something to ask the app for", () => {
   const page = youtube("/@MrBeast/shorts", ["hideShorts"], "", new Map(), new Map([["unplug-refused", String(Date.now())]]));
+  page.open();
   page.appIsReady();
   assert.deepEqual([page.sentTo, page.askedApp], [["https://www.youtube.com/@MrBeast/videos"], []]);
 
   const sentBack = youtube("/@MrBeast/shorts", ["hideShorts"], "https://www.youtube.com/@MrBeast/videos");
+  sentBack.open();
   sentBack.appIsReady();
   assert.deepEqual([sentBack.sentTo, sentBack.askedApp], [[], []]);
 });

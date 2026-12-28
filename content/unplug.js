@@ -68,6 +68,7 @@
   const REFUSED = "unplug-refused";
   const DAY = 24 * 60 * 60 * 1000;
   let isAppReady = false;
+  let areSettingsIn = false; // it can say so before it's known if you allow Shorts
   const openedByApp = new Set(); // the pages of the Shorts it did that with
 
   document.addEventListener("yt-navigate-finish", () => {
@@ -122,7 +123,7 @@
 
   function redirectShortsUrl() {
     const path = location.pathname;
-    const instead = unplugIsOn("hideShorts") ? withoutShorts(path) : null;
+    const instead = areSettingsIn && unplugIsOn("hideShorts") ? withoutShorts(path) : null;
     if (!instead) {
       shortsPath = "";
       return;
@@ -500,6 +501,7 @@
     site: unplugSiteById("youtube"),
     cards: [homeCard],
     onApply(changed) {
+      areSettingsIn = true;
       redirectShortsUrl();
       disableAutoplay();
       // Re-scan from scratch when the filter or its sensitivity changes.
