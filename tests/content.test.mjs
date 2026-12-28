@@ -235,9 +235,10 @@ test("every mark a setting's CSS relies on is made by a pass that runs for it", 
   }
 });
 
-// The YouTube script on a page at `path`, opened from `from`: where it sent the
-// page, and its timers, which only run when told to.
-function youtube(path, on = ["hideShorts"], from = "") {
+// The YouTube script on a page at `path`, opened from `from` in `tab`, which
+// is what sessionStorage holds: where it sent the page, and its timers, which
+// only run when told to.
+function youtube(path, on = ["hideShorts"], from = "", tab = new Map()) {
   const sentTo = [];
   const timers = new Map();
   let config = null;
@@ -248,6 +249,7 @@ function youtube(path, on = ["hideShorts"], from = "") {
     document: { documentElement: new FakeElement(), querySelectorAll: () => [], querySelector: () => null, referrer: from },
     ResizeObserver: class { observe() {} unobserve() {} },
     MutationObserver: class { observe() {} disconnect() {} },
+    sessionStorage: { getItem: (k) => tab.get(k) ?? null, setItem: (k, v) => tab.set(k, v), removeItem: (k) => tab.delete(k) },
     setTimeout: (fn, ms) => (timers.set(nextTimer, { fn, ms }), nextTimer++),
     clearTimeout: (id) => timers.delete(id),
     unplugIsOn: (key) => on.includes(key),
@@ -311,13 +313,37 @@ test("a Short that YouTube sends back is left alone, but only that one", () => {
     page.open();
     return page.sentTo.length > 0;
   };
-  for (const from of ["/shorts/abc123", "/watch?v=abc123", "/watch?v=abc123&themeRefresh=1"]) {
+  for (const from of ["/watch?v=abc123", "/watch?v=abc123&themeRefresh=1"]) {
     assert.equal(isSentAway("/shorts/abc123", from), false, from);
   }
   for (const from of ["/shorts/other45", "/watch?v=other45", "/results?search_query=cats", "/"]) {
     assert.equal(isSentAway("/shorts/abc123", from), true, from);
   }
   assert.equal(isSentAway("/shorts/", "/results?search_query=cats"), true, "every address starts with a slash");
+});
+
+test("so it is in Firefox, which doesn't say where a page was opened from", () => {
+  const tab = new Map();
+  const open = (path) => {
+    const page = youtube(path, ["hideShorts"], "", tab);
+    page.open();
+    return page;
+  };
+  open("/shorts/abc123");
+  const next = open("/watch"); // which then changes its address
+  next.location.pathname = "/shorts/abc123";
+  next.scan();
+  assert.deepEqual(next.sentTo, []);
+  next.location.pathname = "/shorts/other45";
+  next.scan();
+  assert.equal(next.sentTo.length, 1);
+
+  assert.deepEqual(open("/shorts/other45").sentTo, [], "answered with the Short straight away");
+  assert.equal(open("/shorts/other45").sentTo.length, 1, "opened again, it gets another chance");
+
+  const noStorage = youtube("/shorts/abc123", ["hideShorts"], "", null);
+  noStorage.open();
+  assert.equal(noStorage.sentTo.length, 1);
 });
 
 test("a Short opened from inside YouTube is caught by the next scan", () => {

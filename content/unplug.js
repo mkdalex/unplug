@@ -46,12 +46,23 @@
     return id ? "/watch?v=" + encodeURIComponent(id) : "/";
   }
 
-  // Whether this page comes from there, or from itself: YouTube wants this one
-  // here, as its mobile site did with Shorts for a while. Better to see it than
-  // to go round and round.
+  // The page of Shorts that Unplug left for this one, if it did. It leaves
+  // itself a note, because Firefox doesn't tell a page where it was opened from
+  // when an extension did it.
+  const NOTE = "unplug-left";
+  let left = null;
+  try {
+    left = sessionStorage.getItem(NOTE);
+    sessionStorage.removeItem(NOTE);
+  } catch (e) {
+    /* the browser keeps nothing for YouTube */
+  }
+
+  // Whether YouTube wants this page here, as its mobile site did with Shorts
+  // for a while: it's the one Unplug just left, or the page it went to instead
+  // opened it. Better to see it than to go round and round.
   function wasSentBack(path, instead) {
-    const from = document.referrer;
-    return from === location.origin + path || (instead !== "/" && from.startsWith(location.origin + instead));
+    return path === left || (instead !== "/" && document.referrer.startsWith(location.origin + instead));
   }
 
   function redirectShortsUrl() {
@@ -66,6 +77,11 @@
       shortsRetry = null;
       redirectShortsUrl();
     }, shortsWait);
+    try {
+      sessionStorage.setItem(NOTE, path);
+    } catch (e) {
+      /* as above */
+    }
     // Same origin as the page, so m.youtube.com stays on mobile.
     location.replace(location.origin + instead);
   }
