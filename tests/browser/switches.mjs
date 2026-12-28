@@ -53,10 +53,16 @@ function whatsWrong(key) {
 
 // `styles` is the site's stylesheet: whatever it mentions needs an example at
 // one of the addresses. They're all open at once, and share Unplug's settings
-// as tabs do. Returns which switches each of them has an example for.
+// as tabs do. Two in one, [from, to], is going somewhere without loading a page.
+// Returns which switches each of them has an example for.
 export async function checkSwitches(unplug, siteId, styles, addresses) {
   await unplug.reset();
-  const pages = await Promise.all(addresses.map((address) => unplug.open(address)));
+  const pages = await Promise.all(addresses.map(async (address) => {
+    const [from, to] = [address].flat();
+    const page = await unplug.open(from);
+    if (to) await page.run((it) => window.go(it), to);
+    return page;
+  }));
   const onAll = (fn, ...args) => Promise.all(pages.map((page) => page.inside(fn, ...args)));
 
   const seen = (await onAll(remember)).map((keys) => [...new Set(keys)].sort());

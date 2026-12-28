@@ -11,8 +11,9 @@
   It's still changing, and what X calls things comes and goes. ?without=data (or
   id, aria-label, class) takes that kind of name out: Unplug has to manage with
   what's left. (Not data-slot and data-icon, which say what kind of part or icon
-  something is: nothing else tells the two docks in the corner apart.) Since the end of December it also reuses the rows of a list, so
-  their order in the page says nothing: that's ?reused. See stand-in.js.
+  something is: nothing else tells the two docks in the corner apart.) Since the
+  end of December it also reuses the rows of a list, so their order in the page
+  says nothing: that's ?reused. See stand-in.js.
 -->
 <html lang="en">
 <head>
@@ -56,7 +57,8 @@
   </div>
 
   <main><div>
-    <template data-at="^/home$">
+    <!-- A photo opens on top of the page you were on. -->
+    <template data-at="^/home$|^/dan/status/300/photo/1$">
       <header data-page-header><section><div role="tablist">
         <button role="tab" id="for-you" data-pinned-timeline="for-you" data-hidden-by="xHideForYouTab" aria-selected="true"><span>For you</span></button>
         <button role="tab" id="following" data-pinned-timeline="following" aria-selected="false"><span>Following</span></button>
@@ -75,6 +77,7 @@
             <button data-engagement-action="share" aria-label="Share post"><svg data-icon="icon-share"><circle r="8"/></svg></button>
           </div>
         </article></div></li>
+        <li data-index="1"><div data-navigation-stop data-href="/fay/status/500" tabindex="0"><article><a href="/fay">Fay</a> <a href="/fay/status/500"><time>1h</time></a><div>The next one down.</div></article></div></li>
       </ul></div>
     </template>
 
@@ -87,7 +90,7 @@
     </template>
 
     <!-- An opened post that is itself a reply. -->
-    <template data-at="/status/200$">
+    <template data-at="/status/200(/photo/1)?$">
       <div style="overflow-anchor: none"><ul>
         <li data-index="0"><div data-navigation-stop data-href="/alice/status/100" tabindex="0"><article><a href="/alice">Alice</a> <a href="/alice/status/100"><time>1h</time></a><div>The post it answers.</div></article></div></li>
         <li data-index="1"><div data-navigation-stop tabindex="-1"><article>
@@ -129,6 +132,17 @@
   </div></div></aside>
 </div>
 
+<!-- A photo, with what was said about it beside it. -->
+<template data-at="/photo/1$"><div data-base-ui-portal>
+  <div role="dialog" data-slot="xds-modal-surface" aria-label="Media viewer"><div style="overflow-anchor: none"><ul>
+    <li data-index="0"><div data-navigation-stop tabindex="-1"><article>
+      <template data-at="^/dan/"><a href="/dan">Dan</a> <a href="/dan/status/300"><time>1:15 PM</time></a></template>
+      <template data-at="^/bob/"><a href="/bob">Bob</a> <a href="/bob/status/200"><time>3:45 PM</time></a></template>
+    </article></div></li>
+    <li data-index="1" data-hidden-by="xHideReplies"><div data-navigation-stop data-href="/gil/status/600" tabindex="0"><article><a href="/gil">Gil</a> <a href="/gil/status/600"><time>5m</time></a><div>Nice photo.</div></article></div></li>
+  </ul></div></div>
+</div></template>
+
 <div data-slot="xds-dock">
   <div data-slot="xds-dock-window" data-hidden-by="xHideNavGrok"><button data-slot="xds-dock-launcher" aria-label="Open Grok"><svg data-icon="icon-logo-grok"><circle r="8"/></svg></button></div>
   <div data-slot="xds-dock-window" data-hidden-by="xHideNavChat"><button data-slot="xds-dock-launcher" aria-label="Open chat"><svg data-icon="icon-chat"><circle r="8"/></svg></button></div>
@@ -147,7 +161,7 @@
   }
   if (without) takeOut(document.body);
   if (new URLSearchParams(location.search).has("reused")) {
-    for (const template of document.querySelectorAll("main template")) {
+    for (const template of document.querySelectorAll("template")) {
       for (const list of template.content.querySelectorAll("ul")) list.append(...[...list.children].reverse());
     }
   }

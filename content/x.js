@@ -22,6 +22,14 @@
   // this actively switches to Following when For You is the live tab. Going
   // there yourself is another matter: you're left there until you come back.
 
+  // A photo, or the box to write a post in, has an address of its own but
+  // opens on top of the page you were on, which is still the one that counts.
+  let page = "";
+  function pageAt(path) {
+    if (!/\/status\/\d+\/(photo|video|mediaviewer)|^\/compose\//.test(path)) page = path;
+    return page;
+  }
+
   const TAB_ROW = ':is(main, [data-testid="primaryColumn"]) [role="tablist"]';
 
   // The home timeline's tabs: For you first, Following second, then any
@@ -44,13 +52,13 @@
   const openFollowing = unplugPresser({
     find() {
       // Only the home timeline has these tabs.
-      if (!unplugIsOn("xForceFollowing") || location.pathname !== "/home") return null;
+      if (!unplugIsOn("xForceFollowing") || pageAt(location.pathname) !== "/home") return null;
       const tabs = homeTabs();
       return tabs && tabs.forYou.getAttribute("aria-selected") === "true" ? tabs.following : null;
     },
     every: 1000,
     tries: 5,
-    subject: () => location.pathname,
+    subject: () => pageAt(location.pathname),
     yours: TAB_ROW,
   });
 
@@ -227,57 +235,72 @@
 
   /* ── Mark replies on a post page ──────────────────────────────────── */
   //
-  // Everything below the post you opened is a reply. That post isn't
-  // always the first cell: when it is itself a reply, X shows the posts it
-  // answers above it - which the old "first cell" rule hid instead. So the
-  // open post is found by its id: the first cell that links to it (its
-  // timestamp, its photos) is the post itself.
+  // Everything below the post you opened is a reply, as long as it's in the same
+  // list: the older X builds "What's happening" from the same rows. There can
+  // be two lists with that post in them, as a photo opens on top of the page
+  // with the replies beside it.
   //
-  // Until that cell is on screen there's no telling which cells sit below
-  // it, so nothing changes then. Hiding a reply too few beats hiding a post
-  // from the thread you came to read.
+  // The post isn't always the first in its list: when it is itself a reply, X
+  // shows the posts it answers above it. It links to itself (its time, its
+  // photos), but so do posts that quote it, and the timeline behind a photo.
+  // What tells it apart is that it's the only one you can't tab to.
   //
-  // The rebuilt X says which post is the open one: you can't tab to it. It also
-  // numbers its cells, and since the end of 2026 it puts whatever you scroll to
-  // in any one that's free, so what comes after what is in the number. Far below
-  // the post it takes that one out, so where it was is remembered.
+  // Until it's on screen there's no telling what sits below it, so nothing
+  // changes then. Hiding a reply too few beats hiding a post from the thread
+  // you came to read.
+  //
+  // The rebuilt X numbers its rows, and since the end of 2026 it puts whatever
+  // you scroll to in any one that's free: what comes after what is in the number.
+  // Far below the post it takes that row out, so its number is remembered.
 
   const REPLY_ATTR = "data-unplug-x-reply";
-  const CELLS = '[data-testid="cellInnerDiv"], main li:not(li li)';
-  const OPEN = '[data-navigation-stop][tabindex="-1"]';
-  let replyPage = null;
-  let postAt = null;
-  let isSure = false; // whether that's where X says it is
+  const ROW = '[data-testid="cellInnerDiv"], li';
+  const POST = ':is([data-testid="tweet"], [data-navigation-stop])';
+  let openPost;
+  const openPostAt = new Map(); // list -> the number of the open post's row in it
 
-  function linksToStatus(cell, id) {
+  // The rows that link to a post. A post can have a list of its own in it, so
+  // it's the outermost row that counts.
+  function rowsLinkingTo(id) {
     const exact = new RegExp("/status/" + id + "(?:[/?#]|$)");
-    for (const a of cell.querySelectorAll('a[href*="/status/' + id + '"]')) {
-      if (exact.test(a.getAttribute("href") || "")) return true;
+    const rows = new Set();
+    for (const a of document.querySelectorAll('a[href*="/status/' + id + '"]')) {
+      if (!exact.test(a.getAttribute("href"))) continue;
+      let row = null;
+      for (let up = a.closest(ROW); up; up = up.parentElement.closest(ROW)) row = up;
+      if (row) rows.add(row);
     }
-    return false;
+    return Array.from(rows);
+  }
+
+  function placeOf(row) {
+    return Number(row.dataset.index || Array.prototype.indexOf.call(row.parentElement.children, row));
   }
 
   function markReplies() {
-    const m = /^\/[^/]+\/status\/(\d+)/.exec(location.pathname);
-    if (location.pathname !== replyPage) {
-      replyPage = location.pathname;
-      postAt = null;
-      isSure = false;
-      unplugMark(REPLY_ATTR, new Set()); // X reuses its cells
+    const [, id] = /^\/[^/]+\/status\/(\d+)/.exec(location.pathname) || [];
+    if (id !== openPost) {
+      openPost = id;
+      openPostAt.clear();
+      unplugMark(REPLY_ATTR, new Set()); // X reuses its rows
     }
-    if (!m) return;
+    if (!id) return;
 
-    const cells = Array.from(document.querySelectorAll(CELLS), (cell, i) => ({ cell, at: Number(cell.dataset.index || i) }));
-    const linking = cells.filter(({ cell }) => linksToStatus(cell, m[1]));
-    const open = linking.find(({ cell }) => cell.querySelector(OPEN));
-    if (open) {
-      postAt = open.at;
-      isSure = true;
-    } else if (!isSure) {
-      if (!linking.length) return;
-      postAt = Math.min(...linking.map(({ at }) => at)); // a reply can link to it too
+    const linking = rowsLinkingTo(id);
+    let posts = linking.filter((row) => row.querySelector(POST + '[tabindex="-1"]'));
+    for (const row of posts) if (row.dataset.index) openPostAt.set(row.parentElement, placeOf(row));
+    // Should X stop saying which it is: the first that isn't surely another.
+    if (!posts.length && !openPostAt.size) posts = linking.filter((row) => !row.querySelector(POST + '[tabindex="0"]'));
+
+    const lists = new Map(openPostAt);
+    for (const row of posts.sort((a, b) => placeOf(b) - placeOf(a))) lists.set(row.parentElement, placeOf(row));
+    if (!lists.size) return;
+
+    const replies = new Set();
+    for (const [list, place] of lists) {
+      for (const row of list.children) if (row.matches(ROW) && placeOf(row) > place) replies.add(row);
     }
-    unplugMark(REPLY_ATTR, new Set(cells.filter(({ at }) => at > postAt).map(({ cell }) => cell)));
+    unplugMark(REPLY_ATTR, replies);
   }
 
   /* ── Mark the numbers under a post ────────────────────────────────── */
@@ -317,6 +340,6 @@
       { keys: ["xForceFollowing"], run: openFollowing, acts: true },
     ],
     // The For You tab rule in content/x.css only applies on the home timeline.
-    route: (path) => (path === "/home" ? "home" : ""),
+    route: (path) => (pageAt(path) === "/home" ? "home" : ""),
   });
 })();

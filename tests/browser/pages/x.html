@@ -45,14 +45,15 @@
 
   <main>
     <div data-testid="primaryColumn">
-      <template data-at="^/home$">
+      <!-- A photo opens on top of the page you were on. -->
+      <template data-at="^/home$|^/dan/status/300/photo/1$">
         <div role="tablist">
           <div role="presentation" data-hidden-by="xHideForYouTab"><a role="tab" id="for-you" aria-selected="true" href="#"><span>For you</span></a></div>
           <div role="presentation"><a role="tab" id="following" aria-selected="false" href="#"><span>Following</span></a></div>
           <div role="presentation"><a role="tab" id="my-list" aria-selected="false" href="#"><span>My list</span></a></div>
         </div>
-        <section aria-label="Timeline">
-          <div data-testid="cellInnerDiv"><article data-testid="tweet">
+        <section><h1>Your Home Timeline</h1><div aria-label="Timeline: Your Home Timeline"><div>
+          <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0">
             <a href="/dan">Dan</a> <a href="/dan/status/300"><time>30m</time></a>
             <div>Premium coffee is trending. Who to follow for news about it?</div>
             <div data-testid="tweetPhoto"><img alt="Coffee" data-restyled-by="xGrayImages"></div>
@@ -64,7 +65,8 @@
               <button aria-label="Share post"><svg><circle r="8"/></svg></button>
             </div>
           </article></div>
-        </section>
+          <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0"><a href="/fay">Fay</a> <a href="/fay/status/500"><time>1h</time></a><div>The next one down.</div></article></div>
+        </div></div></section>
       </template>
 
       <!-- Somebody's profile has tabs too. -->
@@ -76,10 +78,10 @@
       </template>
 
       <!-- An opened post that is itself a reply. -->
-      <template data-at="/status/200$">
-        <section aria-label="Timeline">
-          <div data-testid="cellInnerDiv"><article data-testid="tweet"><a href="/alice">Alice</a> <a href="/alice/status/100"><time>1h</time></a><div>The post it answers.</div></article></div>
-          <div data-testid="cellInnerDiv"><article data-testid="tweet">
+      <template data-at="/status/200(/photo/1)?$">
+        <section><h1>Conversation</h1><div aria-label="Timeline: Conversation"><div>
+          <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0"><a href="/alice">Alice</a> <a href="/alice/status/100"><time>1h</time></a><div>The post it answers.</div></article></div>
+          <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="-1">
             <a href="/bob">Bob</a>
             <div>The opened post. It quotes another: <div role="link"><a href="/carol/status/2001"><time>2d</time></a> a quoted post</div></div>
             <a href="/bob/status/200/photo/1"><img alt="" data-restyled-by="xGrayImages"></a>
@@ -87,25 +89,28 @@
             <a data-hidden-by="xHideMetrics" href="/bob/status/200/analytics">8.1K Views</a>
           </article></div>
           <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><div>Post your reply</div></div>
-          <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><article data-testid="tweet"><a href="/dan">Dan</a> <a href="/dan/status/301"><time>30m</time></a><div>Reply one</div></article></div>
-          <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><article data-testid="tweet"><a href="/eve">Eve</a> <a href="/eve/status/400"><time>20m</time></a><div>Quoting <a href="/bob/status/200">the post</a></div></article></div>
-        </section>
+          <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><article data-testid="tweet" tabindex="0"><a href="/dan">Dan</a> <a href="/dan/status/301"><time>30m</time></a><div>Reply one</div></article></div>
+          <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><article data-testid="tweet" tabindex="0"><a href="/eve">Eve</a> <a href="/eve/status/400"><time>20m</time></a><div>Quoting <a href="/bob/status/200">the post</a></div></article></div>
+        </div></div></section>
       </template>
     </div>
   </main>
 
   <div data-testid="sidebarColumn">
     <div><div><input data-testid="SearchBox_Search_Input" placeholder="Search" aria-label="Search query"></div></div>
-    <div data-hidden-by="xHideTrending" id="happening"><section aria-labelledby="happening-title">
-      <h2 role="heading" id="happening-title"><span>What's happening</span></h2>
-      <div data-testid="trend"><span>Entertainment · Trending</span> <span>Netflix Premium price hike</span></div>
-      <div data-testid="trend"><span>News</span> <span>Subscribe and save</span></div>
-    </section></div>
+    <!-- Made of the same rows as the posts. -->
+    <div data-hidden-by="xHideTrending" id="happening"><section aria-labelledby="happening-title"><h1 id="happening-title">Trending now</h1><div aria-label="Timeline: Trending now"><div>
+      <div data-testid="cellInnerDiv"><h2 role="heading"><span>What's happening</span></h2></div>
+      <div data-testid="cellInnerDiv"><div data-testid="trend"><span>Entertainment · Trending</span> <span>Netflix Premium price hike</span></div></div>
+      <div data-testid="cellInnerDiv"><div data-testid="trend"><span>News</span> <span>Subscribe and save</span></div></div>
+    </div></div></section></div>
     <!-- Accounts with misleading names. -->
     <div data-hidden-by="xHideWhoToFollow" id="who-to-follow"><aside aria-label="Who to follow">
       <h2 role="heading"><span>Who to follow</span></h2>
-      <div data-testid="UserCell"><span>BBC News</span> <span>@BBCWorld</span></div>
-      <div data-testid="UserCell"><span>Premium</span> <span>@premium</span></div>
+      <ul>
+        <li><div data-testid="UserCell"><span>BBC News</span> <span>@BBCWorld</span></div></li>
+        <li><div data-testid="UserCell"><span>Premium</span> <span>@premium</span></div></li>
+      </ul>
     </aside></div>
     <div data-hidden-by="xHidePremiumNag"><aside aria-label="Subscribe to Premium">
       <h2 role="heading"><span>Subscribe to Premium</span></h2><div><span>Subscribe to unlock new features.</span></div>
@@ -114,6 +119,17 @@
     <div><nav aria-label="Footer"><a href="/tos">Terms of Service</a> <span>Premium pricing</span></nav></div>
   </div>
 </div>
+
+<!-- A photo, with what was said about it beside it. -->
+<div id="layers"><template data-at="/photo/1$">
+  <div role="dialog" aria-modal="true"><section><h1>Conversation</h1><div aria-label="Timeline: Conversation"><div>
+    <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="-1">
+      <template data-at="^/dan/"><a href="/dan">Dan</a> <a href="/dan/status/300"><time>1:15 PM</time></a></template>
+      <template data-at="^/bob/"><a href="/bob">Bob</a> <a href="/bob/status/200"><time>3:45 PM</time></a></template>
+    </article></div>
+    <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><article data-testid="tweet" tabindex="0"><a href="/gil">Gil</a> <a href="/gil/status/600"><time>5m</time></a><div>Nice photo.</div></article></div>
+  </div></div></section></div>
+</template></div>
 
 <script>
   // Which tabs got pressed, and whether pressing them still does anything.

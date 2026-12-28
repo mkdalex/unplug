@@ -21,7 +21,10 @@ for (const [version, query] of [["the older X", "?"], ["the rebuilt X", "?new"]]
   const at = (path) => "https://x.com" + path + query;
 
   test(version + ": each switch hides its own things and nothing else", () =>
-    checkSwitches(unplug, "x", "content/x.css", [at("/home"), at("/bob/status/200"), at("/alice")]));
+    checkSwitches(unplug, "x", "content/x.css", [
+      at("/home"), at("/bob/status/200"), at("/alice"),
+      [at("/home"), "/dan/status/300/photo/1"], [at("/bob/status/200"), "/bob/status/200/photo/1"],
+    ]));
 
   if (query === "?new") test(version + ": and still does when X drops one kind of name", async () => {
     const paths = ["/home", "/bob/status/200"];
@@ -36,11 +39,13 @@ for (const [version, query] of [["the older X", "?"], ["the rebuilt X", "?new"]]
     const page = await unplug.open(at("/bob/status/200"));
     await page.until(() => !document.querySelector('li[data-index="3"]').checkVisibility({ visibilityProperty: true }));
     // X takes out what's far off screen, and puts what comes next in any row.
+    // This one links to the post but isn't a post itself.
     const isShown = await page.run(async () => {
       const row = (n) => document.querySelector(`li[data-index="${n}"]`);
       const next = row(4).cloneNode(true);
       next.dataset.index = 5;
       next.removeAttribute("data-unplug-x-reply");
+      next.querySelector("[tabindex]").removeAttribute("tabindex");
       row(1).replaceWith(next);
       row(0).remove();
       await new Promise((done) => setTimeout(done, 400));
@@ -80,6 +85,20 @@ for (const [version, query] of [["the older X", "?"], ["the rebuilt X", "?new"]]
     await page.run(() => window.go("/home"));
     await page.until(isOpen, "following");
     assert.deepEqual(await page.run(() => window.pressed), ["following", "for-you", "following"]);
+  });
+
+  test(version + ": looking at a photo isn't leaving", async () => {
+    await unplug.reset("xForceFollowing");
+    const page = await unplug.open(at("/home"));
+    const isOpen = (id) => document.getElementById(id).getAttribute("aria-selected") === "true";
+    await page.until(isOpen, "following");
+    await settled(1100);
+    await page.click("#for-you");
+    await page.run(() => window.go("/dan/status/300/photo/1"));
+    await settled(300);
+    await page.run(() => window.go("/home"));
+    await settled(1300);
+    assert.equal(await page.run(isOpen, "for-you"), true);
   });
 
   test(version + ": the tabs on somebody's profile are left alone", async () => {
