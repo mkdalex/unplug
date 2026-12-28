@@ -19,7 +19,7 @@ after(() => unplug.close());
 const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test("each switch hides its own things and nothing else", () =>
-  checkSwitches(unplug, "youtube", "content/unplug.css", [HOME, SEARCH, WATCH, "https://www.youtube.com/@bakery/videos"]));
+  checkSwitches(unplug, "youtube", "content/unplug.css", [HOME, SEARCH, WATCH, "https://www.youtube.com/@bakery", "https://www.youtube.com/@bakery/videos"]));
 
 test("the video gets the room the recommendations had, unless something else needs it", async () => {
   await unplug.reset("hideSidebar", "hideLiveChat", "hideMerch", "hideSponsored");

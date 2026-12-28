@@ -81,6 +81,17 @@
       </ytd-rich-grid-renderer></ytd-browse>
     </template>
 
+    <!-- A channel's front page. It fills some of the shelves itself, and can put Shorts among the videos. -->
+    <template data-at="^/@[^/]+$">
+      <ytd-browse page-subtype="channels"><ytd-item-section-renderer><div id="contents">
+        <ytd-shelf-renderer><div id="dismissible"><h2><span id="title">The latest from the bakery</span></h2>
+          <div id="contents"><yt-horizontal-list-renderer><div id="items">
+            <yt-lockup-view-model><a href="/watch?v=front00001"><h3>Baking all day</h3></a></yt-lockup-view-model>
+            <ytm-shorts-lockup-view-model-v2 data-hidden-by="hideShorts"><ytm-shorts-lockup-view-model><h3><a href="/shorts/front00002">Baking for a minute</a></h3></ytm-shorts-lockup-view-model></ytm-shorts-lockup-view-model-v2>
+          </div></yt-horizontal-list-renderer></div></div></ytd-shelf-renderer>
+      </div></ytd-item-section-renderer></ytd-browse>
+    </template>
+
     <template data-at="^/@[^/]+/videos$">
       <ytd-browse page-subtype="channels">
         <yt-tab-shape tab-title="Videos">Videos</yt-tab-shape>

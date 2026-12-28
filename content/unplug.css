@@ -109,12 +109,13 @@ html[data-unplug-hideShorts="true"] ytd-browse[page-subtype="shorts"] {
 }
 
 /* Anything built around a link into the Shorts player: the shelves in search
-   results and feeds, and single Shorts mixed in among ordinary videos.
+   results and feeds, and single Shorts mixed in among ordinary videos, as on a
+   channel's own shelves.
    Keyed on the link rather than a "Shorts" heading, so it works in every
    language and survives YouTube swapping one shelf component for another. */
 html[data-unplug-hideShorts="true"] ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
 html[data-unplug-hideShorts="true"] grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, a[href^="/shorts/"]),
-html[data-unplug-hideShorts="true"] :is(ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, yt-lockup-view-model):has(a[href^="/shorts/"]) {
+html[data-unplug-hideShorts="true"] :is(ytd-rich-item-renderer, ytd-video-renderer, ytd-grid-video-renderer, ytd-compact-video-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytm-shorts-lockup-view-model):has(a[href^="/shorts/"]) {
   display: none !important;
 }
 
