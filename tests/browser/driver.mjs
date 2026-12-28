@@ -63,6 +63,16 @@ export function within(ms, promise) {
   return Promise.race([promise, enough]).finally(() => clearTimeout(timer));
 }
 
+// Takes a browser's folder away. Windows can hold on to one for a while after
+// the browser has gone. It's in the temporary folder, so it may stay then.
+export function takeAway(dir) {
+  try {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  } catch (e) {
+    console.log("Left behind: " + dir);
+  }
+}
+
 // Starts the first of these there is. It doesn't outlive the tests, however
 // they end.
 export function launch(name, places, args, options) {

@@ -13,7 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { read } from "../load.mjs";
-import { Browser, Page, changedCopy, conversation, fetchStandIn, launch, sleep, slowStorage, within } from "./driver.mjs";
+import { Browser, Page, changedCopy, conversation, fetchStandIn, launch, sleep, slowStorage, takeAway, within } from "./driver.mjs";
 
 const PLACES = [
   process.env.PROGRAMFILES + "/Mozilla Firefox/firefox.exe",
@@ -126,7 +126,9 @@ class FirefoxPage extends Page {
         if (method === "browsingContext.load" && there) resolve();
       });
     });
-    await this.send("browsingContext.navigate", { url, wait: "none" });
+    await this.send("browsingContext.navigate", { url, wait: "none" }).catch((e) => {
+      if (!e.message.includes("NS_BINDING_ABORTED")) throw e; // that's a page that went elsewhere at once
+    });
     await within(5000, loaded);
     stop();
   }
@@ -215,7 +217,7 @@ class Firefox extends Browser {
     this.send("browser.close").catch(() => {});
     await within(5000, gone);
     this.child.kill(); // if it hasn't by now
-    fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+    takeAway(this.dir);
   }
 }
 

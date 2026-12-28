@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ROOT } from "../load.mjs";
-import { Browser, Page, changedCopy, conversation, fetchStandIn, launch, sleep, slowStorage, within } from "./driver.mjs";
+import { Browser, Page, changedCopy, conversation, fetchStandIn, launch, sleep, slowStorage, takeAway, within } from "./driver.mjs";
 
 const WINDOWS = [process.env.PROGRAMFILES, process.env["PROGRAMFILES(X86)"], process.env.LOCALAPPDATA].filter(Boolean);
 const PLACES = [
@@ -229,7 +229,7 @@ class Chromium extends Browser {
     this.send("Browser.close").catch(() => {});
     await within(3000, gone);
     this.child.kill(); // if it hasn't by now
-    fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    takeAway(this.dir);
   }
 }
 
