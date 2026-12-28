@@ -381,10 +381,12 @@ html[data-unplug-hideVideoWall="true"] .ytp-fullscreen-grid-stills-container {
 
 /* ==========================================================================
    25. CLICKBAIT FILTER (dims videos flagged by the scoring engine)
+   Not so much that it looks like a hole in the page: you should be able to see
+   that there's something, and that it was dimmed.
    ========================================================================== */
 
 html[data-unplug-clickbaitFilter="true"] [data-unplug-clickbait="true"] {
-  opacity: 0.05 !important;
+  opacity: 0.2 !important;
   filter: grayscale(100%) blur(2px) !important;
   transition: opacity 0.3s, filter 0.3s !important;
 }
