@@ -21,6 +21,7 @@
    markup, and their first tab used to vanish too.
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-xHideForYouTab="true"][data-unplug-route="home"] [data-testid="primaryColumn"] [role="tablist"] [role="presentation"]:first-child,
+html[data-unplug-xHideForYouTab="true"][data-unplug-route="home"] main [role="tablist"]:not(:has([data-pinned-timeline])) > [role="tab"]:first-child,
 html[data-unplug-xHideForYouTab="true"][data-unplug-route="home"] [role="tab"][data-pinned-timeline="for-you"] {
   display: none !important;
 }
@@ -130,6 +131,7 @@ html[data-unplug-xHideMetrics="true"] [data-testid="unretweet"] span,
 html[data-unplug-xHideMetrics="true"] [data-testid="reply"] span,
 html[data-unplug-xHideMetrics="true"] [data-testid="app-text-transition-container"],
 html[data-unplug-xHideMetrics="true"] [data-engagement-action] .x-engagement-pill > span:has(.x-animated-count-visual),
+html[data-unplug-xHideMetrics="true"] [data-unplug-x-count="true"],
 html[data-unplug-xHideMetrics="true"] a[href$="/analytics"] {
   display: none !important;
 }

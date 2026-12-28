@@ -119,10 +119,11 @@
       for (const el of sidebar.querySelectorAll(mod.holds)) marks.add(mod.attr, wholeBox(el, sidebar));
     }
 
-    // Module titles live in anything from an <h2 role="heading"> to a bare
-    // <span>, so check headings and leaf spans, plus the aria-label X puts
-    // on the <aside>.
-    const candidates = sidebar.querySelectorAll('aside[aria-label], h1, h2, [role="heading"], span');
+    // The rebuilt X has a heading on each box. On the older one titles live in
+    // anything from an <h2 role="heading"> to a bare <span>, so check leaf spans
+    // too, plus the aria-label X puts on the <aside>.
+    const HEADING = 'h1, h2, [role="heading"]';
+    const candidates = sidebar.querySelectorAll(sidebar.localName === "aside" ? HEADING : HEADING + ", aside[aria-label], span");
     for (const el of candidates) {
       if (el.localName === "span" && el.children.length) continue; // leaf spans only
       if (el.localName !== "aside" && el.closest(NOT_A_TITLE)) continue;
@@ -235,9 +236,18 @@
   // Until that cell is on screen there's no telling which cells sit below
   // it, so nothing changes then. Hiding a reply too few beats hiding a post
   // from the thread you came to read.
+  //
+  // The rebuilt X says which post is the open one: you can't tab to it. It also
+  // numbers its cells, and since the end of 2026 it puts whatever you scroll to
+  // in any one that's free, so what comes after what is in the number. Far below
+  // the post it takes that one out, so where it was is remembered.
 
   const REPLY_ATTR = "data-unplug-x-reply";
-  let replyPageUrl = null;
+  const CELLS = '[data-testid="cellInnerDiv"], main li:not(li li)';
+  const OPEN = '[data-navigation-stop][tabindex="-1"]';
+  let replyPage = null;
+  let postAt = null;
+  let isSure = false; // whether that's where X says it is
 
   function linksToStatus(cell, id) {
     const exact = new RegExp("/status/" + id + "(?:[/?#]|$)");
@@ -249,29 +259,40 @@
 
   function markReplies() {
     const m = /^\/[^/]+\/status\/(\d+)/.exec(location.pathname);
-    const url = m ? location.pathname : null;
-    if (url !== replyPageUrl) {
-      // A new page: markers from the last one (X reuses its cells) go.
-      for (const el of document.querySelectorAll("[" + REPLY_ATTR + "]")) el.removeAttribute(REPLY_ATTR);
-      replyPageUrl = url;
+    if (location.pathname !== replyPage) {
+      replyPage = location.pathname;
+      postAt = null;
+      isSure = false;
+      unplugMark(REPLY_ATTR, new Set()); // X reuses its cells
     }
     if (!m) return;
 
-    const cells = document.querySelectorAll('[data-testid="cellInnerDiv"], main li[data-index]');
-    let focal = -1;
-    for (let i = 0; i < cells.length; i++) {
-      if (linksToStatus(cells[i], m[1])) { focal = i; break; }
+    const cells = Array.from(document.querySelectorAll(CELLS), (cell, i) => ({ cell, at: Number(cell.dataset.index || i) }));
+    const linking = cells.filter(({ cell }) => linksToStatus(cell, m[1]));
+    const open = linking.find(({ cell }) => cell.querySelector(OPEN));
+    if (open) {
+      postAt = open.at;
+      isSure = true;
+    } else if (!isSure) {
+      if (!linking.length) return;
+      postAt = Math.min(...linking.map(({ at }) => at)); // a reply can link to it too
     }
-    if (focal === -1) return;
+    unplugMark(REPLY_ATTR, new Set(cells.filter(({ at }) => at > postAt).map(({ cell }) => cell)));
+  }
 
-    for (let i = 0; i < cells.length; i++) {
-      const cell = cells[i];
-      if (i > focal) {
-        if (cell.getAttribute(REPLY_ATTR) !== "true") cell.setAttribute(REPLY_ATTR, "true");
-      } else if (cell.hasAttribute(REPLY_ATTR)) {
-        cell.removeAttribute(REPLY_ATTR);
-      }
+  /* ── Mark the numbers under a post ────────────────────────────────── */
+
+  // Whatever X calls them, they're what starts with a digit among the buttons.
+  // What's marked is as much as there is around one, short of the button's icon.
+  function markCounts() {
+    const counts = new Set();
+    for (const el of document.querySelectorAll('article [role="group"] *')) {
+      if (el.childElementCount || !/^\p{Nd}/u.test(el.textContent.trim())) continue;
+      let count = el;
+      for (let p = el; p.localName === "span" && !p.querySelector("svg"); p = p.parentElement) count = p;
+      counts.add(count);
     }
+    unplugMark("data-unplug-x-count", counts);
   }
 
   /* ── Which settings need which pass ───────────────────────────────── */
@@ -292,6 +313,7 @@
         run: markNavItems,
       },
       { keys: ["xHideReplies"], run: markReplies },
+      { keys: ["xHideMetrics"], run: markCounts },
       { keys: ["xForceFollowing"], run: openFollowing, acts: true },
     ],
     // The For You tab rule in content/x.css only applies on the home timeline.

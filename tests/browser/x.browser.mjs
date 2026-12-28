@@ -23,6 +23,32 @@ for (const [version, query] of [["the older X", "?"], ["the rebuilt X", "?new"]]
   test(version + ": each switch hides its own things and nothing else", () =>
     checkSwitches(unplug, "x", "content/x.css", [at("/home"), at("/bob/status/200"), at("/alice")]));
 
+  if (query === "?new") test(version + ": and still does when X drops one kind of name", async () => {
+    const paths = ["/home", "/bob/status/200"];
+    const variants = ["", "&reused", "&without=data", "&without=id", "&without=aria-label", "&without=class"];
+    const addresses = variants.flatMap((variant) => paths.map((path) => at(path) + variant));
+    const seen = await checkSwitches(unplug, "x", "content/x.css", addresses);
+    seen.forEach((keys, i) => assert.deepEqual(keys, seen[i % paths.length], addresses[i] + " is missing more than a name"));
+  });
+
+  if (query === "?new") test(version + ": replies stay hidden when you scroll past the post", async () => {
+    await unplug.reset("xHideReplies");
+    const page = await unplug.open(at("/bob/status/200"));
+    await page.until(() => !document.querySelector('li[data-index="3"]').checkVisibility({ visibilityProperty: true }));
+    // X takes out what's far off screen, and puts what comes next in any row.
+    const isShown = await page.run(async () => {
+      const row = (n) => document.querySelector(`li[data-index="${n}"]`);
+      const next = row(4).cloneNode(true);
+      next.dataset.index = 5;
+      next.removeAttribute("data-unplug-x-reply");
+      row(1).replaceWith(next);
+      row(0).remove();
+      await new Promise((done) => setTimeout(done, 400));
+      return next.checkVisibility({ visibilityProperty: true });
+    });
+    assert.equal(isShown, false);
+  });
+
   test(version + ": you land on Following, in any language", async () => {
     await unplug.reset("xForceFollowing");
     const page = await unplug.open(at("/home"));

@@ -6,7 +6,13 @@
   Not one of the old test ids is left in it. X needs a login and turns automated
   browsers away, so this is written from what others have worked out about it,
   chiefly github.com/insin/control-panel-for-twitter, which keeps up with X's
-  changes. See stand-in.js.
+  changes.
+
+  It's still changing, and what X calls things comes and goes. ?without=data (or
+  id, aria-label, class) takes that kind of name out: Unplug has to manage with
+  what's left. (Not data-slot and data-icon, which say what kind of part or icon
+  something is: nothing else tells the two docks in the corner apart.) Since the end of December it also reuses the rows of a list, so
+  their order in the page says nothing: that's ?reused. See stand-in.js.
 -->
 <html lang="en">
 <head>
@@ -129,6 +135,23 @@
 </div>
 
 <script>
+  const without = new URLSearchParams(location.search).get("without");
+  const KEPT = /^data-(at|hidden-by|restyled-by|slot|icon)$/;
+  function takeOut(root) {
+    for (const el of root.querySelectorAll("*")) {
+      for (const { name } of [...el.attributes]) {
+        if (without === "data" ? name.startsWith("data-") && !KEPT.test(name) : name === without) el.removeAttribute(name);
+      }
+      if (el.localName === "template") takeOut(el.content);
+    }
+  }
+  if (without) takeOut(document.body);
+  if (new URLSearchParams(location.search).has("reused")) {
+    for (const template of document.querySelectorAll("main template")) {
+      for (const list of template.content.querySelectorAll("ul")) list.append(...[...list.children].reverse());
+    }
+  }
+
   // Which tabs got pressed, and whether pressing them still does anything.
   window.pressed = [];
   window.tabsWork = !location.search.includes("broken");
