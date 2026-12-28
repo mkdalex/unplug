@@ -8,7 +8,8 @@
   The buttons under a post or comment and the first links on the left aren't in
   the page itself. They're in the shadow root of a component, which gets one
   once its script has loaded: see insides() at the bottom. Open the page with
-  ?later to have that wait for window.arrive().
+  ?later to have that wait for window.arrive(), or with ?slow for one that
+  arrives in two parts and goes on loading long after.
 
   See stand-in.js.
 -->
@@ -31,6 +32,10 @@
 </style>
 </head>
 <body>
+<script>
+  window.loadsSlowly = location.search.includes("slow");
+  if (loadsSlowly) document.write('<script defer src="/slow-1500.js"><' + "/script>");
+</script>
 <header>
   <a href="/" id="logo" aria-label="Home">reddit</a>
   <button data-hidden-by="redditHideChat" id="header-action-item-chat-button" aria-label="Open chat">💬</button>
@@ -62,6 +67,7 @@
     <nav aria-label="Reddit resources"><a href="/about">About Reddit</a></nav>
   </nav></reddit-sidebar-nav></flex-left-nav-container>
 
+  <script>if (loadsSlowly) document.write('<script src="/slow-400.js"><' + "/script>");</script>
   <main id="main-content">
     <template data-at="^/$">
       <!-- Two feeds since the end of 2026. The open tab is the one you can tab to. -->

@@ -56,6 +56,16 @@ test("buttons that turn up late are gone before anybody sees them", async () => 
   assert.deepEqual(page.errors, []);
 });
 
+test("so is what comes in while the page is still loading", async () => {
+  await unplug.reset("redditHideVoting");
+  const page = await unplug.open(COMMUNITY);
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `(${countFlashes})("[upvote]")` });
+  await page.goto(HOME + "?slow");
+  assert.equal(await page.run(() => window.found().length > 1), true);
+  assert.equal(await page.run(() => window.flashes), 0);
+  assert.deepEqual(page.errors, []);
+});
+
 test("hiding the home feed leaves the rest of Reddit alone", async () => {
   await unplug.reset("redditHideFeed");
   const page = await unplug.open(HOME);

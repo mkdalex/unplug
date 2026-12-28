@@ -156,12 +156,13 @@ class Page {
     const site = url.hostname + (url.searchParams.has("new") ? "?new" : "");
     const file = resourceType === "Document" ? PAGE_FOR[site] : url.pathname === "/stand-in.js" && "stand-in.js";
     const type = resourceType === "Document" ? "text/html" : "text/javascript";
-    this.send("Fetch.fulfillRequest", {
+    const slow = /^\/slow-(\d+)\.js$/.exec(url.pathname); // a script that takes a while
+    sleep(slow ? +slow[1] : 0).then(() => this.send("Fetch.fulfillRequest", {
       requestId,
       responseCode: file || resourceType === "Document" ? 200 : 404,
       responseHeaders: [{ name: "content-type", value: type + "; charset=utf-8" }],
       body: file ? fs.readFileSync(PAGES + file, "base64") : btoa("<!DOCTYPE html><title>Somewhere else</title>"),
-    }).catch(() => {}); // it navigated away
+    })).catch(() => {}); // it navigated away
   }
 
   async #evaluate(contextId, fn, args) {

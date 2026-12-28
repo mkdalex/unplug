@@ -30,6 +30,7 @@ test("a mark comes off an element that no longer needs it", () => {
 
 test("a button that does nothing isn't pressed for ever", () => {
   const presser = loadScripts(["lib/site-runtime.js"], {
+    document: { readyState: "complete" },
     setTimeout: (fn) => timers.push(fn),
   })("unplugPresser");
   const timers = [];
@@ -56,6 +57,19 @@ test("a button that does nothing isn't pressed for ever", () => {
   wrong = true; // switched back again
   press();
   assert.equal(clicks, 5);
+});
+
+test("it doesn't give up while the page is still loading", () => {
+  const document = { readyState: "loading" };
+  const timers = [];
+  let clicks = 0;
+  const presser = loadScripts(["lib/site-runtime.js"], { document, setTimeout: (fn) => timers.push(fn) })("unplugPresser");
+  presser({ find: () => ({ click: () => clicks++ }), every: 1000, tries: 3, subject: () => "/home" })();
+  for (let i = 0; i < 9; i++) timers.shift()();
+  assert.equal(clicks, 10, "nothing may be listening yet");
+  document.readyState = "interactive";
+  while (timers.length) timers.shift()();
+  assert.equal(clicks, 13);
 });
 
 // A site with a few passes on a page that never changes by itself.
