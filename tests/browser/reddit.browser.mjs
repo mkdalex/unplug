@@ -27,10 +27,16 @@ function countFlashes(css) {
   const roots = () => [...document.querySelectorAll("shreddit-post, left-nav-top-section")].map((el) => el.shadowRoot).filter(Boolean);
   window.found = () => roots().flatMap((root) => [...root.querySelectorAll(css)]);
   window.flashes = 0;
-  const look = () => requestAnimationFrame(() => setTimeout(() => { // after it was drawn
-    if (window.found().some((el) => el.checkVisibility())) window.flashes++;
+  // Counts frames that are drawn with one in it. This kind of observer is told
+  // after everything else that runs before a frame.
+  const look = () => requestAnimationFrame(() => {
+    const last = new ResizeObserver(() => {
+      last.disconnect();
+      if (window.found().some((el) => el.checkVisibility())) window.flashes++;
+    });
+    last.observe(document.documentElement);
     look();
-  }));
+  });
   look();
 }
 
@@ -54,6 +60,25 @@ test("buttons that turn up late are gone before anybody sees them", async () => 
   assert.equal(await page.run(() => window.flashes), 0);
   assert.equal(await page.run(() => window.found().every((el) => !el.checkVisibility())), true);
   assert.deepEqual(page.errors, []);
+});
+
+test("and those of a post that arrives whole, right after something else did", async () => {
+  await unplug.reset("redditHideVoting");
+  const page = await unplug.open(HOME);
+  await page.until(() => !document.querySelector("shreddit-post").shadowRoot.querySelector("[upvote]").checkVisibility());
+  await page.run(countFlashes, "[upvote]");
+  await page.run(async () => {
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    for (let i = 0; i < 4; i++) {
+      document.body.append(document.createElement("i"));
+      await wait(40);
+      const post = document.querySelector("shreddit-post");
+      post.after(post.cloneNode(true));
+      await wait(200);
+    }
+  });
+  assert.equal(await page.run(() => window.flashes), 0);
+  assert.equal(await page.run(() => window.found().length > 5 && window.found().every((el) => !el.checkVisibility())), true);
 });
 
 test("so is what comes in while the page is still loading", async () => {
