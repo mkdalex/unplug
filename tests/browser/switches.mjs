@@ -53,13 +53,14 @@ function whatsWrong(key) {
 
 // `styles` is the site's stylesheet: whatever it mentions needs an example at
 // one of the addresses. They're all open at once, and share Unplug's settings
-// as tabs do.
+// as tabs do. Returns which switches each of them has an example for.
 export async function checkSwitches(unplug, siteId, styles, addresses) {
   await unplug.reset();
   const pages = await Promise.all(addresses.map((address) => unplug.open(address)));
   const onAll = (fn, ...args) => Promise.all(pages.map((page) => page.inside(fn, ...args)));
 
-  const examples = new Set((await onAll(remember)).flat());
+  const seen = (await onAll(remember)).map((keys) => [...new Set(keys)].sort());
+  const examples = new Set(seen.flat());
   const run = loadScripts(["lib/settings.js", "lib/selectors.js"]);
   const needed = Object.keys(run(`unplugSelectorsFrom(${JSON.stringify(read(styles))})`));
   assert.deepEqual(needed.filter((key) => !examples.has(key)), [], "switches with no example on a stand-in page");
@@ -75,4 +76,5 @@ export async function checkSwitches(unplug, siteId, styles, addresses) {
   }
   assert.deepEqual(problems, []);
   for (const page of pages) assert.deepEqual(page.errors, []);
+  return seen;
 }

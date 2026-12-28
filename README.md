@@ -110,7 +110,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Sidebar Ads** | Removes the right-rail ad units |
 | **Games** | Hides the Queens / Pinpoint / Tango puzzle shelf |
 | **Profile Card** | Hides your profile summary in the feed's left rail |
-| **Profile View Stats** | Hides the "X profile views" counter |
+| **Profile View Stats** | Hides how many people looked at your profile and your posts |
 | **Nav Bar** | Hides any of it, or all in one drag across the plan: Home, My Network, Jobs, Messaging, Notifications, Me, For Business |
 | **Notification Badges** | Hides the red unread counts, and Home's red dot, without hiding the nav items |
 | **Reaction & Comment Counts** | Hides the numbers, leaving the buttons usable |

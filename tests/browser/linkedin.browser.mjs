@@ -10,6 +10,9 @@ import { checkSwitches } from "./switches.mjs";
 const FEED = "https://www.linkedin.com/feed/";
 const NETWORK = FEED + "?network";
 const MESSAGING = "https://www.linkedin.com/messaging/"; // still LinkedIn's older site
+// Where most people's feed is since late 2026, see pages/linkedin.html.
+const FOR_YOU = "https://www.linkedin.com/feed/foryou/";
+const NEW_NETWORK = "https://www.linkedin.com/feed/network/";
 
 let unplug;
 before(async () => { unplug = await startBrowser(); });
@@ -18,21 +21,39 @@ after(() => unplug.close());
 const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 test("each switch hides its own things and nothing else", () =>
-  checkSwitches(unplug, "linkedin", "content/linkedin.css", [FEED, NETWORK, MESSAGING]));
+  checkSwitches(unplug, "linkedin", "content/linkedin.css", [FEED, NETWORK, MESSAGING, FOR_YOU, FOR_YOU + "?inside", NEW_NETWORK]));
+
+test("and still does when LinkedIn drops one kind of name", async () => {
+  const without = ["componentkey", "data-testid", "id", "role", "edges", "section", "links"].map((name) => FOR_YOU + "?without=" + name);
+  const [whole, ...rest] = await checkSwitches(unplug, "linkedin", "content/linkedin.css", [FOR_YOU, ...without]);
+  rest.forEach((seen, i) => assert.deepEqual(seen, whole, without[i] + " is missing more than a name"));
+});
 
 test("the feed is switched to Recent, and the menu closed again", async () => {
   await unplug.reset("linkedinSortRecent");
-  const page = await unplug.open(FEED);
-  await page.until(() => document.getElementById("sort-value").textContent === "Recent");
-  assert.equal(await page.run(() => !!document.getElementById("sort-menu")), false);
-  // There's a "Recent" heading in the sidebar too.
-  assert.ok(!(await page.run(() => window.pressed)).includes("recent-heading"));
+  const pages = await Promise.all([FEED, FOR_YOU, FOR_YOU + "?inside", NEW_NETWORK].map((address) => unplug.open(address)));
+  for (const page of pages) {
+    await page.until(() => /recent/i.test(document.getElementById("sort-value").textContent));
+    assert.equal(await page.run(() => !!document.getElementById("sort-menu")), false);
+    // There's a "Recent" heading in the sidebar too.
+    assert.ok(!(await page.run(() => window.pressed)).includes("recent-heading"));
+  }
+  const page = pages[0];
 
   // Already how you like it: nothing to press.
   const before = await page.run(() => window.pressed.length);
   await page.run(() => void document.body.append(document.createElement("i")));
   await settled(300);
   assert.equal(await page.run(() => window.pressed.length), before);
+});
+
+test("a sort menu that Unplug doesn't know is closed again, and left alone after that", async () => {
+  await unplug.reset("linkedinSortRecent");
+  const page = await unplug.open(FOR_YOU + "?words");
+  await page.until(() => document.getElementById("sort-menu"));
+  await page.until(() => !document.getElementById("sort-menu"));
+  await settled(500);
+  assert.deepEqual(await page.run(() => window.pressed), ["sort", "sort"]);
 });
 
 test("a hidden feed isn't sorted until you ask to see it", async () => {
@@ -58,10 +79,13 @@ const boxes = () => {
 
 test("with the feed hidden you can still start a post, and search and other pages stay", async () => {
   await unplug.reset("linkedinHideFeed");
-  const page = await unplug.open(FEED);
-  await page.until(() => document.querySelector("[data-unplug-card]") && !document.getElementById("friend").checkVisibility());
-  const { startAPost, card } = await page.run(boxes);
-  assert.ok(startAPost && card && card.top > startAPost.bottom, "the card goes under the box");
+  let page;
+  for (const address of [FOR_YOU + "?inside", FOR_YOU, FEED]) {
+    page = await unplug.open(address);
+    await page.until(() => document.querySelector("[data-unplug-card]") && !document.getElementById("friend").checkVisibility());
+    const { startAPost, card } = await page.run(boxes);
+    assert.ok(startAPost && card && card.top > startAPost.bottom && card.top < startAPost.bottom + 150, "the card goes right under the box");
+  }
 
   await page.run(() => window.go("/search/results/all/"));
   await page.until(() => document.getElementById("results").checkVisibility() && !document.querySelector("[data-unplug-card]"));
@@ -70,23 +94,45 @@ test("with the feed hidden you can still start a post, and search and other page
 
 test("the feed's second tab is hidden just the same", async () => {
   await unplug.reset("linkedinHideFeed");
-  const page = await unplug.open(NETWORK);
-  await page.until(() => document.querySelector("[data-unplug-card]"));
-  const { post, card } = await page.run(boxes);
-  assert.ok(!post && card);
+  for (const address of [NETWORK, NEW_NETWORK]) {
+    const page = await unplug.open(address);
+    await page.until(() => document.querySelector("[data-unplug-card]"));
+    const { post, card } = await page.run(boxes);
+    assert.ok(!post && card);
+  }
+});
+
+test("with the feed hidden you can write a post, and it doesn't come back meanwhile", async () => {
+  await unplug.reset("linkedinHideFeed");
+  let page;
+  for (const address of [FEED, FOR_YOU + "?inside", FOR_YOU + "?without=section", FOR_YOU]) {
+    page = await unplug.open(address);
+    await page.until(() => document.querySelector("[data-unplug-card]"));
+    await page.click("#draft-text-replaceable-component");
+    await page.until(() => location.pathname === "/sharing/compose");
+    await settled(300);
+    const middle = await page.run(() => !!document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest("#composer"));
+    const { post, card } = await page.run(boxes);
+    assert.deepEqual([middle, !!post, !!card], [true, false, true], address);
+  }
+
+  await page.run(() => window.go("/in/someone-else/"));
+  await page.until(() => document.getElementById("someone").checkVisibility() && !document.querySelector("[data-unplug-card]"));
 });
 
 test("what loads later in a hidden feed is never seen", async () => {
   await unplug.reset("linkedinHideFeed");
-  const page = await unplug.open(FEED);
-  await page.until(() => !document.getElementById("friend").checkVisibility());
-  const seen = await page.run(() => {
-    const more = document.createElement("div");
-    more.textContent = "One more post.";
-    document.querySelector("[data-testid=mainFeed]").append(more);
-    return more.checkVisibility();
-  });
-  assert.equal(seen, false);
+  for (const address of [FEED, FOR_YOU, FOR_YOU + "?inside", FOR_YOU + "?without=componentkey"]) {
+    const page = await unplug.open(address);
+    await page.until(() => !document.getElementById("friend").checkVisibility());
+    const seen = await page.run(() => {
+      const more = document.createElement("div");
+      more.textContent = "One more post.";
+      document.querySelector("#column [role=list]").append(more);
+      return more.checkVisibility();
+    });
+    assert.equal(seen, false, address);
+  }
 });
 
 const inTheChat = () => [...document.getElementById("interop-outlet").shadowRoot.querySelectorAll("#msg-overlay > *, #toast")]

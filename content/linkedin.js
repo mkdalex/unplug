@@ -6,10 +6,14 @@
  *
  * LinkedIn is two sites in one. Most pages, the feed among them, are the newer
  * one, where class names are hashes ("_005955e4") that change with every
- * update. What lasts there: data-testid="mainFeed", names that end in
- * ComponentRef, the ids of icons (svg#comment-small), the landmarks, and where
- * links lead, which is the same in every language too. Messaging and the games
- * are the older site, with class names you can read.
+ * update. Messaging and the games are the older site, with class names you can
+ * read.
+ *
+ * Nothing on the newer one lasts. It has names (data-testid, componentkey, ids
+ * that end in ComponentRef, the ids of icons), but in the autumn of 2026 half
+ * of them went and others came. So everything here is found in two ways that
+ * don't depend on each other: by its name, and by what stays the same whatever
+ * it's called - the landmarks, roles, where links lead, what's next to what.
  *
  * Wording is the last resort: LinkedIn comes in dozens of languages, and this
  * only knows English. In another one, a switch that goes by wording does
@@ -28,7 +32,17 @@
   // the window's, so that's the address to go by.
 
   const address = window.top.location;
-  const isFeedPage = () => /^\/(feed\/?)?$/.test(address.pathname);
+  const FEED_PAGE = /^\/(feed(\/(foryou|network))?\/?)?$/; // and in lib/plan.js
+
+  // Writing a post has an address of its own, but it's a window over the page
+  // you were on, and that one stays as it was.
+  const isWriting = () => address.pathname.startsWith("/sharing/");
+  let onFeed = true;
+
+  function isFeedPage() {
+    if (!isWriting()) onFeed = FEED_PAGE.test(address.pathname);
+    return onFeed;
+  }
 
   // Whether this is the page you're looking at: the one in the middle.
   function inFront() {
@@ -39,15 +53,34 @@
     return !(inside && inside.location.pathname.startsWith("/preload/"));
   }
 
+  // What's between the sidebars: the section there, or else whatever is next to
+  // one of them. (And in content/linkedin.css.)
+  const SECTION = "main section:not(:has(aside), aside *, section:not(:has(aside)) *)";
+  const COLUMN = SECTION + ", main :has(> aside) > :not(aside, section, :has(aside, section))";
+
   // The home feed. Some accounts have a second one, on a tab of its own. The
   // last is the older site's.
-  const FEED =
-    '[data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"], ' +
-    '[class*="scaffold-finite-scroll"]:has([class*="feed-shared-update-v2"])';
+  const LISTS = '[data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"], [componentkey^="container-update-list"]';
+  const FEED = LISTS + ', [class*="scaffold-finite-scroll"]:has([class*="feed-shared-update-v2"])';
+
+  // Anything in a list in the middle of the feed page is a post. Not on other
+  // pages: a job says "Promoted" too.
+  const POSTS =
+    `:is(${LISTS}) [role="listitem"], [componentkey^="update-card"], ` +
+    'html[data-unplug-route="feed"] main [role="listitem"]:not(aside *), ' +
+    '[data-id^="urn:li:activity"], [data-urn^="urn:li:activity"], [class*="feed-shared-update-v2"]';
+
+  // What somebody wrote, as opposed to what's above it.
+  const WRITTEN = '[data-testid="expandable-text-box"], [componentkey^="feed-commentary"], [class*="update-v2__description"]';
+
+  const CONTROL = 'a[href], button, [role="button"]';
 
   /* ── Reading the page ─────────────────────────────────────────────── */
 
   const clean = (text) => text.trim().slice(0, 200).replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, " ").trim().toLowerCase();
+
+  // Whether something comes after something else, or is in it.
+  const isAfter = (el, other) => !!(other.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
 
   // Each bit of text in there, with the element it's in. What's one line to you
   // can be in pieces ("31" and " reactions"), so an element with nothing but
@@ -81,19 +114,21 @@
   let sortPhase = "idle"; // -> "opened" -> "done"
   let sortSince = performance.now();
   let openedAt = 0;
+  let saidRecent = []; // what said so before the menu was there
 
   const isShown = (el) => el.checkVisibility({ visibilityProperty: true });
 
-  // The control reads "Sort by: Top" (or ": Recent").
+  // The control reads "Sort by: Top" (or ": Recent"), or "Select feed view:
+  // Most relevant first". In one build that second one is a heading next to it.
   function findSortControl() {
-    const scope = document.querySelector(FEED) || document.querySelector("main") || document.body;
-    for (const [text, el] of texts(scope)) {
-      if (!/^sort by\b/.test(text)) continue;
+    for (const [text, el] of texts(document.querySelector("main") || document.body)) {
+      if (el.closest(WRITTEN)) break; // it's above the first post
+      if (!/^(sort by|select feed view)\b/.test(text) || el.closest("aside")) continue;
       // Often a plain <div> with the handler somewhere up the tree, which a
       // click on the text gets to. A real button is better still.
       const trigger =
         el.closest('[role="button"], button, [role="combobox"], [class*="dropdown__trigger"]') ||
-        el.parentElement.querySelector('[role="button"], button') ||
+        Array.from(el.parentElement.querySelectorAll('[role="button"], button')).find((it) => isAfter(it, el)) ||
         el;
       // The current value may be in an element next to it.
       const box = el.closest('[role="listitem"], [role="button"], button') || el.parentElement;
@@ -102,20 +137,21 @@
     return null;
   }
 
-  // Looked for ONLY inside an open menu. The left sidebar has a "Recent"
-  // heading of its own, and closed <dialog>s sit in the page all the time, so a
-  // wider hunt for that word would sooner or later press the wrong thing.
-  function openMenus() {
-    return Array.from(
-      document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], [class*="dropdown__content--is-open"]')
-    ).filter((m) => !(m.localName === "dialog" && !m.open) && isShown(m));
-  }
+  // In one build the menu doesn't say that it is one, so go by what wasn't
+  // there before the control was pressed. "Recent" is a heading in the left
+  // sidebar too, and somebody can post it.
+  const saysRecent = () =>
+    Array.from(texts(document.body))
+      .filter(([text, el]) => /^(most )?recent( first)?$/.test(text) && !el.closest("aside, " + WRITTEN) && isShown(el))
+      .map(([, el]) => el);
 
-  function findRecentOption() {
-    for (const menu of openMenus()) {
-      for (const [text, el] of texts(menu)) if (text === "recent") return el;
-    }
-    return null;
+  // Whether the control has a menu open, so that pressing it would close it.
+  function isMenuOpen({ trigger }) {
+    const says = trigger.closest("[aria-expanded]") || trigger.querySelector("[aria-expanded]");
+    if (says) return says.getAttribute("aria-expanded") === "true";
+    return Array.from(document.querySelectorAll('[role="menu"], [role="listbox"], [role="dialog"], [class*="dropdown__content--is-open"]')).some(
+      (m) => !(m.localName === "dialog" && !m.open) && isShown(m)
+    );
   }
 
   function sortFeedByRecent() {
@@ -134,6 +170,7 @@
       }
       sortPhase = "opened";
       openedAt = performance.now();
+      saidRecent = saysRecent();
       control.trigger.click();
       // A quiet page prompts no scans, so check back on a timer too.
       setTimeout(sortFeedByRecent, 400);
@@ -141,7 +178,7 @@
       return;
     }
 
-    const option = findRecentOption();
+    const option = saysRecent().find((el) => !saidRecent.includes(el));
     if (option) {
       option.click();
       sortPhase = "done";
@@ -151,8 +188,8 @@
     // Not in there. Close the menu rather than leave it hanging over the feed -
     // but only if one is open, or the click would open it instead.
     if (performance.now() - openedAt > FIND_OPTION_MS) {
-      const control = openMenus().length ? findSortControl() : null;
-      if (control) control.trigger.click();
+      const control = findSortControl();
+      if (control && isMenuOpen(control)) control.trigger.click();
       sortPhase = "done";
     }
   }
@@ -162,16 +199,18 @@
     sortSince = performance.now();
   }
 
-  // Each page has its own sort control, and so does each of the feed's tabs. A
-  // feed that's gone for a moment is no reason to start again: LinkedIn builds
-  // a new one when you pick an order yourself.
-  let feedName = "";
+  // Each page has its own sort control, and so does each of the feed's tabs,
+  // which don't all have an address. A feed that's gone for a moment is no
+  // reason to start again: LinkedIn builds a new one when you pick an order
+  // yourself.
+  let isNetwork = false;
   let sortedPage = "";
 
   function keepSorted() {
+    if (isWriting()) return;
     const feed = document.querySelector(FEED);
-    if (feed) feedName = feed.dataset.testid || "";
-    const page = address.pathname + " " + feedName;
+    if (feed) isNetwork = feed.matches('[data-testid*="Network"], [componentkey*="Network"]');
+    const page = address.pathname + " " + isNetwork;
     if (page !== sortedPage) {
       sortedPage = page;
       restartSort();
@@ -181,13 +220,6 @@
 
   /* ── Posts you didn't ask for ─────────────────────────────────────── */
 
-  const POSTS =
-    ':is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"]) [role="listitem"], ' +
-    '[data-id^="urn:li:activity"], [data-urn^="urn:li:activity"], [class*="feed-shared-update-v2"]';
-
-  // What somebody wrote, as opposed to what's above it.
-  const WRITTEN = '[data-testid="expandable-text-box"], [componentkey^="feed-commentary"], [class*="update-v2__description"]';
-
   // LinkedIn's words for why a post is in your feed. Each is a line of its own,
   // so nothing less than a whole line counts: a headline can say anything, and
   // "Promoted!" is how people announce a new job.
@@ -196,15 +228,30 @@
     "^(suggested|recommended for you|jobs recommended for you|from your activity|based on your( \\w+){1,3}|" +
     "followed by\\b.*|follows? this page|people you may know|popular course on linkedin learning|you're a top applicant\\b.*)$"
   );
+  // LinkedIn's advertising for itself doesn't say so. It has an offer to click
+  // or its own artwork, and nobody who wrote it.
+  const OWN_AD = 'a[href*="src=li-ghom"], img[src*="/galapagos-"]';
+  const isOwnAd = (post) => !!post.querySelector(OWN_AD) && !post.querySelector('a[href*="/in/"], a[href*="/company/"], a[href*="/school/"]');
+
   // A stranger's post, there because somebody you know tapped a reaction.
   // "Jane reposted this" isn't among them: that's Jane choosing to share it.
   const REACTED = /^(and .+ )?((likes?|liked|loves?|celebrates?|supports?|commented on|replied to|reacted to|curious about) this|commented|finds? this (insightful|funny))$/;
 
+  // Without the lists that are in one: people to follow.
+  function allPosts() {
+    const posts = [];
+    for (const el of document.querySelectorAll(POSTS)) {
+      if (!posts.length || !posts[posts.length - 1].contains(el)) posts.push(el);
+    }
+    return posts;
+  }
+
   // The lines above a post's own words: whose it is and when, and the above.
   function headOf(post) {
+    const words = post.querySelector(WRITTEN);
     const lines = [];
     for (const [text, el] of texts(post)) {
-      if (el.closest(WRITTEN) || lines.push(text) === 16) break;
+      if ((words && (el === words || isAfter(el, words))) || lines.push(text) === 16) break;
     }
     return lines;
   }
@@ -212,11 +259,10 @@
   // Worked out afresh every time: LinkedIn reuses the elements as you scroll.
   function markPosts() {
     const marks = unplugMarks(["data-unplug-li-promoted", "data-unplug-li-suggested", "data-unplug-li-reaction"]);
-    for (const post of document.querySelectorAll(POSTS)) {
-      if (post.parentElement.closest(POSTS)) continue; // somebody to follow, in a list of them
+    for (const post of allPosts()) {
       const lines = headOf(post);
       const says = (words) => lines.some((line) => words.test(line));
-      if (says(PROMOTED) || post.querySelector('[aria-label^="View Sponsored Content" i]')) marks.add("data-unplug-li-promoted", post);
+      if (says(PROMOTED) || post.querySelector('[aria-label^="View Sponsored Content" i]') || isOwnAd(post)) marks.add("data-unplug-li-promoted", post);
       if (says(SUGGESTED)) marks.add("data-unplug-li-suggested", post);
       if (says(REACTED)) marks.add("data-unplug-li-reaction", post);
     }
@@ -225,22 +271,37 @@
 
   /* ── Under a post: the buttons, and the counts ────────────────────── */
 
-  // Found by its icons: from the one for comments up to what has the one for
-  // reposts in it too. That's never the whole post, nor something with another
-  // post's icon in it: this one just can't be reposted.
-  function markActionBars() {
-    const bars = new Set();
-    for (const icon of document.querySelectorAll("svg#comment-small")) {
-      let bar = icon.parentElement;
-      while (!bar.matches(POSTS + ", main, body") && !bar.querySelector("svg#repost-small")) bar = bar.parentElement;
-      if (!bar.matches(POSTS + ", main, body") && bar.querySelectorAll("svg#comment-small").length === 1) bars.add(bar);
-    }
-    unplugMark("data-unplug-li-actionbar", bars);
-  }
-
   // A bare number only counts as one among the buttons: a post can be just "7".
   const COUNT = /^\d[\d.,]*\s?[km]?$/;
   const COUNTS = /^(\d[\d.,]*\s?[km]? (reaction|comment|repost|share|impression)s?( ?[•·] ?|$))+$/;
+
+  const COMMENTS =
+    '[componentkey^="CommentTools"], [componentkey*="replaceableComment"], [data-testid*="commentList"], [id*=":li:comment:"]';
+
+  // The last button of the post is in there, comments aside, or the one that
+  // has the icon for them. From that one up to what has at least three with an
+  // icon. More than a count or the name of a button, and it's something else:
+  // a post that has none.
+  function barOf(post) {
+    const start =
+      post.querySelector("svg#comment-small") ||
+      Array.from(post.querySelectorAll(CONTROL)).findLast((el) => !el.closest(COMMENTS));
+    for (let el = start; el && el !== post; el = el.parentElement) {
+      for (const [text, at] of texts(el)) if (!COUNT.test(text) && !(text.length < 20 && at.closest(CONTROL))) return null;
+      if (Array.prototype.filter.call(el.querySelectorAll(CONTROL), (it) => it.querySelector("svg, img")).length >= 3) return el;
+    }
+    return null;
+  }
+
+  function markActionBars() {
+    const bars = new Set();
+    const box = findBox(); // can be in the list too, with buttons of its own
+    for (const post of allPosts()) {
+      const bar = !post.contains(box) && barOf(post);
+      if (bar) bars.add(bar);
+    }
+    unplugMark("data-unplug-li-actionbar", bars);
+  }
 
   function markCounts() {
     const counts = new Set();
@@ -255,18 +316,18 @@
   /* ── The top bar ──────────────────────────────────────────────────── */
 
   // By where it leads, or by its icon, or by what it's called. Not Home by
-  // "/feed": other things in the bar lead there too.
+  // "/feed": other things in the bar lead there too. Messaging is a link on some
+  // pages and a button on others.
   const NAV = [
     { mark: "data-unplug-li-nav-home", icon: "house-", name: /^home$/ },
-    { mark: "data-unplug-li-nav-network", path: "/mynetwork" },
-    { mark: "data-unplug-li-nav-jobs", path: "/jobs" },
-    { mark: "data-unplug-li-nav-messaging", path: "/messaging" },
-    { mark: "data-unplug-li-nav-notifs", path: "/notifications" },
-    { mark: "data-unplug-li-nav-me", name: /^me$/ },
+    { mark: "data-unplug-li-nav-network", path: "/mynetwork", name: /^my network$/ },
+    { mark: "data-unplug-li-nav-jobs", path: "/jobs", name: /^jobs$/ },
+    { mark: "data-unplug-li-nav-messaging", path: "/messaging", icon: "message-", name: /^messaging$/ },
+    { mark: "data-unplug-li-nav-notifs", path: "/notifications", icon: "bell-", name: /^notifications$/ },
+    { mark: "data-unplug-li-nav-me", within: '[id^="meMenu"]', name: /^me$/ },
     { mark: "data-unplug-li-nav-business", icon: "grid-", name: /^(for )?business$/ },
     { mark: "data-unplug-li-nav-premium", path: "/premium", name: /^(try|retry|unlock|reactivate) premium\b/ },
   ];
-  const CONTROL = 'a[href], button, [role="button"]';
 
   // The whole entry, along with the space it takes up.
   function navEntry(control) {
@@ -281,22 +342,91 @@
     const bar = document.querySelector('[data-testid="primary-nav"]') || document.querySelector("header");
     if (!bar) return;
     const marks = unplugMarks([...NAV.map((it) => it.mark), "data-unplug-li-badge"]);
+    // What the search box suggests can be called anything.
+    const isSearch = (el) => el.closest('[role="search"], [role="listbox"], [data-testid^="typeahead"]');
     for (const control of bar.querySelectorAll(CONTROL)) {
+      if (isSearch(control)) continue;
       const leadsTo = control.pathname || "";
       // The label can be "Home, 1 new notification". Without one, the unread
       // count is a line of its own.
       const label = control.getAttribute("aria-label");
       const names = label ? [clean(label.split(",")[0])] : Array.from(texts(control), ([text]) => text);
-      for (const { mark, path, icon, name } of NAV) {
+      for (const { mark, path, icon, within, name } of NAV) {
         const isIt =
           (path && leadsTo.startsWith(path)) ||
           (icon && control.querySelector(`svg[id^="${icon}"]`)) ||
-          (name && names.some((n) => name.test(n)));
+          (within && control.closest(within)) ||
+          names.some((n) => name.test(n));
         if (isIt) marks.add(mark, navEntry(control));
       }
     }
     // Nothing in the bar is called by a number.
-    for (const [text, el] of texts(bar)) if (/^\d{1,3}\+?$/.test(text) && !el.childElementCount) marks.add("data-unplug-li-badge", el);
+    for (const [text, el] of texts(bar)) if (/^\d{1,3}\+?$/.test(text) && !el.childElementCount && !isSearch(el)) marks.add("data-unplug-li-badge", el);
+    marks.done();
+  }
+
+  /* ── Cards ────────────────────────────────────────────────────────── */
+
+  const hasEdge = (el) => {
+    const style = getComputedStyle(el);
+    return parseFloat(style.borderTopLeftRadius) >= 4 && (parseFloat(style.borderTopWidth) > 0 || style.boxShadow !== "none");
+  };
+
+  // The card that something is on. They're side by side, and nothing says where
+  // one starts. So: from there as far up as it goes without taking in something
+  // of `others`. That way the card's edge goes too, instead of staying behind as
+  // an empty box. `drawn` is for something that's right on the card, not on a
+  // smaller one inside it: then a box that's drawn like a card is it, even if
+  // what's next to it isn't among the others.
+  function cardOf(el, others, end, drawn) {
+    // Whatever is in the way, the nearest one on that side is.
+    let before = null;
+    let after = null;
+    for (const it of others) {
+      if (it.contains(el) || el.contains(it)) continue;
+      if (isAfter(it, el)) after = !after || isAfter(after, it) ? it : after;
+      else before = !before || isAfter(it, before) ? it : before;
+    }
+    let card = el;
+    let edge = null;
+    for (let p = el.parentElement; p !== end && !p.contains(before) && !p.contains(after); p = p.parentElement) {
+      card = p;
+      if (drawn && hasEdge(p)) edge = p;
+    }
+    return edge || card;
+  }
+
+  // The box to start a post in is the first entry of the feed or a card above
+  // it, by account. It goes by itself, and stays when the feed goes: what's
+  // `around` it is the way from there to the column.
+  const BOX = '#draft-text-replaceable-component, #shareboxProfilePictureComponentRef, a[href*="/sharebox/"]';
+
+  // The button in there that says "Start a post".
+  function findBox() {
+    const main = isFeedPage() && document.querySelector("main");
+    if (!main) return null;
+    const named = main.querySelector(BOX);
+    if (named) return named.closest(CONTROL) || named;
+    const post = main.querySelector(WRITTEN);
+    for (const el of main.querySelectorAll(CONTROL)) {
+      if (post && isAfter(el, post)) break; // it's above the first one
+      if ([el.getAttribute("aria-label") || "", el.textContent].some((text) => clean(text) === "start a post")) return el;
+    }
+    return null;
+  }
+
+  function markBox() {
+    const marks = unplugMarks(["data-unplug-li-box", "data-unplug-li-around"]);
+    const button = findBox();
+    if (button) {
+      const column = button.closest(COLUMN);
+      const end = column || button.closest("main");
+      const sort = findSortControl();
+      const others = [...end.querySelectorAll('[componentkey*="tab-bar"], [role="tab"], [role="listitem"], [componentkey^="update-card"], aside'), ...(sort ? [sort.trigger] : [])];
+      const box = cardOf(button, others, end, true);
+      marks.add("data-unplug-li-box", box);
+      for (let p = box.parentElement; column && p !== column; p = p.parentElement) marks.add("data-unplug-li-around", p);
+    }
     marks.done();
   }
 
@@ -320,10 +450,6 @@
   const OTHERS =
     'footer, nav, iframe[title="advertisement" i], [componentkey*="feed_ad"], [id*="ComponentRef"], [componentkey*="ComponentRef"]';
 
-  // The cards are side by side, and nothing about the elements says where one
-  // starts. So: from the heading as far up as it goes without taking in
-  // something of another card. That way the card's edge goes too, instead of
-  // staying behind as an empty box.
   function markSidebarModules() {
     const marks = unplugMarks(MODULES.map((m) => m.mark));
     for (const rail of document.querySelectorAll('aside[aria-label], [class*="scaffold-layout__aside"], [class*="scaffold-layout__sidebar"]')) {
@@ -334,12 +460,7 @@
       ]);
       MODULES.forEach(({ mark, not }, i) => {
         const theirs = [...rail.querySelectorAll(OTHERS + ", " + not), ...found.filter((_, j) => j !== i).flat()];
-        for (const el of found[i]) {
-          const foreign = theirs.filter((n) => !n.contains(el));
-          let card = el;
-          for (let p = card.parentElement; p !== rail && !foreign.some((n) => p.contains(n) && !card.contains(n)); p = p.parentElement) card = p;
-          marks.add(mark, card);
-        }
+        for (const el of found[i]) marks.add(mark, cardOf(el, theirs, rail));
       });
     }
     marks.done();
@@ -366,9 +487,28 @@
     unplugMark("data-unplug-li-ad", new Set(Array.from(ads, wholeCard)));
   }
 
-  function markProfileCard() {
-    const yours = document.querySelectorAll('#feedIdentityModuleComponentRef, [componentkey="feedIdentityModuleComponentRef"]');
-    unplugMark("data-unplug-li-profilecard", new Set(Array.from(yours, wholeCard)));
+  // The cards about you, in the sidebar on the left: who you are, and how many
+  // people looked. The second can be part of the first. That's the sidebar with
+  // the card that has a name, or else with those numbers or places of yours: the
+  // other one has people too, to follow.
+  const YOU = '#feedIdentityModuleComponentRef, [componentkey="feedIdentityModuleComponentRef"]';
+  const STATS = 'a[href*="/me/profile-views"], a[href*="/analytics/"]';
+
+  function markYourCards() {
+    const marks = unplugMarks(["data-unplug-li-profilecard", "data-unplug-li-stats"]);
+    const rails = isFeedPage() ? Array.from(document.querySelectorAll("aside")) : [];
+    const rail = [YOU, STATS, YOUR_PLACES].map((css) => rails.find((it) => it.querySelector(css))).find(Boolean);
+    if (rail) {
+      const all = (css) => Array.from(rail.querySelectorAll(css));
+      const yours = all(YOUR_PLACES);
+      // Your page is where the first of the links to people leads. Without any,
+      // yours is the first card with a picture.
+      const you = rail.querySelector(YOU) || rail.querySelector('a[href*="/in/"]') || rail.querySelector("img");
+      if (you) marks.add("data-unplug-li-profilecard", cardOf(you, yours, rail, true));
+      const others = [...yours, ...all('a[href*="/in/"], a[href*="/company/"], a[href*="/premium"]')];
+      for (const link of all(STATS)) marks.add("data-unplug-li-stats", cardOf(link, others, rail));
+    }
+    marks.done();
   }
 
   /* ── The chat in the corner ───────────────────────────────────────── */
@@ -399,12 +539,21 @@
 
   /* ── Go ───────────────────────────────────────────────────────────── */
 
+  // Under the box to start a post in, or under the list that has it. Without
+  // one, everything in the column is hidden, so anywhere in there will do.
+  function feedEnd() {
+    const box = document.querySelector('[data-unplug-li-box="true"]');
+    if (box) return box.closest('[role="list"]') || box;
+    const firstIn = (css) => document.querySelector(`:is(${css}) > :not([data-unplug-ui])`);
+    return firstIn(SECTION) || firstIn(COLUMN) || document.querySelector(FEED);
+  }
+
   // What the feed page shows instead of the feed.
   const feedCard = unplugCalmCard({
     id: "linkedin-feed",
     when: () => on("linkedinHideFeed") && isFeedPage(),
-    anchor: () => document.querySelector(FEED),
-    after: true, // the box to start a post in is at the top of the feed, and stays
+    anchor: feedEnd,
+    after: true,
     title: "What brings you to LinkedIn?",
     text: "Your feed is hidden. Search, or go straight where you meant to.",
     search: {
@@ -442,7 +591,8 @@
         run: markSidebarModules,
       },
       { keys: ["linkedinHideAds"], run: markAds },
-      { keys: ["linkedinHideProfileCard"], run: markProfileCard },
+      { keys: ["linkedinHideFeed", "linkedinHideComposer"], run: markBox },
+      { keys: ["linkedinHideProfileCard", "linkedinHideProfileStats"], run: markYourCards },
       { keys: ["linkedinHideMsgOverlay"], run: unplugInside("#interop-outlet", chatIn) },
       { keys: ["linkedinSortRecent"], run: keepSorted, acts: true },
     ],

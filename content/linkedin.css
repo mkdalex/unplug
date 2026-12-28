@@ -6,9 +6,9 @@
  * nothing here goes by them. Where there's a class name you can read, it's the
  * older site's.
  *
- * Anything CSS can't identify on its own (promoted posts, reaction-resurfaced
- * posts, nav rows, sidebar modules) is found by content/linkedin.js and
- * tagged with a data-unplug-li-* marker, which is what gets matched here.
+ * Nearly everything is found by content/linkedin.js and tagged with a
+ * data-unplug-li-* marker, which is what gets matched here. What's found
+ * without its help goes before it's ever drawn.
  *
  * Pattern:
  *   html[data-unplug-<settingKey>="true"]  →  setting is ON
@@ -39,11 +39,9 @@ html[data-unplug-linkedinHideReactionPosts="true"] [data-unplug-li-reaction="tru
 
 /* ══════════════════════════════════════════════════════════════════════════
    3. PROMOTED POSTS
-   And LinkedIn's advertising for itself, which doesn't say so. It has no menu
-   like a post does, and an offer to click or its own artwork.
+   And LinkedIn's advertising for itself, which doesn't say so.
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinHidePromoted="true"] [data-unplug-li-promoted="true"],
-html[data-unplug-linkedinHidePromoted="true"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"]) [role="listitem"]:has(a[href*="src=li-ghom"], img[src*="/galapagos-"]):not(:has(svg[id^="ellipses-horizontal"])) {
+html[data-unplug-linkedinHidePromoted="true"] [data-unplug-li-promoted="true"] {
   display: none !important;
 }
 
@@ -56,11 +54,20 @@ html[data-unplug-linkedinHideSuggested="true"] [data-unplug-li-suggested="true"]
 
 /* ══════════════════════════════════════════════════════════════════════════
    5. WHOLE HOME FEED
-   Everything in it but the box to start a post in: writing one is no reason to
-   have to see the rest. Only on the feed page (content/linkedin.js sets
-   data-unplug-route), in case LinkedIn uses the same list for anything else.
+   Everything between the sidebars but the box to start a post in: writing one
+   is no reason to have to see the rest. That box can be in the list with the
+   posts or above it, so what goes is everything next to the way there. The
+   window it opens is somewhere in the column too, and stays as well. Only on the
+   feed page (content/linkedin.js sets data-unplug-route).
+
+   What's between the sidebars is the section there, or else whatever is next to
+   one of them. The third is "> *:not()" so that the picker takes it for what it
+   hides, and not for what it's in (lib/selectors.js).
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"]) > :not(:has(#draft-text-replaceable-component)),
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] main section:not(:has(aside), aside *, section:not(:has(aside)) *) > :not([data-unplug-li-box="true"], [data-unplug-li-around="true"], [data-unplug-ui], dialog, :has(dialog[open])),
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] main :has(> aside) > :not(aside, section, :has(aside, section)) > :not([data-unplug-li-box="true"], [data-unplug-li-around="true"], [data-unplug-ui], dialog, :has(dialog[open])),
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [data-unplug-li-around="true"] > *:not([data-unplug-li-box="true"], [data-unplug-li-around="true"], [data-unplug-ui], dialog, :has(dialog[open])),
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"], [componentkey^="container-update-list"]) > :not([data-unplug-li-box="true"], [data-unplug-li-around="true"], [data-unplug-ui], dialog, :has(dialog[open])),
 html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [class*="scaffold-finite-scroll"]:has([class*="feed-shared-update-v2"]) {
   display: none !important;
 }
@@ -78,7 +85,7 @@ html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [data-unplug
 /* ══════════════════════════════════════════════════════════════════════════
    6. "START A POST" BOX
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinHideComposer="true"] [data-testid="mainFeed"] > :has(#draft-text-replaceable-component),
+html[data-unplug-linkedinHideComposer="true"] [data-unplug-li-box="true"],
 html[data-unplug-linkedinHideComposer="true"] [class*="share-box-feed-entry"],
 html[data-unplug-linkedinHideComposer="true"] [class*="share-creation-state"] {
   display: none !important;
@@ -87,7 +94,9 @@ html[data-unplug-linkedinHideComposer="true"] [class*="share-creation-state"] {
 /* ══════════════════════════════════════════════════════════════════════════
    7. GRAYSCALE IMAGES
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinGrayImages="true"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"]) [role="listitem"] :is(img, video),
+html[data-unplug-linkedinGrayImages="true"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"], [componentkey^="container-update-list"]) [role="listitem"] :is(img, video),
+html[data-unplug-linkedinGrayImages="true"] [componentkey^="update-card"] :is(img, video),
+html[data-unplug-linkedinGrayImages="true"][data-unplug-route="feed"] main [role="listitem"]:not(aside *) :is(img, video),
 html[data-unplug-linkedinGrayImages="true"] :is([class*="feed-shared-update-v2"], [data-id^="urn:li:activity"]) :is(img, video) {
   filter: grayscale(100%) !important;
 }
@@ -153,6 +162,7 @@ html[data-unplug-linkedinHideProfileCard="true"] [class*="feed-identity-module"]
 /* ══════════════════════════════════════════════════════════════════════════
    14. PROFILE VIEW STATS ("X profile views", "Y post impressions")
    ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideProfileStats="true"] [data-unplug-li-stats="true"],
 html[data-unplug-linkedinHideProfileStats="true"] a[href*="/me/profile-views"],
 html[data-unplug-linkedinHideProfileStats="true"] [class*="identity-module__stats"],
 html[data-unplug-linkedinHideProfileStats="true"] [class*="feed-identity-module__stats"] {
@@ -173,7 +183,7 @@ html[data-unplug-linkedinHidePremiumBtn="true"] #global-nav a[href*="/premium"] 
    Home doesn't count: it has an empty dot next to its icon.
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-linkedinHideNotifBadges="true"] [data-unplug-li-badge="true"],
-html[data-unplug-linkedinHideNotifBadges="true"] [data-testid="primary-nav"] nav svg + span:empty,
+html[data-unplug-linkedinHideNotifBadges="true"] :is(header, [data-testid="primary-nav"]) nav svg + span:empty,
 html[data-unplug-linkedinHideNotifBadges="true"] [class*="notification-badge"] {
   display: none !important;
 }

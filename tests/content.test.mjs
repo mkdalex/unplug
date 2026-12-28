@@ -171,10 +171,10 @@ test("settings that can't be read leave the defaults working", async () => {
 });
 
 // A site script's configuration, without a page to run on.
-function siteConfig(file) {
+function siteConfig(file, location = { origin: "https://example.com", pathname: "/", search: "" }) {
   let config = null;
   const window = {
-    location: { origin: "https://example.com", pathname: "/", search: "" },
+    location,
     document: { documentElement: new FakeElement(), addEventListener() {} },
   };
   loadScripts(["lib/settings.js", file], {
@@ -237,6 +237,26 @@ test("every mark a setting's CSS relies on is made by a pass that runs for it", 
     }
     assert.ok(checked > 1, `${file}: ${checked} marks checked`);
   }
+});
+
+// LinkedIn moved its feed once without anything here noticing, and then the
+// popup said it was on the feed while the page thought it wasn't.
+test("LinkedIn's page and the popup agree on which addresses are the feed", () => {
+  const location = { origin: "https://www.linkedin.com", pathname: "/", search: "" };
+  const { route } = siteConfig("content/linkedin.js", location);
+  const run = loadScripts(["lib/settings.js", "lib/plan.js"]);
+  const at = (path) => ((location.pathname = path), route());
+
+  const feed = ["/", "/feed", "/feed/", "/feed/foryou", "/feed/foryou/", "/feed/network/"];
+  const others = ["/feed/update/urn:li:activity:1/", "/feed/hashtag/bread/", "/feed/following/", "/feed/news/", "/feedback/", "/jobs/", "/in/somebody/"];
+  for (const path of [...feed, ...others]) {
+    assert.equal(at(path), feed.includes(path) ? "feed" : "", path);
+    assert.equal(run(`unplugPlanAt(unplugSiteById("linkedin"), "${path}").exact`), feed.includes(path), path + " in the popup");
+  }
+
+  // Writing a post has an address of its own, over the page you were on.
+  assert.deepEqual([at("/feed/foryou/"), at("/sharing/compose")], ["feed", "feed"]);
+  assert.deepEqual([at("/in/somebody/"), at("/sharing/compose")], ["", ""]);
 });
 
 // The YouTube script on a page at `path`, opened from `from` in `tab`, which
