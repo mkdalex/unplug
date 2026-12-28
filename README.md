@@ -62,17 +62,17 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Trending Today** | Hides the trending news carousel. What a community's moderators pinned to the top stays |
 | **Recommended Communities** | Removes "Communities you might like" suggestions |
 | **Right Sidebar** | Hides the entire sidebar |
-| **Popular Tab** | Removes the Popular link from navigation |
-| **Explore / Communities** | Removes the Explore link and the list of your communities from the left sidebar |
+| **Popular and News** | Removes both links from the left sidebar |
+| **Explore, Games and Communities** | Removes the Explore link, Games, and the lists of recent and joined communities from the left sidebar |
 | **Chat** | Hides the chat button and panel |
 | **Notifications** | Removes the notification icon |
 | **Create Post** | Hides the create post button |
 | **Comments** | Hides comment sections on posts |
 | **Nested Replies** | Keeps the top-level comments and hides the replies under them |
 | **Comment Actions** | Hides the row of buttons under each comment (vote, reply, share) |
-| **Voting** | Removes upvote/downvote buttons and counts |
+| **Voting** | Removes upvote/downvote buttons and counts, on posts and comments |
 | **Awards** | Hides award buttons |
-| **Share Button** | Removes the share button on posts |
+| **Share Button** | Removes the share button on posts and comments |
 | **Related Posts** | Hides "More posts like this" sections |
 | **Join Buttons** | Removes join/leave community buttons |
 | **Login / Signup Nags** | Hides login walls, signup prompts, and "Get the app" banners |
@@ -168,7 +168,7 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 - YouTube is tested on the real site. Reddit, X and LinkedIn need an account or turn automated browsers away, so they're tested on stand-in pages written from what's known about the real ones. If the popup says "Not found" about something you can see on the page, please press "Report it"
 - Some toggles find things by their English text (LinkedIn's sort menu and sidebar headings, Reddit's trending and recommendation boxes, some of X's sidebar, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. The Following tabs on X and Reddit are then found by their position
 - Things you point at are found again by the names the site gives them. Some of those names are in the site's language, and a part with no name is found by its position, so either can come back one day. The picker warns you about the second kind
-- Reddit and YouTube seal off the inside of some parts of their pages. Those can only be hidden whole; the picker says so
+- Reddit and YouTube seal off the inside of some parts of their pages. What's in there can only go with the whole part, or with a switch if Unplug has one for it; the picker says which
 - Old Reddit (old.reddit.com) is a different design and isn't supported; the popup says so
 - LinkedIn is moving accounts to a new page layout. The messaging bubble toggle only knows the old one
 - Firefox forgets a copy loaded from a folder when it closes. The one from Firefox Add-ons stays
