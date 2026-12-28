@@ -8,6 +8,8 @@ Your settings (which toggles are on, the level you last picked, a mix of your ow
 
 To open Shorts in the normal player, Unplug also leaves itself two notes in the part of the browser's storage that belongs to YouTube: which Short it is just leaving, and when YouTube last refused to play one there. YouTube's own pages can read those two.
 
+To hide things, Unplug marks the page you're on with which of that site's switches are on. The site could read those marks, and tell from them that you use Unplug.
+
 All of this stays on your device, inside your own browser profile. Unplug never sends it anywhere, and we have no access to it. A backup file is only created when you download one, and only goes where you put it.
 
 ## Network requests

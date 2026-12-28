@@ -316,3 +316,23 @@ test("a bad rule only loses itself, and can't reach the rest of the page", async
   await page.until(() => !document.querySelector("#filter-button").checkVisibility());
   assert.equal(await page.run(() => document.querySelector("#first-video").checkVisibility()), true);
 });
+
+test("a crafted backup can't put styles of its own on the page", async () => {
+  // CSS closes whatever is still open where the text ends, so by itself the
+  // first of each pair looks fine. Behind it, the second one isn't a string.
+  const load = (name) => `{} #first-video { background: url(https://www.youtube.com/${name}) }`;
+  const pairs = [
+    ["a{--x:/*", `b[title="*/ } ) ${load("one")} /*"]`],
+    ["a{display:none}/*", `b[title="*/ ) ${load("two")} /*"]`],
+    ["a/*", `b[title="*/ ) ${load("three")} /*"]`],
+    ["a{--x:", `b{--y:1} } ) ${load("four")}`],
+  ];
+  const list = ["#filter-button", ...pairs.flat()];
+  const rules = list.map((selector, i) => ({ id: "r" + i, selector, tier: 1, label: "", enabled: true, createdAt: 1 }));
+  await unplug.set({ _customHides: { youtube: rules } });
+  const page = await unplug.open(SEARCH);
+  await page.until(() => !document.querySelector("#filter-button").checkVisibility());
+  assert.equal(await page.run(() => getComputedStyle(document.querySelector("#first-video")).backgroundImage), "none");
+  const css = await page.inside(() => [...document.querySelector("#unplug-custom-style").sheet.cssRules].map((rule) => rule.cssText));
+  assert.deepEqual(css.filter((rule) => !/^html:not.*\{ display: none !important; \}$/.test(rule)), []);
+});
