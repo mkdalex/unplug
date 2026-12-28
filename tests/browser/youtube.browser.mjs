@@ -115,6 +115,23 @@ test("a Short opens in the normal player, however it's reached", async () => {
   await page.until(() => location.pathname === "/@bakery/videos" && document.getElementById("channel-videos"));
 });
 
+// In a narrower window YouTube has a small sidebar, with nothing but icons.
+test("a channel's Shorts tab goes, whatever Shorts are called", async () => {
+  await unplug.reset("hideShorts");
+  const page = await unplug.open("https://www.youtube.com/@bakery/videos");
+  const isGone = (name) => !document.querySelector(`yt-tab-shape[tab-title="${name}"]`).checkVisibility();
+  await page.until(isGone, "Shorts");
+  await page.run(() => {
+    document.querySelector('yt-tab-shape[tab-title="Shorts"]').setAttribute("tab-title", "ショート");
+    const path = document.querySelector("ytd-guide-renderer path").outerHTML;
+    document.querySelector("ytd-guide-renderer").outerHTML =
+      `<ytd-mini-guide-entry-renderer><a aria-label="ショート" href="/shorts/"><svg>${path}</svg></a></ytd-mini-guide-entry-renderer>`;
+  });
+  await settled(300);
+  assert.equal(await page.run(isGone, "ショート"), true);
+  assert.equal(await page.run(isGone, "Videos"), false);
+});
+
 test("a Short that YouTube sends back is left open, instead of going round and round", async () => {
   await unplug.reset("hideShorts");
   for (const id of ["sent-back01", "sent-back02"]) {

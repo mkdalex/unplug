@@ -334,14 +334,16 @@
 
   // What Shorts are called in the language YouTube is in ("ショート" in
   // Japanese), read off the sidebar's Shorts entry, which its icon gives away.
+  // In a narrower window that's a small sidebar, with the names in labels.
   function shortsName() {
-    const link = document.querySelector('ytd-guide-entry-renderer a[title]:has(path[d^="m13.467 1.19-8 4.7"])');
-    return (link && link.title) || "Shorts";
+    const icon = document.querySelector(':is(ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer) path[d^="m13.467 1.19-8 4.7"]');
+    const link = icon && icon.closest("a");
+    return (link && (link.title || link.getAttribute("aria-label"))) || "Shorts";
   }
 
   // Marks Shorts that only a "SHORTS" badge or their name identifies: tiles,
-  // shelves, a channel's Shorts tab and the filter for them in search. Anything that links to /shorts/ is
-  // hidden by CSS alone (content/unplug.css).
+  // shelves, a channel's Shorts tab and the filter for them in search. Anything
+  // that links to /shorts/ is hidden by CSS alone (content/unplug.css).
   function markShorts() {
     const shorts = new Set();
     const name = shortsName();
