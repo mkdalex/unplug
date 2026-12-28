@@ -5,9 +5,14 @@
  * text, or by what's around it, content/reddit.js finds and marks with
  * data-unplug-reddit-* attributes.
  *
+ * The buttons under posts and comments and the top of the left sidebar are in
+ * the shadow root of a component. No selector gets in there, except by the
+ * parts reddit.js gives them.
+ *
  * Pattern:
  *   html[data-unplug-<settingKey>="true"]  →  setting is ON
  *   [data-unplug-reddit-<marker>="true"]   →  JS-marked element
+ *   <component>::part(unplug-<marker>)     →  the same, inside a component
  */
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -33,9 +38,9 @@ html[data-unplug-redditHideFeed="true"][data-unplug-route="home"] [data-unplug-c
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   2. HIDE POPULAR TAB (nav link)
+   2. HIDE POPULAR AND NEWS (left sidebar)
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHidePopular="true"] [data-unplug-reddit-nav-popular="true"] {
+html[data-unplug-redditHidePopular="true"] left-nav-top-section::part(unplug-popular) {
   display: none !important;
 }
 
@@ -61,9 +66,12 @@ html[data-unplug-redditGrayThumbnails="true"] faceplate-img img {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   5. HIDE EXPLORE / COMMUNITIES NAV
+   5. HIDE EXPLORE, GAMES AND THE LISTS OF COMMUNITIES (left sidebar)
+   Recent is one of those too. Each goes with the line under it.
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideExplore="true"] [data-unplug-reddit-nav-explore="true"] {
+html[data-unplug-redditHideExplore="true"] left-nav-top-section::part(unplug-explore),
+html[data-unplug-redditHideExplore="true"] reddit-sidebar-nav :is([noun="games_drawer"], reddit-recent-pages, #recent-communities-section, faceplate-expandable-section-helper:has([aria-controls="communities_section"])),
+html[data-unplug-redditHideExplore="true"] reddit-sidebar-nav :is([noun="games_drawer"], reddit-recent-pages, #recent-communities-section, faceplate-expandable-section-helper:has([aria-controls="communities_section"])) + hr {
   display: none !important;
 }
 
@@ -111,7 +119,8 @@ html[data-unplug-redditHideTrending="true"] shreddit-trending-topics {
 /* ══════════════════════════════════════════════════════════════════════════
    11. HIDE RECOMMENDED COMMUNITIES
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideRecommended="true"] [data-unplug-reddit-recommended="true"] {
+html[data-unplug-redditHideRecommended="true"] [data-unplug-reddit-recommended="true"],
+html[data-unplug-redditHideRecommended="true"] in-feed-community-recommendations {
   display: none !important;
 }
 
@@ -127,38 +136,32 @@ html[data-unplug-redditHideComments="true"] [data-testid="comment"] {
 /* ══════════════════════════════════════════════════════════════════════════
    13. HIDE UPVOTE / DOWNVOTE
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideVoting="true"] [data-unplug-reddit-voting="true"],
-html[data-unplug-redditHideVoting="true"] button[aria-label*="vote" i],
-html[data-unplug-redditHideVoting="true"] shreddit-post faceplate-number,
-html[data-unplug-redditHideVoting="true"] [data-testid="post-votes-container"] {
+html[data-unplug-redditHideVoting="true"] shreddit-post::part(unplug-votes),
+html[data-unplug-redditHideVoting="true"] shreddit-comment-action-row::part(unplug-votes) {
   display: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
    14. HIDE AWARDS
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideAwards="true"] award-button,
-html[data-unplug-redditHideAwards="true"] shreddit-post-award-button,
-html[data-unplug-redditHideAwards="true"] button[aria-label*="award" i],
-html[data-unplug-redditHideAwards="true"] [data-testid="award-button"] {
+html[data-unplug-redditHideAwards="true"] shreddit-post::part(unplug-awards),
+html[data-unplug-redditHideAwards="true"] award-button {
   display: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
    15. HIDE SHARE BUTTON
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-redditHideShareBtn="true"] shreddit-post-share-button,
-html[data-unplug-redditHideShareBtn="true"] [data-testid="share-button"],
+html[data-unplug-redditHideShareBtn="true"] shreddit-post::part(unplug-share),
+html[data-unplug-redditHideShareBtn="true"] shreddit-post [slot="ssr-share-button"],
+html[data-unplug-redditHideShareBtn="true"] shreddit-comment-share-button,
 html[data-unplug-redditHideShareBtn="true"] button[aria-label*="share" i],
 html[data-unplug-redditHideShareBtn="true"] button:has(> span:is([icon-name="share"], [icon-name="share-ios"])) {
   display: none !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   15b. HIDE COMMENT ACTIONS (vote count, reply, share, award - per comment)
-   shreddit-comment-action-row is a real custom element, directly
-   targetable - no JS marking needed, unlike the post-level equivalents
-   above which rely on generic aria-label matching.
+   15b. HIDE COMMENT ACTIONS (the whole row: votes, reply, award, share)
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-redditHideCommentActions="true"] shreddit-comment-action-row {
   display: none !important;

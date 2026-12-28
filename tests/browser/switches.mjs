@@ -14,10 +14,12 @@ import { switchesOf } from "./driver.mjs";
 // The three below run where Unplug's scripts do.
 
 // Notes how the page looks with nothing on, and which switches it has an
-// example for.
+// example for. That goes for what's in the components' shadow roots too.
 function remember() {
+  const everything = (root) => [...root.querySelectorAll("*")].flatMap((el) => [el, ...(el.shadowRoot ? everything(el.shadowRoot) : [])]);
   window.isThere = (el) => el.checkVisibility({ visibilityProperty: true });
-  window.things = [...document.body.querySelectorAll("*")]
+  window.around = (el, css) => el.closest(css) || (el.getRootNode() !== document && window.around(el.getRootNode().host, css));
+  window.things = everything(document.body)
     .filter((el) => window.isThere(el) && !el.closest("[data-unplug-card]"))
     .map((el) => ({ el, filter: getComputedStyle(el).filter }));
   return window.things.flatMap(({ el }) => [el.dataset.hiddenBy, el.dataset.restyledBy].join(" ").split(" ")).filter(Boolean);
@@ -38,7 +40,7 @@ function whatsWrong(key) {
   const problems = [];
   for (const { el, filter } of window.things) {
     if (!window.isThere(el)) {
-      if (!el.closest(hides)) problems.push(`${key} also hides ${describe(el)}`);
+      if (!window.around(el, hides)) problems.push(`${key} also hides ${describe(el)}`);
       continue;
     }
     if (el.matches(hides)) problems.push(`${key} doesn't hide ${describe(el)}`);

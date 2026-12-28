@@ -22,6 +22,40 @@ const isOpen = (id) => document.getElementById(id).tabIndex === 0;
 test("each switch hides its own things and nothing else", () =>
   checkSwitches(unplug, "reddit", "content/reddit.css", [HOME, COMMUNITY, POST]));
 
+// Counts the frames that show something from inside a component.
+function countFlashes(css) {
+  const roots = () => [...document.querySelectorAll("shreddit-post, left-nav-top-section")].map((el) => el.shadowRoot).filter(Boolean);
+  window.found = () => roots().flatMap((root) => [...root.querySelectorAll(css)]);
+  window.flashes = 0;
+  const look = () => requestAnimationFrame(() => setTimeout(() => { // after it was drawn
+    if (window.found().some((el) => el.checkVisibility())) window.flashes++;
+    look();
+  }));
+  look();
+}
+
+// Reddit's components draw their buttons once their script has loaded, some
+// only when you scroll near them, and may draw them anew at any time.
+test("buttons that turn up late are gone before anybody sees them", async () => {
+  await unplug.reset("redditHideVoting", "redditHidePopular");
+  const page = await unplug.open(HOME + "?later");
+  await page.run(countFlashes, "[upvote], [href='/r/popular/']");
+  await settled(300);
+  await page.run(() => window.arrive());
+  await page.until(() => window.found().length > 1);
+  await settled(300);
+  await page.run(() => {
+    for (const el of window.found()) {
+      const root = el.getRootNode();
+      root.innerHTML = root.innerHTML.replaceAll(/ part="[^"]*"/g, "");
+    }
+  });
+  await settled(300);
+  assert.equal(await page.run(() => window.flashes), 0);
+  assert.equal(await page.run(() => window.found().every((el) => !el.checkVisibility())), true);
+  assert.deepEqual(page.errors, []);
+});
+
 test("hiding the home feed leaves the rest of Reddit alone", async () => {
   await unplug.reset("redditHideFeed");
   const page = await unplug.open(HOME);

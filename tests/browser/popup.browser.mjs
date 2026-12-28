@@ -51,10 +51,13 @@ const outlined = () =>
     .filter((box) => box.style.display !== "none")
     .map((box) => box.className);
 
-// Things labelled as this switch's, that aren't inside another one.
+// Things labelled as this switch's, that aren't inside another one. A line
+// between two boxes goes with them, but isn't something to count.
 const labelled = (key) => {
   const css = `[data-hidden-by~="${key}"], [data-restyled-by~="${key}"]`;
-  return [...document.querySelectorAll(css)].filter((el) => !el.parentElement.closest(css)).length;
+  const outermost = (root) => [...root.children].flatMap((el) =>
+    el.matches(css) ? [el] : [...outermost(el), ...(el.shadowRoot ? outermost(el.shadowRoot) : [])]);
+  return outermost(document).filter((el) => el.localName !== "hr").length;
 };
 
 // What the popup says about each switch as the pointer gets to it.

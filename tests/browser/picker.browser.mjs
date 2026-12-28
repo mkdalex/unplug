@@ -131,6 +131,31 @@ for (const [address, what, spot, key, title] of KNOWN) {
   });
 }
 
+test("so does pointing at something Reddit seals off", async () => {
+  const page = await startFromPopup("https://www.reddit.com/", "redditHideVoting", "redditHidePopular");
+  const middle = (component, css) => page.run((c, inner) => {
+    window.aimed = document.querySelector(c).shadowRoot.querySelector(inner);
+    const r = window.aimed.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, component, css);
+  await page.click(await middle("shreddit-post", "[upvote]"));
+  assert.equal((await page.inside(drawn)).title, "Hide “Votes”?");
+  // The next size up is the post, which is no secret.
+  await page.press("ArrowUp");
+  assert.doesNotMatch((await page.inside(drawn)).title, /Votes/);
+  await page.press("ArrowDown");
+  await page.press("Enter");
+  await page.until(() => !window.aimed.checkVisibility());
+  assert.equal(await unplug.get("redditHideVoting"), true);
+
+  await unplug.tell({ type: "unplug:enter-pick-mode" });
+  await page.click(await middle("left-nav-top-section", "[href='/news/']"));
+  const bar = await page.inside(drawn);
+  assert.match(bar.title, /^Hide “Popular”\?/);
+  assert.match(bar.note, /News/);
+  assert.deepEqual(page.errors, []);
+});
+
 test("a link among those a switch covers can go by itself, or with the rest", async () => {
   const page = await startFromPopup(SEARCH, "hideExplore");
   await page.click("[title=Gaming]");

@@ -3,7 +3,8 @@
  *
  * Opens the home page on Following, and finds the things a stylesheet can't:
  * those known by their text, or by what's around them. Each gets a
- * data-unplug-reddit-* attribute for content/reddit.css to go by.
+ * data-unplug-reddit-* attribute for content/reddit.css to go by. What's in a
+ * component's shadow root gets a part, unplug-*, for the same reason.
  *
  * Settings sync and page observation come from lib/site-runtime.js.
  *
@@ -26,10 +27,7 @@
   const MAIN_CONTENT = "shreddit-feed, shreddit-post, shreddit-comment-tree, main, #main-content";
 
   // Navigation chrome: the top bar and the left sidebar.
-  const NAV_SCOPE = [
-    "header", "nav", "[role='navigation']", "#left-sidebar", "#left-sidebar-container",
-    "reddit-sidebar-nav", "left-sidebar-nav", "[data-testid='left-sidebar']",
-  ].join(", ");
+  const NAV_SCOPE = "header, nav, [role='navigation'], #left-sidebar-container";
 
   // The home page: its own address, and the ones for its sort orders.
   const HOME = /^\/(best|hot|new|top|rising)?\/?$/;
@@ -161,10 +159,7 @@
   const isPath = (path, base) => path === base || path === base + "/" || path.startsWith(base + "/");
 
   function markNavItems() {
-    const marks = unplugMarks([
-      "data-unplug-reddit-nav-popular", "data-unplug-reddit-nav-explore", "data-unplug-reddit-nav-chat",
-      "data-unplug-reddit-nav-create", "data-unplug-reddit-nav-notifs",
-    ]);
+    const marks = unplugMarks(["data-unplug-reddit-nav-chat", "data-unplug-reddit-nav-create", "data-unplug-reddit-nav-notifs"]);
 
     const seen = new Set(); // nav scopes nest (a nav inside the header)
     for (const scope of document.querySelectorAll(NAV_SCOPE)) {
@@ -176,8 +171,6 @@
         const path = pathOf(el);
         const row = el.closest("li, faceplate-tracker, [role='listitem']") || el;
 
-        if (text === "popular" || isPath(path, "/r/popular")) marks.add("data-unplug-reddit-nav-popular", row);
-        if (text === "explore" || isPath(path, "/explore")) marks.add("data-unplug-reddit-nav-explore", row);
         if (text === "chat" || isPath(path, "/chat")) marks.add("data-unplug-reddit-nav-chat", row);
         if (text === "create" || text === "create post" || SUBMIT_PATH.test(path)) {
           marks.add("data-unplug-reddit-nav-create", row);
@@ -196,10 +189,6 @@
         "[data-testid='notification-count'], faceplate-tracker[noun='notification']"],
       ["data-unplug-reddit-nav-create",
         "shreddit-composer-button, [data-testid='create-post'], faceplate-tracker[noun='create_post']"],
-      // The explore link above, plus the left sidebar's communities section -
-      // not the whole sidebar, which this used to take with it.
-      ["data-unplug-reddit-nav-explore",
-        "#communities-section, nav[aria-label='Communities'], [data-testid='left-sidebar-communities']"],
     ]) {
       for (const el of document.querySelectorAll(css)) if (!inUgc(el)) marks.add(attr, el);
     }
@@ -217,7 +206,7 @@
 
   const HEADINGS = [
     [TRENDING, /^(trending|popular today|today's top)/],
-    [RECOMMENDED, /^(recommended|communities you might|similar to|you might also like|popular communities|top communities)/],
+    [RECOMMENDED, /^(recommended|suggested communities|communities you might|similar to|you might also like|popular communities|top communities)/],
     // Not "Related Communities": that's a box moderators make.
     [RELATED, /^(related(?! (sub|communit))|more posts|more like this)/],
   ];
@@ -305,23 +294,32 @@
     unplugMark("data-unplug-reddit-login-nag", nags);
   }
 
-  /* ── Mark what's around the voting buttons ────────────────────────── */
+  /* ── What Reddit's components draw themselves ─────────────────────── */
 
-  const votedPosts = new WeakSet();
+  // The buttons under a post, and under a comment.
+  const buttonsIn = (root) => ({
+    "unplug-votes": votesIn(root),
+    "unplug-share": Array.from(root.querySelectorAll("shreddit-post-share-button")),
+    "unplug-awards": Array.from(root.querySelectorAll("award-button")),
+  });
 
-  // The container holding both buttons and the count, once per post. The
-  // buttons themselves are left to the stylesheet.
-  function markVoting() {
-    for (const post of document.querySelectorAll("shreddit-post")) {
-      if (votedPosts.has(post)) continue;
-      const voteBtn = post.querySelector("[aria-label*='vote' i]");
-      if (!voteBtn) continue;
-      votedPosts.add(post);
-      const container = voteBtn.closest("[class*='vote'], div:has(> button[aria-label*='vote' i])");
-      if (container && container !== post && post.contains(container)) {
-        container.setAttribute("data-unplug-reddit-voting", "true");
-      }
-    }
+  // Both arrows with the number between them, and whatever is only around
+  // those, so that no gap is left. Without that name, just the arrows.
+  function votesIn(root) {
+    const arrows = Array.from(root.querySelectorAll("button[upvote], button[downvote]"));
+    let box = arrows.length ? arrows[0].closest(".rpl-vote-button-group") : null;
+    if (!box) return arrows;
+    while (box.parentElement && box.parentElement.childElementCount === 1) box = box.parentElement;
+    return [box];
+  }
+
+  // The first few links of the left sidebar.
+  function linksIn(root) {
+    const to = (...paths) =>
+      Array.from(root.querySelectorAll("a[href]"))
+        .filter((a) => paths.some((path) => isPath(pathOf(a), path)))
+        .map((a) => a.closest("li") || a);
+    return { "unplug-popular": to("/r/popular", "/news"), "unplug-explore": to("/explore") };
   }
 
   // What the home page shows instead of its feed. "r/name" in the box goes
@@ -348,14 +346,15 @@
     passes: [
       { keys: ["redditHideAds"], run: markPromoted },
       { keys: ["redditHideFeed"], run: markFeedTabs },
-      {
-        keys: ["redditHidePopular", "redditHideExplore", "redditHideChat", "redditHideNotifs", "redditHideCreatePost"],
-        run: markNavItems,
-      },
+      { keys: ["redditHideChat", "redditHideNotifs", "redditHideCreatePost"], run: markNavItems },
+      { keys: ["redditHidePopular", "redditHideExplore"], run: unplugInside("left-nav-top-section", linksIn) },
       { keys: ["redditHideTrending", "redditHideRecommended", "redditHideRelated"], run: markBoxes },
       { keys: ["redditHideJoinBtns"], run: markJoinBtns },
       { keys: ["redditHideLoginNag"], run: markLoginNag },
-      { keys: ["redditHideVoting"], run: markVoting },
+      {
+        keys: ["redditHideVoting", "redditHideShareBtn", "redditHideAwards"],
+        run: unplugInside("shreddit-post, shreddit-comment-action-row", buttonsIn),
+      },
       { keys: ["redditOpenFollowing"], run: openFollowing, acts: true },
     ],
     cards: [homeCard],

@@ -1,7 +1,15 @@
 <!DOCTYPE html>
 <!--
   Stands in for www.reddit.com. Reddit turns automated browsers away, so this is
-  written from what's known of its markup rather than copied from a live page.
+  written from what's known of its markup rather than copied from a live page:
+  people's screenshots, and what open-source extensions for it (RedditEnhancer,
+  REScue, reddittweaks, MinimalReddit) say it looked like at the end of 2026.
+
+  The buttons under a post or comment and the first links on the left aren't in
+  the page itself. They're in the shadow root of a component, which gets one
+  once its script has loaded: see insides() at the bottom. Open the page with
+  ?later to have that wait for window.arrive().
+
   See stand-in.js.
 -->
 <html lang="en">
@@ -14,6 +22,7 @@
   header { display: flex; gap: 12px; height: 56px; align-items: center; }
   #layout { display: flex; gap: 24px; }
   #left-sidebar-container { width: 240px; }
+  left-nav-top-section, summary { display: block; }
   main { width: 640px; }
   aside { width: 300px; }
   shreddit-post { padding: 12px; border-bottom: 1px solid #ccc; }
@@ -31,14 +40,27 @@
   <a href="/login">Log In</a> <a href="/app">Get the app</a>
 </header>
 <div id="layout">
-  <div id="left-sidebar-container"><reddit-sidebar-nav><ul>
-    <li><a href="/">Home</a></li>
-    <li data-hidden-by="redditHidePopular"><a href="/r/popular/">Popular</a></li>
-    <li data-hidden-by="redditHideExplore"><a href="/explore/">Explore</a></li>
-    <li><a href="/r/ChatGPT/">r/ChatGPT</a></li>
-    <li><a href="/subreddits/create">Create a community</a></li>
-    <li><a href="/r/news/">r/news</a></li>
-  </ul></reddit-sidebar-nav></div>
+  <flex-left-nav-container id="left-sidebar-container"><reddit-sidebar-nav id="left-sidebar"><nav aria-label="Primary">
+    <left-nav-top-section>
+      <li slot="sr-creation-entrypoint-experiment"><a href="/subreddits/create">Start a community</a></li>
+    </left-nav-top-section>
+    <hr>
+    <faceplate-tracker noun="games_drawer" data-hidden-by="redditHideExplore"><a href="/games">Games on Reddit</a></faceplate-tracker>
+    <hr data-hidden-by="redditHideExplore">
+    <faceplate-expandable-section-helper><details open>
+      <summary aria-controls="multireddits_section">Custom feeds</summary>
+      <div id="multireddits_section"><a href="/user/me/m/quiet/">quiet</a></div>
+    </details></faceplate-expandable-section-helper>
+    <hr>
+    <reddit-recent-pages data-hidden-by="redditHideExplore"><a href="/r/news/">r/news</a></reddit-recent-pages>
+    <hr data-hidden-by="redditHideExplore">
+    <faceplate-expandable-section-helper data-hidden-by="redditHideExplore"><details open>
+      <summary aria-controls="communities_section">Communities</summary>
+      <div id="communities_section"><a href="/r/ChatGPT/">r/ChatGPT</a></div>
+    </details></faceplate-expandable-section-helper>
+    <hr data-hidden-by="redditHideExplore">
+    <nav aria-label="Reddit resources"><a href="/about">About Reddit</a></nav>
+  </nav></reddit-sidebar-nav></flex-left-nav-container>
 
   <main id="main-content">
     <template data-at="^/$">
@@ -52,9 +74,7 @@
           <a data-testid="post_author_link" href="/user/someone">u/someone</a>
           <img alt="A budget" data-restyled-by="redditGrayThumbnails">
           <shreddit-join-button data-hidden-by="redditHideJoinBtns"><button>Join</button></shreddit-join-button>
-          <div class="vote-box" data-hidden-by="redditHideVoting"><button aria-label="Upvote">▲</button><faceplate-number>41</faceplate-number><button aria-label="Downvote">▼</button></div>
-          <award-button data-hidden-by="redditHideAwards"><button aria-label="Give award">🏅</button></award-button>
-          <shreddit-post-share-button data-hidden-by="redditHideShareBtn"><button aria-label="Share">Share</button></shreddit-post-share-button>
+          <p>Poll: <faceplate-number>1200</faceplate-number> votes <button aria-label="Vote">Vote</button></p>
         </shreddit-post></article>
         <article><shreddit-post data-hidden-by="redditHideAds"><a slot="title" href="https://example.com/">Buy things</a> <span>Promoted</span></shreddit-post></article>
         <shreddit-ad-post data-hidden-by="redditHideAds">Buy more things</shreddit-ad-post>
@@ -62,6 +82,7 @@
           <a slot="title" href="/r/test/comments/3/y/">Why do promoted posts exist?</a>
           <div slot="text-body"><div class="md"><p>I hate how things get promoted.</p></div></div>
         </shreddit-post></article>
+        <in-feed-community-recommendations data-hidden-by="redditHideRecommended"><h2>Suggested communities</h2><div>r/g</div><div>r/h</div></in-feed-community-recommendations>
       </shreddit-feed>
     </template>
 
@@ -73,11 +94,18 @@
     </template>
 
     <template data-at="/comments/">
-      <shreddit-post><a slot="title" href="/r/test/comments/1/x/">How to create a budget for chat apps</a></shreddit-post>
+      <shreddit-post view-context="CommentsPage">
+        <a slot="title" href="/r/test/comments/1/x/">How to create a budget for chat apps</a>
+        <rpl-dropdown slot="ssr-share-button" data-hidden-by="redditHideShareBtn"><button>Share</button></rpl-dropdown>
+      </shreddit-post>
       <shreddit-comment-tree data-hidden-by="redditHideComments">
         <shreddit-comment depth="0">
           <div slot="comment"><div class="md"><p><strong>Recommended</strong>: read the docs</p><h3>Related work</h3></div></div>
-          <shreddit-comment-action-row data-hidden-by="redditHideCommentActions"><button data-hidden-by="redditHideVoting" aria-label="Upvote">▲</button> <button>Reply</button></shreddit-comment-action-row>
+          <shreddit-comment-action-row data-hidden-by="redditHideCommentActions">
+            <faceplate-tracker slot="comment-reply"><button>Reply</button></faceplate-tracker>
+            <award-button slot="comment-award" data-hidden-by="redditHideAwards"><button>🏅</button></award-button>
+            <shreddit-comment-share-button slot="comment-share" data-hidden-by="redditHideShareBtn"></shreddit-comment-share-button>
+          </shreddit-comment-action-row>
           <shreddit-comment depth="1" data-hidden-by="redditHideReplies"><div slot="comment"><p>I did. It wasn't in there.</p></div></shreddit-comment>
         </shreddit-comment>
       </shreddit-comment-tree>
@@ -106,6 +134,46 @@
     window.pressed.push(tab.id);
     if (window.tabsWork) for (const other of tab.parentElement.querySelectorAll("button")) other.tabIndex = other === tab ? 0 : -1;
   });
+
+  // What the components draw in their shadow roots.
+  const VOTES = `
+    <span data-hidden-by="redditHideVoting"><shreddit-vote-animations><span class="rpl-vote-button-group">
+      <button upvote aria-pressed="false">▲</button><span><faceplate-number>41</faceplate-number></span><button downvote aria-pressed="false">▼</button>
+    </span></shreddit-vote-animations></span>`;
+  const insides = {
+    "shreddit-post": (post) => `
+      <slot name="title"></slot><slot name="text-body"></slot><slot></slot>
+      <rpl-action-bar><div data-testid="action-row">
+        ${VOTES}
+        <a href="/r/test/comments/1/x/">12 comments</a>
+        <award-button data-hidden-by="redditHideAwards"><button>🏅</button></award-button>
+        ${post.hasAttribute("view-context")
+          ? '<slot name="ssr-share-button"></slot>'
+          : '<slot name="share-button"><shreddit-post-share-button data-hidden-by="redditHideShareBtn"></shreddit-post-share-button></slot>'}
+      </div></rpl-action-bar>`,
+    "shreddit-comment-action-row": () => `
+      <div>${VOTES}<slot name="comment-reply"></slot><slot name="comment-award"></slot><slot name="comment-share"></slot></div>`,
+    "shreddit-post-share-button": () => `<button part="share-button">Share</button>`,
+    "shreddit-comment-share-button": () => `<button part="share-button">Share</button>`,
+    "left-nav-top-section": () => `
+      <ul>
+        <li><a href="/?feed=home">Home</a></li>
+        <li data-hidden-by="redditHidePopular"><a href="/r/popular/">Popular</a></li>
+        <li data-hidden-by="redditHidePopular"><a href="/news/">News</a></li>
+        <li data-hidden-by="redditHideExplore"><a href="/explore/">Explore</a></li>
+        <slot name="sr-creation-entrypoint-experiment"></slot>
+      </ul>`,
+  };
+  window.arrive = () => {
+    for (const [name, draw] of Object.entries(insides)) {
+      customElements.define(name, class extends HTMLElement {
+        connectedCallback() {
+          if (!this.shadowRoot) this.attachShadow({ mode: "open" }).innerHTML = draw(this);
+        }
+      });
+    }
+  };
+  if (!location.search.includes("later")) window.arrive();
 </script>
 <script src="/stand-in.js"></script>
 </body>

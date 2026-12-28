@@ -166,6 +166,7 @@ function siteConfig(file) {
     MutationObserver: class { observe() {} disconnect() {} },
     performance: { now: () => 0 },
     unplugCalmCard: () => ({}),
+    unplugInside: (components, find) => Object.assign(() => {}, { components: components.split(", "), find }),
     unplugLabel: () => "",
     unplugPresser: () => () => {},
     unplugStartSite: (c) => (config = c),
@@ -175,7 +176,8 @@ function siteConfig(file) {
 
 // The CSS hides what the passes mark, and passes only run for the settings
 // they list - so a mark used by a setting that isn't listed would never be
-// there, and the switch would do nothing.
+// there, and the switch would do nothing. The same goes for the parts they
+// give to what's inside a component.
 test("every mark a setting's CSS relies on is made by a pass that runs for it", () => {
   for (const [file, css] of [
     ["content/unplug.js", "content/unplug.css"],
@@ -201,6 +203,14 @@ test("every mark a setting's CSS relies on is made by a pass that runs for it", 
     for (const selector of read(css).replace(/\/\*[\s\S]*?\*\//g, "").split(/[,{}]/)) {
       const key = (/html\[data-unplug-(\w+)="true"\]/.exec(selector) || [])[1];
       if (!keys.has(key)) continue;
+      const [, component, part] = /([\w-]+)::part\(([\w-]+)\)/.exec(selector) || [];
+      if (part) {
+        const given = config.passes.some(
+          (p) => p.keys.includes(key) && p.run.find && p.run.components.includes(component) && sourceOf(p.run.find.name).includes(`"${part}"`)
+        );
+        assert.ok(given, `${key} needs ${part} in ${component}, which no pass gives it`);
+        checked++;
+      }
       for (const [, mark] of selector.matchAll(/[^l]\[(data-unplug-[a-z-]+)="true"\]/g)) {
         const made = config.passes.some((p) => p.keys.includes(key) && sourceOf(p.run.name).includes(mark));
         assert.ok(made, `${key} needs ${mark}, which no pass makes for it`);
