@@ -201,13 +201,14 @@ With Node 22 or newer, and nothing to install:
 ```
 npm test               # quick checks in Node
 npm run test:browser   # the real extension in Chrome or Edge, offline
+npm run test:firefox   # the same in Firefox
 npm run package        # unplug.zip for the stores, from the last commit
 npm run pictures       # the pictures in docs/, for this page and the stores
 ```
 
 The quick checks make sure that the manifest, the settings registry and the site scripts agree (every toggle is wired to something, every site's hosts match its content script), and cover the clickbait scorer and Calm Titles against real titles, levels, pauses, backup and restore, and how the picker names things.
 
-The browser tests load the extension into a real browser, press its toolbar button and use its mouse and keyboard, on stand-in pages served at the sites' own addresses. They turn every switch on by itself: it has to hide what the page marks as its own (`data-hidden-by="hideShorts"`) and nothing else, so a new switch needs an example in `tests/browser/pages/`. YouTube's stand-in follows the real site's markup. The other three are written from what's known about it, so check those sites by hand when you change something there. X has two, one for each version of its site, and YouTube one more for the video page it's trying out. Set `BROWSER_PATH` to use a particular browser.
+The browser tests load the extension into a real browser, press its toolbar button and use its mouse and keyboard, on stand-in pages served at the sites' own addresses. They turn every switch on by itself: it has to hide what the page marks as its own (`data-hidden-by="hideShorts"`) and nothing else, so a new switch needs an example in `tests/browser/pages/`. YouTube's stand-in follows the real site's markup. The other three are written from what's known about it, so check those sites by hand when you change something there. X has two, one for each version of its site, and YouTube one more for the video page it's trying out. Run them in both kinds of browser: a page looks a little different to an extension's scripts in Firefox, so things can work in one and not in the other. Set `BROWSER_PATH` to use a particular browser.
 
 Where things live:
 

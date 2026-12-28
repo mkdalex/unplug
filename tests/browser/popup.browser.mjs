@@ -47,7 +47,7 @@ async function open(address, hidden = "Click a part", browser = unplug) {
 // How many boxes Unplug has drawn around things on the page, and their look.
 const outlined = () =>
   [...document.querySelectorAll("div[data-unplug-ui]")]
-    .flatMap((host) => [...chrome.dom.openOrClosedShadowRoot(host).querySelectorAll(".box")])
+    .flatMap((host) => [...(host.openOrClosedShadowRoot || chrome.dom.openOrClosedShadowRoot(host)).querySelectorAll(".box")])
     .filter((box) => box.style.display !== "none")
     .map((box) => box.className);
 

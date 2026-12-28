@@ -27,9 +27,7 @@ const says = (id, words) =>
 async function restore(contents) {
   const file = path.join(unplug.dir, "backup.json");
   fs.writeFileSync(file, contents);
-  const { root } = await page.send("DOM.getDocument");
-  const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#restore-file" });
-  await page.send("DOM.setFileInputFiles", { nodeId, files: [file] });
+  await page.choose("#restore-file", file);
 }
 
 const strictSites = (n) => document.querySelectorAll(".site-levels [data-level=strict][aria-pressed=true]").length === n;

@@ -18,7 +18,7 @@ const settled = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // What Unplug has drawn over the page: runs where its scripts do.
 function drawn() {
-  const layers = [...document.querySelectorAll("div[data-unplug-ui]")].map((host) => chrome.dom.openOrClosedShadowRoot(host));
+  const layers = [...document.querySelectorAll("div[data-unplug-ui]")].map((host) => host.openOrClosedShadowRoot || chrome.dom.openOrClosedShadowRoot(host));
   const all = (css) => layers.flatMap((layer) => [...layer.querySelectorAll(css)]);
   const text = (css) => all(css).map((el) => el.textContent).join(" ");
   return {
@@ -31,6 +31,8 @@ function drawn() {
 }
 
 async function start(page) {
+  // The defaults hide a few things until your settings are in.
+  await page.until(() => !document.documentElement.matches('[data-unplug-hideShorts="true"]'));
   await page.run(() => {
     window.seen = [...document.body.querySelectorAll("*")].filter((el) => el.checkVisibility());
     window.describe = (el) => `${window.seen.indexOf(el)} <${el.localName}${el.id && "#" + el.id}> ${el.textContent.replace(/\s+/g, " ").trim().slice(0, 30)}`;

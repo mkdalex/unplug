@@ -59,7 +59,7 @@ test("buttons that turn up late are gone before anybody sees them", async () => 
 test("so is what comes in while the page is still loading", async () => {
   await unplug.reset("redditHideVoting");
   const page = await unplug.open(COMMUNITY);
-  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `(${countFlashes})("[upvote]")` });
+  await page.early(countFlashes, "[upvote]");
   await page.goto(HOME + "?slow");
   assert.equal(await page.run(() => window.found().length > 1), true);
   assert.equal(await page.run(() => window.flashes), 0);
@@ -85,9 +85,10 @@ test("the box on the empty home page searches, or goes straight to a community",
   const type = async (text) => {
     await page.until(() => document.querySelector("[data-unplug-card=reddit-home]"));
     await page.inside(() => {
-      chrome.dom.openOrClosedShadowRoot(document.querySelector("[data-unplug-card=reddit-home]")).querySelector("input").focus();
+      const card = document.querySelector("[data-unplug-card=reddit-home]");
+      (card.openOrClosedShadowRoot || chrome.dom.openOrClosedShadowRoot(card)).querySelector("input").focus();
     });
-    await page.send("Input.insertText", { text });
+    await page.type(text);
     await page.press("Enter");
   };
   await type("r/AskHistorians");
