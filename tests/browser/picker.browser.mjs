@@ -111,6 +111,9 @@ const KNOWN = [
   [WATCH, "the Subscribe button", "#subscribe-button button", "hideSubscribeBtn", "Hide “Subscribe”?"],
   [SEARCH, "a Short among the results, by its title", "ytd-video-renderer[data-hidden-by=hideShorts] #video-title", "hideShorts", "Hide “Shorts”?"],
   ["https://www.reddit.com/", "an ad, by its title", "shreddit-post[data-hidden-by=redditHideAds] a", "redditHideAds", "Hide “Promoted posts”?"],
+  ["https://x.com/home", "an ad on the older X", "[data-hidden-by=xHideAds] article div", "xHideAds", "Hide “Promoted posts”?"],
+  ["https://x.com/home?new", "an ad on the rebuilt X", "[data-hidden-by=xHideAds] article div", "xHideAds", "Hide “Promoted posts”?"],
+  ["https://x.com/bob/status/200?new", "a reply on the rebuilt X", "li[data-index='3'] article div", "xHideReplies", "Hide “Replies”?"],
   ["https://x.com/home?new", "a box, by its title", "#who-to-follow h2", "xHideWhoToFollow", "Hide “Who to follow”?"],
   ["https://x.com/home?new", "one of two such boxes", "#happening h2", "xHideTrending", "Hide “Trending”?"],
   ["https://www.linkedin.com/feed/", "an ad, by a line in it", "[data-hidden-by~=linkedinHidePromoted] [data-testid=expandable-text-box]", "linkedinHidePromoted", "Hide “Promoted posts”?"],
@@ -125,13 +128,13 @@ for (const [address, what, spot, key, title] of KNOWN) {
     assert.equal(bar.title, title);
     assert.match(bar.note, /switch/);
     await page.press("Enter");
-    await page.until((css) => !document.querySelector(css).checkVisibility(), spot);
+    await page.until((css) => !document.querySelector(css).checkVisibility({ visibilityProperty: true }), spot);
     assert.equal(await unplug.get(key), true);
     assert.equal(await unplug.get("_customHides"), undefined);
     const { toast, rect } = await page.inside(drawn);
     assert.match(toast, /^Hid “/);
     await page.click(rect);
-    await page.until((css) => document.querySelector(css).checkVisibility(), spot);
+    await page.until((css) => document.querySelector(css).checkVisibility({ visibilityProperty: true }), spot);
     assert.equal(await unplug.get(key), false);
     assert.deepEqual(page.errors, []);
   });

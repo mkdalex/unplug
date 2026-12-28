@@ -84,6 +84,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 |---------|-------------|
 | **Always Open on Following** | Switches you to the Following tab whenever X puts you on "For You" — the actual fix, since hiding the tab alone doesn't stop X putting you back there. If you show the For You tab and go there yourself, it leaves you there until you next come back to the home page. X sorts Following by what's popular as well: for the newest posts first, press the tab again and pick Recent |
 | **For You Tab** | Hides the algorithmic tab on the home timeline (cosmetic — it doesn't switch feeds on its own). Profile, Explore and Notifications tabs are untouched |
+| **Promoted Posts** | Removes ads from between the posts, in any language. An ad you've opened stays |
 | **Trending / Today's News** | Removes the trending and news sidebar modules |
 | **Who to Follow** | Removes follow suggestions |
 | **Premium / Verified Upsells** | Hides subscription and verification nags |

@@ -65,7 +65,9 @@
               <button aria-label="Share post"><svg><circle r="8"/></svg></button>
             </div>
           </article></div>
-          <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0"><a href="/fay">Fay</a> <a href="/fay/status/500"><time>1h</time></a><div>The next one down.</div></article></div>
+          <!-- What counts who saw an ad is around the whole post. Videos have one of those too. -->
+          <div data-testid="cellInnerDiv"><div data-hidden-by="xHideAds"><div data-testid="placementTracking"><article data-testid="tweet" tabindex="0"><a href="/shop">A shop</a> <span>Ad</span><div>Buy our thing.</div></article></div></div></div>
+          <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0"><a href="/fay">Fay</a> <a href="/fay/status/500"><time>1h</time></a><div>The next one down.</div><div data-testid="placementTracking"><video data-restyled-by="xGrayImages"></video></div></article></div>
         </div></div></section>
       </template>
 
@@ -77,17 +79,17 @@
         </div>
       </template>
 
-      <!-- An opened post that is itself a reply. -->
+      <!-- An opened post that is itself a reply, and an ad. That's no reason to hide what you opened. -->
       <template data-at="/status/200(/photo/1)?$">
         <section><h1>Conversation</h1><div aria-label="Timeline: Conversation"><div>
           <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="0"><a href="/alice">Alice</a> <a href="/alice/status/100"><time>1h</time></a><div>The post it answers.</div></article></div>
-          <div data-testid="cellInnerDiv"><article data-testid="tweet" tabindex="-1">
+          <div data-testid="cellInnerDiv"><div data-testid="placementTracking"><article data-testid="tweet" tabindex="-1">
             <a href="/bob">Bob</a>
             <div>The opened post. It quotes another: <div role="link"><a href="/carol/status/2001"><time>2d</time></a> a quoted post</div></div>
             <a href="/bob/status/200/photo/1"><img alt="" data-restyled-by="xGrayImages"></a>
             <a href="/bob/status/200"><time>3:45 PM</time></a>
             <a data-hidden-by="xHideMetrics" href="/bob/status/200/analytics">8.1K Views</a>
-          </article></div>
+          </article></div></div>
           <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><div>Post your reply</div></div>
           <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><article data-testid="tweet" tabindex="0"><a href="/dan">Dan</a> <a href="/dan/status/301"><time>30m</time></a><div>Reply one</div></article></div>
           <div data-testid="cellInnerDiv" data-hidden-by="xHideReplies"><article data-testid="tweet" tabindex="0"><a href="/eve">Eve</a> <a href="/eve/status/400"><time>20m</time></a><div>Quoting <a href="/bob/status/200">the post</a></div></article></div>

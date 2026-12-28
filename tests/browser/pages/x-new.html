@@ -66,7 +66,7 @@
       </div></section></header>
       <div style="overflow-anchor: none"><ul>
         <li data-index="0"><div data-navigation-stop data-href="/dan/status/300" tabindex="0"><article>
-          <a href="/dan">Dan</a> <a href="/dan/status/300"><time>30m</time></a>
+          <a href="/dan">Dan</a> <a href="/dan/status/300"><time>30m</time></a> <button aria-label="Grok actions"><svg data-icon="icon-logo-grok"><circle r="8"/></svg></button><button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button>
           <div>Premium coffee is trending. Who to follow for news about it?</div>
           <a href="/dan/status/300/photo/1"><img alt="Coffee" data-restyled-by="xGrayImages"></a>
           <div role="group">
@@ -77,7 +77,15 @@
             <button data-engagement-action="share" aria-label="Share post"><svg data-icon="icon-share"><circle r="8"/></svg></button>
           </div>
         </article></div></li>
-        <li data-index="1"><div data-navigation-stop data-href="/fay/status/500" tabindex="0"><article><a href="/fay">Fay</a> <a href="/fay/status/500"><time>1h</time></a><div>The next one down.</div></article></div></li>
+        <!-- Ads: the first says so with a link to whoever paid, the next is for something outside X, and the last is
+             somebody's post they paid X to show to more people. -->
+        <li data-index="1" data-hidden-by="xHideAds"><div data-navigation-stop data-href="/shop/status/700" tabindex="0"><article><a href="/shop">A shop</a> <a href="/shop">Ad</a><button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button><div>Buy our thing.</div></article></div></li>
+        <li data-index="2" data-hidden-by="xHideAds"><div data-navigation-stop data-href="/game/status/701" tabindex="0"><article><a href="/game">A game</a> <button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button><div>Play our game.</div><a target="_blank" href="https://game.example/?utm_source=x&amp;twclid=2abc">game.example</a></article></div></li>
+        <li data-index="3" data-hidden-by="xHideAds"><div data-navigation-stop data-href="/hal/status/702" tabindex="0"><article><a href="/hal">Hal</a> <button><svg data-icon="icon-rocket"><circle r="8"/></svg>Boosted</button><button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button><div>Follow me.</div></article></div></li>
+        <li data-index="4"><div data-navigation-stop data-href="/fay/status/500" tabindex="0"><article><a href="/fay">Fay</a> <a href="/fay/status/500"><time>1h</time></a><button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button><div>The next one down.</div></article></div></li>
+        <!-- Not ads: somebody who says they were paid for it, and a post of your own that X would like you to pay for. -->
+        <li data-index="5"><div data-navigation-stop data-href="/ivy/status/501" tabindex="0"><article><a href="/ivy">Ivy</a> <a href="https://help.x.com/en/rules-and-policies/paid-partnerships-policy"><svg data-icon="icon-promoted-square-fill"><circle r="8"/></svg>Paid partnership</a><button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button><div>I love their coffee.</div><a target="_blank" href="https://coffee.example/">coffee.example</a></article></div></li>
+        <li data-index="6"><div data-navigation-stop data-href="/me/status/502" tabindex="0"><article><a href="/me">Me</a> <a href="/me/status/502"><time>5m</time></a><button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button><div>Good morning.</div><div role="group"><button><svg data-icon="icon-rocket"><circle r="8"/></svg>Boost</button></div></article></div></li>
       </ul></div>
     </template>
 
@@ -89,13 +97,13 @@
       </div>
     </template>
 
-    <!-- An opened post that is itself a reply. -->
+    <!-- An opened post that is itself a reply, and an ad. That's no reason to hide what you opened. -->
     <template data-at="/status/200(/photo/1)?$">
       <div style="overflow-anchor: none"><ul>
         <li data-index="0"><div data-navigation-stop data-href="/alice/status/100" tabindex="0"><article><a href="/alice">Alice</a> <a href="/alice/status/100"><time>1h</time></a><div>The post it answers.</div></article></div></li>
         <li data-index="1"><div data-navigation-stop tabindex="-1"><article>
-          <a href="/bob">Bob</a>
-          <div>The opened post. It quotes another: <div data-slot="embedded-tweet-frame"><a href="/carol/status/2001"><time>2d</time></a> a quoted post</div></div>
+          <a href="/bob">Bob</a> <a href="/bob">Ad</a><button aria-label="More"><svg data-icon="icon-more-dots-hor"><use href="#icon-more-dots-hor"/></svg></button>
+          <div>The opened post. It quotes another: <div data-slot="embedded-tweet-frame" tabindex="0"><article><a href="/carol/status/2001"><time>2d</time></a> a quoted post</article></div></div>
           <a href="/bob/status/200/photo/1"><img alt="" data-restyled-by="xGrayImages"></a>
           <a href="/bob/status/200"><time>3:45 PM</time></a>
           <a data-hidden-by="xHideMetrics" href="/bob/status/200/analytics">8.1K Views</a>

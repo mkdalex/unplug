@@ -34,6 +34,17 @@ for (const [version, query] of [["the older X", "?"], ["the rebuilt X", "?new"]]
     seen.forEach((keys, i) => assert.deepEqual(keys, seen[i % paths.length], addresses[i] + " is missing more than a name"));
   });
 
+  if (query === "?new") test(version + ": posts stay if X changes and they all look like ads", async () => {
+    await unplug.reset("xHideAds");
+    const page = await unplug.open(at("/home"));
+    const shown = () => [...document.querySelectorAll("li article")].filter((el) => el.checkVisibility({ visibilityProperty: true })).length;
+    await page.until((fn) => new Function("return (" + fn + ")()")() === 4, String(shown));
+    await page.run(() => {
+      for (const menu of document.querySelectorAll("li button[aria-label=More]")) menu.insertAdjacentHTML("beforebegin", '<a href="/somebody">Somebody</a>');
+    });
+    await page.until((fn) => new Function("return (" + fn + ")()")() === 7, String(shown));
+  });
+
   if (query === "?new") test(version + ": replies stay hidden when you scroll past the post", async () => {
     await unplug.reset("xHideReplies");
     const page = await unplug.open(at("/bob/status/200"));

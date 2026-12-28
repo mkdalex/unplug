@@ -255,7 +255,8 @@
 
   const REPLY_ATTR = "data-unplug-x-reply";
   const ROW = '[data-testid="cellInnerDiv"], li';
-  const POST = ':is([data-testid="tweet"], [data-navigation-stop])';
+  const POST = ":is(article, :has(> article))";
+  const OPENED = POST + '[tabindex="-1"]';
   let openPost;
   const openPostAt = new Map(); // list -> the number of the open post's row in it
 
@@ -287,7 +288,7 @@
     if (!id) return;
 
     const linking = rowsLinkingTo(id);
-    let posts = linking.filter((row) => row.querySelector(POST + '[tabindex="-1"]'));
+    let posts = linking.filter((row) => row.querySelector(OPENED));
     for (const row of posts) if (row.dataset.index) openPostAt.set(row.parentElement, placeOf(row));
     // Should X stop saying which it is: the first that isn't surely another.
     if (!posts.length && !openPostAt.size) posts = linking.filter((row) => !row.querySelector(POST + '[tabindex="0"]'));
@@ -301,6 +302,33 @@
       for (const row of list.children) if (row.matches(ROW) && placeOf(row) > place) replies.add(row);
     }
     unplugMark(REPLY_ATTR, replies);
+  }
+
+  /* ── Mark promoted posts ──────────────────────────────────────────── */
+  //
+  // None of this goes by the word for them, which is another one in every
+  // language. The older X puts what counts who saw an ad around the whole post,
+  // where a video has one inside. On the rebuilt one "Ad" is a link to whoever
+  // paid, right before the menu; what's for sale has X's click id in its
+  // address; and a post somebody pays X to show around has a rocket.
+
+  const AD = [
+    '[data-testid="placementTracking"] article',
+    'article a[target="_blank"][href*="twclid="]',
+    'article > :is(button, span) [data-icon="icon-rocket"]',
+  ].join(", ");
+
+  function isAd(row) {
+    const beside = row.querySelector('article a:has(+ button [href="#icon-more-dots-hor"])');
+    return !!row.querySelector(AD) || !!(beside && /^\/\w+$/.test(beside.getAttribute("href")));
+  }
+
+  function markAds() {
+    const rows = Array.from(document.querySelectorAll(ROW)).filter((row) => row.querySelector("article"));
+    const ads = rows.filter((row) => isAd(row) && !row.querySelector(OPENED));
+    // X is never mostly ads. Should it look that way, X has moved something and
+    // these are just posts.
+    unplugMark("data-unplug-x-ad", new Set(ads.length * 2 > rows.length ? [] : ads));
   }
 
   /* ── Mark the numbers under a post ────────────────────────────────── */
@@ -336,6 +364,7 @@
         run: markNavItems,
       },
       { keys: ["xHideReplies"], run: markReplies },
+      { keys: ["xHideAds"], run: markAds },
       { keys: ["xHideMetrics"], run: markCounts },
       { keys: ["xForceFollowing"], run: openFollowing, acts: true },
     ],

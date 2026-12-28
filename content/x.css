@@ -150,3 +150,20 @@ html[data-unplug-xHideReplies="true"] li[data-unplug-x-reply="true"],
 html[data-unplug-xHideReplies="true"] li[data-unplug-x-reply="true"] * {
   visibility: hidden !important;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   10. HIDE PROMOTED POSTS
+   ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-xHideAds="true"] [data-testid="cellInnerDiv"][data-unplug-x-ad="true"] > * {
+  display: none !important;
+}
+
+/* The rebuilt X goes by the height of a row to know where the next one goes.
+   One pixel, not none: that could look like a row it has yet to measure, and
+   it would keep the space for it. */
+html[data-unplug-xHideAds="true"] li[data-unplug-x-ad="true"] {
+  height: 1px !important;
+  min-height: 1px !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
+}
