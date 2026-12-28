@@ -143,6 +143,33 @@ test("a Short that YouTube sends back is left open, instead of going round and r
   }
 });
 
+// What YouTube's server has done to more and more people since December 2026.
+test("a Short that YouTube refuses to open in the normal player is opened there by its own app", async () => {
+  await unplug.reset("hideShorts");
+  const asked = (page, id) => page.asked.filter((url) => url.endsWith("/watch?v=" + id)).length;
+  const plays = (id) => location.search === "?v=" + id && window.playing === id;
+
+  const page = await unplug.open(SEARCH);
+  await page.goto("https://www.youtube.com/shorts/refused0001");
+  await page.until(plays, "refused0001");
+  assert.equal(asked(page, "refused0001"), 1);
+
+  // From then on it's the first thing to try, in other tabs too.
+  await page.run(() => window.go("/shorts/refused0002"));
+  await page.until(plays, "refused0002");
+  const other = await unplug.open("https://www.youtube.com/shorts/refused0003");
+  await other.until(plays, "refused0003");
+  assert.equal(asked(page, "refused0002") + asked(other, "refused0003"), 0);
+
+  // Going back leads to where you came from, not to the Shorts player.
+  await page.run(() => history.back());
+  await page.until(() => location.search === "?v=refused0001");
+  await page.run(() => history.back());
+  await page.until(() => location.pathname === "/results");
+  await settled(300);
+  assert.equal(await page.run(() => location.pathname), "/results");
+});
+
 test("with Shorts allowed, a Short stays open", async () => {
   await unplug.reset();
   const page = await unplug.open(SHORT);

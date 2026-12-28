@@ -176,6 +176,7 @@ function siteConfig(file, location = { origin: "https://example.com", pathname: 
   const window = {
     location,
     document: { documentElement: new FakeElement(), addEventListener() {} },
+    addEventListener() {},
   };
   loadScripts(["lib/settings.js", file], {
     ...window,
@@ -259,21 +260,35 @@ test("LinkedIn's page and the popup agree on which addresses are the feed", () =
   assert.deepEqual([at("/in/somebody/"), at("/sharing/compose")], ["", ""]);
 });
 
+const storage = (map) => ({ getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) });
+
 // The YouTube script on a page at `path`, opened from `from` in `tab`, which
-// is what sessionStorage holds: where it sent the page, and its timers, which
-// only run when told to.
-function youtube(path, on = ["hideShorts"], from = "", tab = new Map()) {
+// is what sessionStorage holds: where it sent the page, what it asked of
+// YouTube's app, and its timers, which only run when told to.
+function youtube(path, on = ["hideShorts"], from = "", tab = new Map(), browser = new Map()) {
   const sentTo = [];
+  const askedApp = [];
   const timers = new Map();
+  const listeners = {};
   let config = null;
   let nextTimer = 1;
+  let wentBack = 0;
   const location = { origin: "https://www.youtube.com", pathname: path, search: "", replace: (url) => sentTo.push(url) };
+  const app = { dispatchEvent: (e) => askedApp.push([e.type, plain(e.detail.endpoint)]) };
+  const addEventListener = (type, fn) => (listeners[type] = fn);
   loadScripts(["content/unplug.js"], {
     location,
-    document: { documentElement: new FakeElement(), querySelectorAll: () => [], querySelector: () => null, referrer: from },
+    document: {
+      documentElement: new FakeElement(), querySelectorAll: () => [], querySelector: (css) => (css === "ytd-app" ? app : null),
+      referrer: from, addEventListener,
+    },
+    window: { addEventListener },
+    history: { back: () => wentBack++ },
+    CustomEvent: class { constructor(type, { detail }) { Object.assign(this, { type, detail }); } },
     ResizeObserver: class { observe() {} unobserve() {} },
     MutationObserver: class { observe() {} disconnect() {} },
-    sessionStorage: { getItem: (k) => tab.get(k) ?? null, setItem: (k, v) => tab.set(k, v), removeItem: (k) => tab.delete(k) },
+    sessionStorage: storage(tab),
+    localStorage: storage(browser),
     setTimeout: (fn, ms) => (timers.set(nextTimer, { fn, ms }), nextTimer++),
     clearTimeout: (id) => timers.delete(id),
     unplugIsOn: (key) => on.includes(key),
@@ -289,7 +304,18 @@ function youtube(path, on = ["hideShorts"], from = "", tab = new Map()) {
     fn();
     return ms;
   };
-  return { sentTo, timers, location, on, runTimer, open: () => config.onApply(null), scan: () => config.passes.forEach((p) => p.run()) };
+  return {
+    sentTo, askedApp, timers, location, on, runTimer,
+    open: () => config.onApply(null),
+    scan: () => config.passes.forEach((p) => p.run()),
+    appIsReady: () => listeners["yt-navigate-finish"](),
+    goBackTo(where) {
+      location.pathname = where;
+      wentBack = 0;
+      listeners.popstate();
+      return wentBack > 0;
+    },
+  };
 }
 
 test("a Shorts link opens in the normal player", () => {
@@ -368,6 +394,59 @@ test("so it is in Firefox, which doesn't say where a page was opened from", () =
   const noStorage = youtube("/shorts/abc123", ["hideShorts"], "", null);
   noStorage.open();
   assert.equal(noStorage.sentTo.length, 1);
+});
+
+test("when YouTube's server sends a Short back, its app is asked for it", () => {
+  const tab = new Map();
+  const browser = new Map();
+  const open = (path, inTab = tab) => {
+    const page = youtube(path, ["hideShorts"], "", inTab, browser);
+    page.open();
+    return page;
+  };
+  assert.equal(open("/shorts/abc123").sentTo.length, 1);
+  const page = open("/shorts/abc123");
+  page.scan();
+  assert.deepEqual(page.askedApp, [], "it hears nothing until it's ready");
+  page.appIsReady();
+  page.scan();
+  assert.equal(page.askedApp.length, 1);
+  const [type, { commandMetadata, watchEndpoint }] = page.askedApp[0];
+  assert.deepEqual(
+    [type, watchEndpoint, commandMetadata.webCommandMetadata],
+    ["yt-navigate", { videoId: "abc123" }, { url: "/watch?v=abc123", webPageType: "WEB_PAGE_TYPE_WATCH", rootVe: 3832 }]
+  );
+
+  // Going back to where the app went on from, you're taken past it.
+  page.location.pathname = "/watch";
+  page.scan();
+  assert.equal(page.goBackTo("/shorts/abc123"), true);
+  page.scan();
+  assert.equal(page.askedApp.length, 1, "not forward again while it's going back");
+  assert.equal(page.goBackTo("/results"), false);
+  page.on.length = 0;
+  assert.equal(page.goBackTo("/shorts/abc123"), false, "Shorts are allowed now");
+
+  // The next one goes to the app straight away, in any tab, for a day.
+  const next = open("/shorts/other45", new Map());
+  next.appIsReady();
+  assert.deepEqual([next.sentTo.length, next.askedApp.length], [0, 1]);
+  const [[key, noted]] = browser;
+  assert.ok(Math.abs(Date.now() - noted) < 5000);
+  browser.set(key, String(Date.now() - 25 * 60 * 60 * 1000));
+  const later = open("/shorts/other45", new Map());
+  later.appIsReady();
+  assert.deepEqual([later.sentTo.length, later.askedApp.length], [1, 0]);
+});
+
+test("a channel's videos aren't something to ask the app for", () => {
+  const page = youtube("/@MrBeast/shorts", ["hideShorts"], "", new Map(), new Map([["unplug-refused", String(Date.now())]]));
+  page.appIsReady();
+  assert.deepEqual([page.sentTo, page.askedApp], [["https://www.youtube.com/@MrBeast/videos"], []]);
+
+  const sentBack = youtube("/@MrBeast/shorts", ["hideShorts"], "https://www.youtube.com/@MrBeast/videos");
+  sentBack.appIsReady();
+  assert.deepEqual([sentBack.sentTo, sentBack.askedApp], [[], []]);
 });
 
 test("a Short opened from inside YouTube is caught by the next scan", () => {

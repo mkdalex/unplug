@@ -71,13 +71,13 @@ class FirefoxPage extends Page {
 
   async #answer({ request, url }, navigation) {
     this.asked.push(url);
-    const { status, type, body } = await fetchStandIn(url, !!navigation);
+    const { status, type, body, location } = await fetchStandIn(url, !!navigation);
     const header = (name, value) => ({ name, value: { type: "string", value } });
     await this.browser.send("network.provideResponse", {
       request,
       statusCode: status,
       reasonPhrase: "",
-      headers: [header("content-type", type), header("access-control-allow-origin", "*")],
+      headers: [header("content-type", type), header("access-control-allow-origin", "*"), ...(location ? [header("location", location)] : [])],
       body: { type: "base64", value: Buffer.from(body).toString("base64") },
     });
   }

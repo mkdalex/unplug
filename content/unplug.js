@@ -6,7 +6,7 @@
  * do on its own:
  * - Mark Shorts that only a badge or a name identifies
  * - Mark the search shelves that aren't about your search
- * - Redirect /shorts/ links to the normal player
+ * - Open Shorts in the normal player
  * - Switch autoplay off (hiding its switch alone left it on)
  * - Close a hidden panel beside the video, which would leave a gap
  * - Give the video the room the recommendations took up
@@ -29,21 +29,16 @@
   //
   // Checked on every scan: a Short opened from inside YouTube changes the
   // address without loading a page, and YouTube's own event for that comes a
-  // second later, with the Short already on screen. Asking again while the
-  // first request is under way would start it over, so a second try waits,
-  // longer each time in case the connection is slow.
-  let shortsPath = "";
-  let shortsWait = 0;
-  let shortsRetry = null;
+  // second later, with the Short already on screen.
 
   // Where a page that's nothing but Shorts goes instead: the video in the
   // normal player, or a channel's other videos. Null for any other page.
   function withoutShorts(path) {
     const channel = /^(\/(?:@[^/]+|(?:channel|c|user)\/[^/]+))\/shorts\/?$/.exec(path);
-    if (channel) return channel[1] + "/videos";
+    if (channel) return { url: channel[1] + "/videos" };
     if (!/^\/shorts(\/|$)/.test(path)) return null;
-    const id = path.split("/")[2];
-    return id ? "/watch?v=" + encodeURIComponent(id) : "/";
+    const video = path.split("/")[2];
+    return video ? { url: "/watch?v=" + encodeURIComponent(video), video } : { url: "/" };
   }
 
   // The page of Shorts that Unplug left for this one, if it did. It leaves
@@ -58,18 +53,64 @@
     /* the browser keeps nothing for YouTube */
   }
 
-  // Whether YouTube wants this page here, as its mobile site did with Shorts
-  // for a while: it's the one Unplug just left, or the page it went to instead
-  // opened it. Better to see it than to go round and round.
-  function wasSentBack(path, instead) {
-    return path === left || (instead !== "/" && document.referrer.startsWith(location.origin + instead));
+  // Whether YouTube wants this page here: it's the one Unplug just left, or the
+  // page it went to instead opened it. Asking again would go round and round.
+  function wasSentBack(path, url) {
+    return path === left || (url !== "/" && document.referrer.startsWith(location.origin + url));
   }
 
-  function redirectShortsUrl() {
-    const path = location.pathname;
-    const instead = unplugIsOn("hideShorts") ? withoutShorts(path) : null;
-    if (!instead || wasSentBack(path, instead)) return;
-    if (shortsRetry && path === shortsPath) return;
+  // That's what happens to more and more people since December 2026: YouTube's
+  // server answers a Short's address in the normal player with the Shorts
+  // player. YouTube's own app still opens it there, as it does with a video you
+  // click on, but takes nothing until it's done with the page it's on. So it's
+  // only asked once the server has said no, and then first for a day, as the
+  // server is likely to go on saying it.
+  const REFUSED = "unplug-refused";
+  const DAY = 24 * 60 * 60 * 1000;
+  let isAppReady = false;
+  const openedByApp = new Set(); // the pages of the Shorts it did that with
+
+  document.addEventListener("yt-navigate-finish", () => {
+    isAppReady = true;
+    redirectShortsUrl();
+  });
+
+  function hasRefused() {
+    try {
+      return Date.now() - localStorage.getItem(REFUSED) < DAY;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function noteRefusal() {
+    try {
+      localStorage.setItem(REFUSED, Date.now());
+    } catch (e) {
+      /* it's asked again every time */
+    }
+  }
+
+  function askApp({ url, video }) {
+    const request = {
+      endpoint: {
+        // Without its number for this kind of page, the video doesn't start.
+        commandMetadata: { webCommandMetadata: { url, webPageType: "WEB_PAGE_TYPE_WATCH", rootVe: 3832 } },
+        watchEndpoint: { videoId: video },
+      },
+    };
+    // Firefox shows a page only what has been copied into it.
+    const detail = typeof cloneInto === "function" ? cloneInto(request, window) : request;
+    document.querySelector("ytd-app").dispatchEvent(new CustomEvent("yt-navigate", { detail, bubbles: true, composed: true }));
+  }
+
+  // Asking again while a request is under way would start it over, so a second
+  // try waits, longer each time in case the connection is slow.
+  let shortsPath = "";
+  let shortsWait = 0;
+  let shortsRetry = null;
+
+  function giveItTime(path) {
     shortsWait = path === shortsPath ? shortsWait * 2 : 8000;
     shortsPath = path;
     clearTimeout(shortsRetry);
@@ -77,14 +118,44 @@
       shortsRetry = null;
       redirectShortsUrl();
     }, shortsWait);
+  }
+
+  function redirectShortsUrl() {
+    const path = location.pathname;
+    const instead = unplugIsOn("hideShorts") ? withoutShorts(path) : null;
+    if (!instead) {
+      shortsPath = "";
+      return;
+    }
+    if (shortsRetry && path === shortsPath) return;
+
+    const isRefused = wasSentBack(path, instead.url);
+    if (isRefused || (instead.video && hasRefused())) {
+      if (!instead.video || !isAppReady) return;
+      if (isRefused) noteRefusal();
+      giveItTime(path);
+      openedByApp.add(path);
+      askApp(instead);
+      return;
+    }
+
+    giveItTime(path);
     try {
       sessionStorage.setItem(NOTE, path);
     } catch (e) {
       /* as above */
     }
     // Same origin as the page, so m.youtube.com stays on mobile.
-    location.replace(location.origin + instead);
+    location.replace(location.origin + instead.url);
   }
+
+  // The app goes on from the Short's own page, which is where Back leads then.
+  // On past it, to where you came from.
+  window.addEventListener("popstate", () => {
+    if (!unplugIsOn("hideShorts") || !openedByApp.has(location.pathname)) return;
+    giveItTime(location.pathname);
+    history.back();
+  });
 
   // Hiding the autoplay switch used to be all "Autoplay" did, so the next
   // video still started on its own - just with no visible way to stop it.

@@ -232,6 +232,20 @@
   if (location.search === "?v=sent-back01") location.replace("/shorts/sent-back01");
   if (location.search === "?v=sent-back02") history.replaceState({}, "", "/shorts/sent-back02");
 
+  // Its server does so to more and more people (driver.mjs answers for it). Its
+  // app doesn't, which hears nothing until it's done with the page it's on, and
+  // doesn't start the video without that number.
+  if (!/sent-back/.test(location.pathname)) setTimeout(() => {
+    const isDone = () => document.dispatchEvent(new CustomEvent("yt-navigate-finish"));
+    document.querySelector("ytd-app").addEventListener("yt-navigate", ({ detail: { endpoint } }) => {
+      const { url, webPageType, rootVe } = endpoint.commandMetadata.webCommandMetadata;
+      window.go(url);
+      window.playing = webPageType === "WEB_PAGE_TYPE_WATCH" && rootVe === 3832 && endpoint.watchEndpoint.videoId;
+      setTimeout(isDone, 100);
+    });
+    isDone();
+  }, 300);
+
   // The player's size comes from a script, which looks again when the window
   // changes size.
   addEventListener("resize", () => {

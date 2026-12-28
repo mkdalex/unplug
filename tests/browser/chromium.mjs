@@ -71,11 +71,15 @@ class ChromiumPage extends Page {
 
   async #answer({ requestId, request, resourceType }) {
     this.asked.push(request.url);
-    const { status, type, body } = await fetchStandIn(request.url, resourceType === "Document");
+    const { status, type, body, location } = await fetchStandIn(request.url, resourceType === "Document");
     await this.send("Fetch.fulfillRequest", {
       requestId,
       responseCode: status,
-      responseHeaders: [{ name: "content-type", value: type }, { name: "access-control-allow-origin", value: "*" }],
+      responseHeaders: [
+        { name: "content-type", value: type },
+        { name: "access-control-allow-origin", value: "*" },
+        ...(location ? [{ name: "location", value: location }] : []),
+      ],
       body: Buffer.from(body).toString("base64"),
     });
   }

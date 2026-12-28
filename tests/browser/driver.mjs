@@ -123,8 +123,11 @@ export async function fetchStandIn(address, isPage) {
   const file = isPage ? PAGE_FOR[site] : url.pathname === "/stand-in.js" && "stand-in.js";
   const slow = /^\/slow-(\d+)\.js$/.exec(url.pathname); // a script that takes a while
   if (slow) await sleep(+slow[1]);
+  // For many people YouTube has no normal player for Shorts.
+  const refused = isPage && url.pathname === "/watch" && /^refused/.test(url.searchParams.get("v")) && url.searchParams.get("v");
   return {
-    status: file || isPage ? 200 : 404,
+    status: refused ? 303 : file || isPage ? 200 : 404,
+    location: refused && url.origin + "/shorts/" + refused,
     type: (isPage ? "text/html" : "text/javascript") + "; charset=utf-8",
     body: file ? fs.readFileSync(PAGES + file) : "<!DOCTYPE html><title>Somewhere else</title>",
   };
