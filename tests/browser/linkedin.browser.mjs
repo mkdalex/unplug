@@ -24,7 +24,7 @@ test("each switch hides its own things and nothing else", () =>
   checkSwitches(unplug, "linkedin", "content/linkedin.css", [FEED, NETWORK, MESSAGING, FOR_YOU, FOR_YOU + "?inside", NEW_NETWORK]));
 
 test("and still does when LinkedIn drops one kind of name", async () => {
-  const without = ["componentkey", "data-testid", "id", "role", "edges", "section", "links"].map((name) => FOR_YOU + "?without=" + name);
+  const without = ["componentkey", "data-testid", "data-view-tracking-scope", "id", "role", "edges", "section", "links"].map((name) => FOR_YOU + "?without=" + name);
   const [whole, ...rest] = await checkSwitches(unplug, "linkedin", "content/linkedin.css", [FOR_YOU, ...without]);
   rest.forEach((seen, i) => assert.deepEqual(seen, whole, without[i] + " is missing more than a name"));
 });

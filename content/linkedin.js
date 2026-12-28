@@ -228,6 +228,12 @@
     "^(suggested|recommended for you|jobs recommended for you|from your activity|based on your( \\w+){1,3}|" +
     "followed by\\b.*|follows? this page|people you may know|popular course on linkedin learning|you're a top applicant\\b.*)$"
   );
+  // How LinkedIn's own code tells an ad from a post, whatever the language: on
+  // something in it, or on what it's in.
+  const AD =
+    '[componentkey*="urn:li:sponsoredContent"], [data-view-tracking-scope*=\'transporterKeys":["sponsored"]\'], ' +
+    '[aria-label^="View Sponsored Content" i]';
+  const isAd = (post) => !!(post.closest(AD) || post.querySelector(AD));
   // LinkedIn's advertising for itself doesn't say so. It has an offer to click
   // or its own artwork, and nobody who wrote it.
   const OWN_AD = 'a[href*="src=li-ghom"], img[src*="/galapagos-"]';
@@ -262,7 +268,7 @@
     for (const post of allPosts()) {
       const lines = headOf(post);
       const says = (words) => lines.some((line) => words.test(line));
-      if (says(PROMOTED) || post.querySelector('[aria-label^="View Sponsored Content" i]') || isOwnAd(post)) marks.add("data-unplug-li-promoted", post);
+      if (says(PROMOTED) || isAd(post) || isOwnAd(post)) marks.add("data-unplug-li-promoted", post);
       if (says(SUGGESTED)) marks.add("data-unplug-li-suggested", post);
       if (says(REACTED)) marks.add("data-unplug-li-reaction", post);
     }
