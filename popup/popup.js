@@ -206,7 +206,7 @@
       const b = button("", part.text, () => flip([key], !isGone(key)));
       b.dataset.key = key;
       b.setAttribute("aria-label", "Hide " + part.name);
-      about.set(b, { say: () => explain(key), show: () => ({ keys: [key], as: part.wants }) });
+      about.set(b, { say: () => explain(key, part.holds), show: () => ({ keys: [key], as: part.wants }) });
       return b;
     });
     $("plan").replaceChildren(plan);
@@ -236,10 +236,11 @@
 
   // What one switch does. The page's count goes first: if it says there are
   // none here, pointing at it won't show anything.
-  function explain(key) {
+  // A feed can be made of a few pieces, but nobody would call that "3 here".
+  function explain(key, isWhole) {
     const setting = site.settings.find((s) => s.key === key);
     const n = countOf([key]);
-    const name = setting.short + (n > 1 ? ", " + n + " here." : n === 0 ? ", none here now." : ".");
+    const name = setting.short + (n === 0 ? ", none here now." : n > 1 && !isWhole ? ", " + n + " here." : ".");
     if (settings[key] && peekLeft(key)) {
       return [name, "Showing for " + Math.ceil(peekLeft(key) / 60000) + " more min, then hidden again."];
     }

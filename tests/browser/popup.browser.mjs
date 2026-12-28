@@ -70,6 +70,7 @@ const explained = () => {
     return {
       key: el.dataset.key || el.dataset.want,
       part: el.classList.contains("part"),
+      whole: el.classList.contains("holds"),
       pale: el.classList.contains("pale"),
       text: say.textContent,
       count: /none here now/.test(say.textContent) ? 0 : Number(n || 1),
@@ -88,7 +89,7 @@ for (const [siteId, address] of PAGES) {
     assert.ok(shown.length > 8, "only " + shown.length);
     for (const it of shown) {
       const here = await page.run(labelled, it.key);
-      assert.equal(it.count, here, it.key);
+      assert.equal(it.count, it.whole ? Math.min(here, 1) : here, it.key);
       if (it.part) assert.equal(it.pale, here === 0, it.key + " looks as if it's " + (it.pale ? "not " : "") + "here");
     }
     const expected = await popup.run((id, path) => {
