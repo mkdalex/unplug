@@ -52,8 +52,11 @@ class FirefoxPage extends Page {
   constructor(browser, context, tabId) {
     super(browser);
     Object.assign(this, { context, tabId });
+    const frames = new Set([context]); // with the page they're in
     browser.listen((msg) => {
-      if (msg.params.context === context || (msg.params.source && msg.params.source.context === context)) this.#hear(msg);
+      const { params } = msg;
+      if (msg.method === "browsingContext.contextCreated" && frames.has(params.parent)) frames.add(params.context);
+      if (frames.has(params.context) || (params.source && frames.has(params.source.context))) this.#hear(msg);
     });
   }
 
@@ -253,7 +256,7 @@ export async function start({ storageDelay, screen = "1600x1200" }) {
 
   await browser.send("session.new", { capabilities: {} });
   await browser.send("session.subscribe", {
-    events: ["log.entryAdded", "network.beforeRequestSent", "browsingContext.navigationCommitted", "browsingContext.load"],
+    events: ["log.entryAdded", "network.beforeRequestSent", "browsingContext.contextCreated", "browsingContext.navigationCommitted", "browsingContext.load"],
   });
   await browser.send("network.addIntercept", {
     phases: ["beforeRequestSent"],

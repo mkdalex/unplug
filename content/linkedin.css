@@ -1,11 +1,10 @@
 /**
  * Unplug - LinkedIn CSS Rules
  *
- * LinkedIn is mid-migration to a server-driven UI build whose class names are
- * CSS-module hashes ("_005955e4") that change every deploy - so on that build
- * nothing here matches a class at all. Rules come in pairs: a marker set by
- * content/linkedin.js from a durable handle, plus the old build's semantic
- * class name for accounts that haven't been migrated yet.
+ * LinkedIn is two sites in one (see content/linkedin.js). On the newer one
+ * class names are hashes ("_005955e4") that change with every update, so
+ * nothing here goes by them. Where there's a class name you can read, it's the
+ * older site's.
  *
  * Anything CSS can't identify on its own (promoted posts, reaction-resurfaced
  * posts, nav rows, sidebar modules) is found by content/linkedin.js and
@@ -40,8 +39,11 @@ html[data-unplug-linkedinHideReactionPosts="true"] [data-unplug-li-reaction="tru
 
 /* ══════════════════════════════════════════════════════════════════════════
    3. PROMOTED POSTS
+   And LinkedIn's advertising for itself, which doesn't say so. It has no menu
+   like a post does, and an offer to click or its own artwork.
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinHidePromoted="true"] [data-unplug-li-promoted="true"] {
+html[data-unplug-linkedinHidePromoted="true"] [data-unplug-li-promoted="true"],
+html[data-unplug-linkedinHidePromoted="true"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"]) [role="listitem"]:has(a[href*="src=li-ghom"], img[src*="/galapagos-"]):not(:has(svg[id^="ellipses-horizontal"])) {
   display: none !important;
 }
 
@@ -54,12 +56,12 @@ html[data-unplug-linkedinHideSuggested="true"] [data-unplug-li-suggested="true"]
 
 /* ══════════════════════════════════════════════════════════════════════════
    5. WHOLE HOME FEED
-   Keyed off the JS marker, not the scroll container directly - LinkedIn
-   reuses that container for search results and notifications. The route
-   check (content/linkedin.js sets data-unplug-route="feed" on /feed/) covers
-   the moment between leaving the feed and the marker coming off.
+   Everything in it but the box to start a post in: writing one is no reason to
+   have to see the rest. Only on the feed page (content/linkedin.js sets
+   data-unplug-route), in case LinkedIn uses the same list for anything else.
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [data-unplug-li-feed="true"] {
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"]) > :not(:has(#draft-text-replaceable-component)),
+html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [class*="scaffold-finite-scroll"]:has([class*="feed-shared-update-v2"]) {
   display: none !important;
 }
 
@@ -76,7 +78,7 @@ html[data-unplug-linkedinHideFeed="true"][data-unplug-route="feed"] [data-unplug
 /* ══════════════════════════════════════════════════════════════════════════
    6. "START A POST" BOX
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinHideComposer="true"] [data-unplug-li-composer="true"],
+html[data-unplug-linkedinHideComposer="true"] [data-testid="mainFeed"] > :has(#draft-text-replaceable-component),
 html[data-unplug-linkedinHideComposer="true"] [class*="share-box-feed-entry"],
 html[data-unplug-linkedinHideComposer="true"] [class*="share-creation-state"] {
   display: none !important;
@@ -85,14 +87,8 @@ html[data-unplug-linkedinHideComposer="true"] [class*="share-creation-state"] {
 /* ══════════════════════════════════════════════════════════════════════════
    7. GRAYSCALE IMAGES
    ══════════════════════════════════════════════════════════════════════════ */
-html[data-unplug-linkedinGrayImages="true"] [data-unplug-li-post="true"] img,
-html[data-unplug-linkedinGrayImages="true"] [data-unplug-li-post="true"] video,
-html[data-unplug-linkedinGrayImages="true"] [class*="feed-shared-update-v2"] img,
-html[data-unplug-linkedinGrayImages="true"] [class*="feed-shared-update-v2"] video,
-html[data-unplug-linkedinGrayImages="true"] [class*="update-components-image"] img,
-html[data-unplug-linkedinGrayImages="true"] [class*="update-components-linkedin-video"] video,
-html[data-unplug-linkedinGrayImages="true"] [data-id^="urn:li:activity"] img,
-html[data-unplug-linkedinGrayImages="true"] [data-id^="urn:li:activity"] video {
+html[data-unplug-linkedinGrayImages="true"] :is([data-testid="mainFeed"], [data-testid="NetworkFeedListCollection"]) [role="listitem"] :is(img, video),
+html[data-unplug-linkedinGrayImages="true"] :is([class*="feed-shared-update-v2"], [data-id^="urn:li:activity"]) :is(img, video) {
   filter: grayscale(100%) !important;
 }
 
@@ -174,8 +170,10 @@ html[data-unplug-linkedinHidePremiumBtn="true"] #global-nav a[href*="/premium"] 
 
 /* ══════════════════════════════════════════════════════════════════════════
    16. NOTIFICATION BADGES (the red count pips, not the nav items)
+   Home doesn't count: it has an empty dot next to its icon.
    ══════════════════════════════════════════════════════════════════════════ */
 html[data-unplug-linkedinHideNotifBadges="true"] [data-unplug-li-badge="true"],
+html[data-unplug-linkedinHideNotifBadges="true"] [data-testid="primary-nav"] nav svg + span:empty,
 html[data-unplug-linkedinHideNotifBadges="true"] [class*="notification-badge"] {
   display: none !important;
 }
@@ -213,6 +211,8 @@ html[data-unplug-linkedinHideReactionBar="true"] [class*="social-actions-bar"] {
 /* ══════════════════════════════════════════════════════════════════════════
    20. COMMENTS
    ══════════════════════════════════════════════════════════════════════════ */
+html[data-unplug-linkedinHideComments="true"] [componentkey*="replaceableComment"],
+html[data-unplug-linkedinHideComments="true"] [data-testid*="commentList"],
 html[data-unplug-linkedinHideComments="true"] [id*=":li:comment:"],
 html[data-unplug-linkedinHideComments="true"] [class*="comments-comments-list"],
 html[data-unplug-linkedinHideComments="true"] [class*="comments-container"],
@@ -221,13 +221,12 @@ html[data-unplug-linkedinHideComments="true"] [class*="social-details-social-act
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   21. MESSAGING BUBBLE (the chat overlay pinned bottom-right)
+   21. MESSAGING BUBBLE (the chat pinned bottom-right)
+   The newer site has it in a component's shadow root, where content/linkedin.js
+   says which parts of it go.
    ══════════════════════════════════════════════════════════════════════════ */
-/* Old build only. No marker is set for this on the new build: the bubble has
-   never appeared in any markup I could check, and a guessed climb risks
-   hiding the wrong element rather than merely doing nothing. So on an account
-   that has moved to the new build this toggle may do nothing. */
+html[data-unplug-linkedinHideMsgOverlay="true"] #interop-outlet::part(unplug-chat),
 html[data-unplug-linkedinHideMsgOverlay="true"] #msg-overlay,
-html[data-unplug-linkedinHideMsgOverlay="true"] [class*="msg-overlay-list-bubble"] {
+html[data-unplug-linkedinHideMsgOverlay="true"] .msg-overlay-container {
   display: none !important;
 }

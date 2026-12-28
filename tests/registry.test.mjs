@@ -18,7 +18,7 @@ const SHARED = [
 ];
 
 test("every site has a content script block matching exactly its hosts", () => {
-  assert.equal(manifest.content_scripts.length, SITES.length);
+  assert.equal(manifest.content_scripts.length, SITES.length + 1);
   for (const site of SITES) {
     const block = manifest.content_scripts.find((b) => b.js.includes(SCRIPT[site.id]));
     assert.ok(block, `no content script block for ${site.id}`);
@@ -28,6 +28,13 @@ test("every site has a content script block matching exactly its hosts", () => {
     assert.deepEqual(block.css, [STYLE[site.id]]);
     assert.equal(block.run_at, "document_start");
   }
+});
+
+test("LinkedIn's pages in a frame get what its other pages do, and only once", () => {
+  const [page, frame] = manifest.content_scripts.filter((b) => b.js.includes(SCRIPT.linkedin));
+  const { exclude_matches: framed, ...rest } = page;
+  assert.deepEqual(frame, { ...rest, matches: framed, all_frames: true });
+  assert.ok(manifest.content_scripts.every((b) => b === frame || !b.all_frames), "adverts and embeds are frames too");
 });
 
 test("the package holds what the extension uses, and nothing else", () => {

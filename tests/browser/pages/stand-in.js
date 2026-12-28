@@ -12,8 +12,12 @@
  */
 
 function showParts() {
-  for (const template of document.querySelectorAll("template[data-at]")) {
-    const here = new RegExp(template.dataset.at).test(location.pathname);
+  // LinkedIn's frame shows what the address bar says.
+  const { pathname } = location.pathname === "/preload/" ? top.location : location;
+  // One can hold others, which are only there after it: the list keeps growing.
+  for (const template of document.getElementsByTagName("template")) {
+    if (!template.dataset.at) continue;
+    const here = new RegExp(template.dataset.at).test(pathname);
     if (here && !template.parts) {
       template.parts = [...template.content.cloneNode(true).childNodes];
       template.after(...template.parts);

@@ -1,8 +1,17 @@
 <!DOCTYPE html>
 <!--
-  Stands in for www.linkedin.com. LinkedIn needs a login, so this is written
-  from what's known of its markup rather than copied from a live page. See
-  stand-in.js.
+  Stands in for www.linkedin.com, which needs a login. Written from what public
+  extensions that work on the real one say about it, not copied from it.
+
+  LinkedIn is two sites in one. Most pages, the feed among them, are the new
+  one: class names that mean nothing, cards inside wrappers that have no box of
+  their own, and the chat bubble in a component's shadow root. Messaging and the
+  games are still the old one, with names you can read. Going from one to the
+  other, it shows the new page in a frame over the last one: goInFrame().
+
+  /feed/?network is the feed's second tab, which some accounts have. Somebody's
+  profile has a button to write to them; LinkedIn opens a conversation by itself
+  too: getMessage(). See stand-in.js for data-at and data-hidden-by.
 -->
 <html lang="en">
 <head>
@@ -13,90 +22,162 @@
   nav ul { display: flex; gap: 16px; list-style: none; }
   #layout { display: flex; gap: 24px; }
   aside { width: 230px; }
-  main { width: 560px; }
-  [role="listitem"] { padding: 12px; border-bottom: 1px solid #ccc; }
-  [role="listitem"] img { width: 200px; height: 120px; background: #cde; }
+  #column { width: 560px; }
+  .card { margin-bottom: 8px; padding: 12px; border: 1px solid #ccc; }
+  .none { display: contents; }
+  .dot { display: inline-block; width: 8px; height: 8px; background: #c00; }
+  #column img { width: 200px; height: 120px; background: #cde; }
   .bar { display: flex; gap: 24px; }
   svg { width: 16px; height: 16px; }
-  #msg-overlay { position: fixed; right: 24px; bottom: 0; }
+  #interop-outlet, #older-chat { position: fixed; right: 24px; bottom: 0; }
+  #older-chat { right: 240px; }
+  .over-everything { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
 </style>
 </head>
 <body>
-<header>
-  <nav data-testid="primary-nav"><ul>
-    <li data-hidden-by="linkedinHideNavHome"><button aria-label="Home, 1 new notification">Home</button></li>
-    <li data-hidden-by="linkedinHideNavNetwork"><a href="/mynetwork/">My Network</a></li>
-    <li data-hidden-by="linkedinHideNavJobs"><a href="/jobs/">Jobs</a></li>
-    <li data-hidden-by="linkedinHideNavMessaging"><a href="/messaging/">Messaging</a></li>
-    <li data-hidden-by="linkedinHideNavNotifs"><a href="/notifications/"><span data-hidden-by="linkedinHideNotifBadges">3</span> <span>Notifications</span></a></li>
-    <li data-hidden-by="linkedinHideNavMe"><button>Me</button></li>
-    <li data-hidden-by="linkedinHideNavBusiness"><button>For Business</button></li>
-    <li data-hidden-by="linkedinHidePremiumBtn"><a href="/premium/products/">Try Premium for $0</a></li>
-  </ul></nav>
-</header>
-
-<div id="layout">
-  <!-- Three cards that nothing but their contents tells apart. -->
-  <aside aria-label="Sidebar"><div>
-    <div data-hidden-by="linkedinHideProfileCard">
-      <a href="/in/me-myself/">Me Myself</a>
-      <div>Builder of things</div>
-      <a data-hidden-by="linkedinHideProfileStats" href="/me/profile-views/">Profile viewers 12</a>
-      <a data-hidden-by="linkedinHidePremiumNag" href="/premium/products/">Try Premium for free</a>
+<template data-at="^/(?!messaging)">
+  <header>
+    <a href="/feed/" aria-label="LinkedIn"><svg id="linkedin-bug-color-small"><circle r="6"/></svg></a>
+    <div data-testid="primary-nav">
+      <nav><ul id="primaryNavLinksComponentRef">
+        <li data-hidden-by="linkedinHideNavHome"><button aria-label="Home, 1 new notification" aria-current="true">
+          <span><svg id="house-fill-medium"><circle r="6"/></svg><span class="dot" data-hidden-by="linkedinHideNotifBadges"></span></span><span>Home</span></button></li>
+        <li data-hidden-by="linkedinHideNavNetwork"><a href="/mynetwork/">My Network</a></li>
+        <li data-hidden-by="linkedinHideNavJobs"><a href="/jobs/">Jobs</a></li>
+        <li data-hidden-by="linkedinHideNavMessaging"><a href="/messaging/">Messaging</a></li>
+        <li data-hidden-by="linkedinHideNavNotifs"><a href="/notifications/" aria-label="Notifications, 3 new notifications">
+          <span><svg id="bell-outline-medium"><circle r="6"/></svg><span data-hidden-by="linkedinHideNotifBadges">3</span></span><span>Notifications</span></a></li>
+        <li data-hidden-by="linkedinHideNavMe"><button aria-label="Me"><span>Me</span><svg id="caret-down-fill-small"><circle r="6"/></svg></button></li>
+      </ul></nav>
+      <hr>
+      <div><nav><ul>
+        <li data-hidden-by="linkedinHideNavBusiness"><button><svg id="grid-fill-medium"><circle r="6"/></svg><span>For Business</span></button></li>
+        <li data-hidden-by="linkedinHidePremiumBtn"><a href="/premium/products/">Try Premium for $0</a></li>
+      </ul></nav></div>
     </div>
-    <div data-hidden-by="linkedinHidePremiumNag"><h3>Unlock Premium</h3><p>Four times the profile views</p></div>
-    <div><h3 id="recent-heading">Recent</h3><a href="/groups/1/">Some group</a> <a href="/newsletters/">Newsletters</a></div>
-  </div></aside>
+  </header>
+</template>
 
-  <main>
-    <template data-at="^/feed/$">
-      <div data-testid="mainFeed" role="list" data-hidden-by="linkedinHideFeed">
-        <div role="listitem" data-hidden-by="linkedinHideComposer"><div>Start a post</div></div>
-        <div role="listitem"><div id="sort"><span>Sort by: </span><span id="sort-value">Top</span></div></div>
-        <div role="listitem" data-hidden-by="linkedinHideReactionPosts">
-          <div>Feed post</div><div>Anjali Sharma likes this</div><div>Someone Else</div><div>A stranger's post.</div>
-        </div>
-        <div role="listitem" data-hidden-by="linkedinHidePromoted">
-          <div>Feed post</div><div>Acme Corp</div><div>12,345 followers</div><div>Promoted</div><div>Buy our thing.</div>
-        </div>
-        <div role="listitem" data-hidden-by="linkedinHideSuggested">
-          <div>Feed post</div><div>Suggested</div><div>Big Influencer</div><div>Thought leadership.</div>
-        </div>
-        <div role="listitem" id="friend">
-          <div>Feed post</div><div>A Friend</div><div>• 1st</div><div>Product designer</div><div>2h •</div>
-          <div>Today I commented on a thread and my dog likes this. Also, sort by: price, my favourite button.</div>
-          <img alt="My dog" data-restyled-by="linkedinGrayImages">
-          <span data-hidden-by="linkedinHideMetrics">3 comments</span>
+<template data-at="^/messaging/">
+  <header id="global-nav"><nav><ul>
+    <li data-hidden-by="linkedinHideNavHome"><a href="/feed/?nis=true"><span class="notification-badge" data-hidden-by="linkedinHideNotifBadges">1 new feed update</span><span>Home</span></a></li>
+    <li data-hidden-by="linkedinHideNavNetwork"><a href="/mynetwork/"><span>My Network</span></a></li>
+    <li data-hidden-by="linkedinHideNavJobs"><a href="/jobs/"><span>Jobs</span></a></li>
+    <li data-hidden-by="linkedinHideNavMessaging"><a href="/messaging/"><span>Messaging</span></a></li>
+    <li data-hidden-by="linkedinHideNavNotifs"><a href="/notifications/"><span>Notifications</span></a></li>
+    <li data-hidden-by="linkedinHideNavMe"><button><span>Me</span></button></li>
+    <li data-hidden-by="linkedinHideNavBusiness"><button><span>For Business</span></button></li>
+    <li data-hidden-by="linkedinHidePremiumBtn"><a href="/premium/products/">Try Premium for $0</a></li>
+  </ul></nav></header>
+  <main class="scaffold-layout__main"><p id="conversation">See you on Tuesday!</p></main>
+  <aside class="scaffold-layout__aside"><section class="ad-banner-container" data-hidden-by="linkedinHideAds">An advert</section></aside>
+  <aside id="older-chat" class="msg-overlay-container" data-hidden-by="linkedinHideMsgOverlay"><div class="msg-overlay-list-bubble">Messaging</div></aside>
+</template>
+
+<main id="workspace"><div id="layout">
+  <template data-at="^/feed/$">
+  <aside aria-label="Sidebar"><div>
+    <div class="card" data-hidden-by="linkedinHideProfileCard"><div class="none"><div id="feedIdentityModuleComponentRef">
+      <a href="/in/me-myself/"><p>Me Myself</p><p>Builder of things</p></a>
+      <a data-hidden-by="linkedinHidePremiumNag" href="/premium/products/">Try Premium for free</a>
+    </div></div></div>
+    <div class="card">
+      <a data-hidden-by="linkedinHideProfileStats" href="/me/profile-views/" aria-label="Profile viewers 12"><p>Profile viewers</p><p>12</p></a>
+      <a href="/analytics/creator/content/" aria-label="Post impressions 40"><p>Post impressions</p><p>40</p></a>
+    </div>
+    <div class="card" data-hidden-by="linkedinHidePremiumNag"><div><p>Stand out to recruiters with jobs that are picked just for you</p><a href="/premium/products/"><p>Retry Premium</p></a></div></div>
+    <div class="card"><h3 id="recent-heading">Recent</h3><a href="/groups/1/">Some group</a> <a href="/newsletters/">Newsletters</a></div>
+  </div></aside>
+  </template>
+
+  <section id="column" aria-label="Primary content">
+    <template data-at="^/feed/$" id="feed"></template>
+    <template data-at="^/in/">
+      <section id="someone"><h1>Someone Else</h1><a href="/in/someone-else/">Contact info</a> <button id="write-to" onclick="setTimeout(openConversation, 300)">Message</button></section>
+    </template>
+    <template data-at="^/search/"><p id="results">Search results</p></template>
+  </section>
+
+  <template data-at="^/(?!messaging)">
+  <aside aria-label="Aside"><div>
+    <template data-at="^/(?!in/)">
+    <div>
+      <div class="card" data-hidden-by="linkedinHideNews"><div><div>
+        <div><p>LinkedIn News</p><button aria-label="About this"><svg><circle r="6"/></svg></button></div>
+        <p>Top stories</p>
+        <ul><li><a href="/news/story/one/">Something happened</a><p>2h ago • 725 readers</p></li><li><a href="/news/story/two/">Something else</a></li></ul>
+        <button>Show more</button>
+      </div></div></div>
+      <div class="card" data-hidden-by="linkedinHideDiscover"><div><div><p>Add to your feed</p><ul><li><a href="/in/big-influencer/">Big Influencer</a><button>Follow</button></li></ul></div></div></div>
+      <div class="card" data-hidden-by="linkedinHideGames"><div><div class="none"><div id="feedRightNavGamesComponentRef"><p>Today’s puzzles</p><a href="/games/queens/">Queens</a></div></div></div></div>
+      <div class="card" id="still-loading"></div>
+    </div>
+    <div><div class="card" data-hidden-by="linkedinHideAds"><div><span>Ad</span><iframe title="advertisement"></iframe></div></div><footer><a href="/about">About</a></footer></div>
+    </template>
+    <template data-at="^/in/">
+      <section class="card" id="also-viewed"><h2>People also viewed</h2><a href="/in/another/">Another</a></section>
+      <div class="card" id="profile-ad"><div><iframe title="advertisement"></iframe><dialog>Hide or report this ad</dialog></div></div>
+    </template>
+  </div></aside>
+  </template>
+</div></main>
+
+<!-- Names with "ad" and "ads-container" in them that aren't adverts. -->
+<section class="lead-banner">Know someone who'd like this?</section>
+<section class="uploads-container">Your uploads</section>
+
+<!-- What else is in there: messages that come and go. -->
+<div id="interop-outlet"></div>
+<script>
+  const onNetwork = new URLSearchParams(location.search).has("network");
+
+  // Everything in the feed is an entry in a wrapper without a box. A post has a
+  // heading for screen readers and, with a line under it, why you're shown it.
+  const entry = (html, hiddenBy) => `<div data-lazy-mount-id="1" class="none"><div class="none"><div role="listitem" class="card" data-hidden-by="linkedinHideFeed ${hiddenBy || ""}">${html}</div></div></div>`;
+  const post = ({ why, by, lines = [], text, more = "", hiddenBy, id = "" }) => entry(`<div id="${id}">
+    <h2><span>Feed post</span></h2>
+    ${why ? `<div>${why}</div><hr role="presentation">` : ""}
+    <div><a href="/in/somebody/"><p><span>${by}</span></p></a>${lines.map((line) => `<p><span>${line}</span></p>`).join("")}
+      <button aria-label="Open control menu for this post"><svg id="ellipses-horizontal-fill-small"><circle r="6"/></svg></button></div>
+    <p componentkey="feed-commentary_1"><span data-testid="expandable-text-box">${text}</span></p>${more}</div>`, hiddenBy);
+
+  document.getElementById("feed").innerHTML = `
+    ${onNetwork ? `<div componentkey="feed-tab-host_tab-bar"><div role="button">For you</div><div role="button">Network</div></div>` : ""}
+    <div data-testid="${onNetwork ? "NetworkFeedListCollection" : "mainFeed"}" role="list">
+      ${onNetwork ? "" : `
+      <div class="none"><div class="card" data-hidden-by="linkedinHideComposer"><div id="shareboxProfilePictureComponentRef"></div><div role="button"><p id="draft-text-replaceable-component">Start a post</p></div></div></div>
+      ${entry(`<div>Select feed view</div><hr role="presentation"><div id="sort" role="button"><span>Sort by: </span><span id="sort-value">Top</span></div>`)}`}
+      ${post({ why: "<a href='/in/a/'>Anjali Sharma</a> <span>likes this</span>", by: "Someone Else", text: "A stranger's post.", hiddenBy: "linkedinHideReactionPosts" })}
+      ${post({ why: "<a href='/in/a/'>Anjali Sharma</a>, <a href='/in/l/'>Lily Nguyen</a> <span>and</span> <a href='/in/b/'>Bo Li</a> <span>love this</span>", by: "Someone Else", text: "Another one.", hiddenBy: "linkedinHideReactionPosts" })}
+      ${post({ why: "<a href='/in/a/'>Anjali Sharma</a> <span>reposted this</span>", by: "Someone Else", text: "Worth a read. I like this." })}
+      ${post({ by: "Acme Corp", lines: ["12,345 followers", "Promoted"], text: "Buy our thing.", hiddenBy: "linkedinHidePromoted" })}
+      ${post({ by: "Their Employee", lines: ["• 3rd+", "Delighted to work here", "Promoted by <a href='/company/acme/'>Acme Corp</a>"], text: "I love our thing.", hiddenBy: "linkedinHidePromoted" })}
+      ${entry(`<h2><span>Feed post</span></h2><p>Try LinkedIn Ads</p><a href="/campaignmanager/?src=li-ghom">Get started</a>`, "linkedinHidePromoted")}
+      ${post({ why: "<p>Suggested</p>", by: "Big Influencer", text: "Thought leadership.", hiddenBy: "linkedinHideSuggested" })}
+      ${post({ why: "<p>From your activity</p>", by: "Big Influencer", text: "More of it.", hiddenBy: "linkedinHideSuggested" })}
+      ${post({ why: "<span>Followed by</span> <a href='/in/a/'>Anjali Sharma</a> <span>and</span> <a href='/in/b/'>Bo Li</a>", by: "Big Influencer", text: "Agree?", hiddenBy: "linkedinHideSuggested" })}
+      ${post({ id: "friend", by: "A Friend", lines: ["• 1st", "Product designer", "2h •"],
+        text: "<b>Promoted</b>! Today I commented on a thread and my dog likes this. Also, sort by: price, my favourite button.",
+        more: `<img alt="My dog" data-restyled-by="linkedinGrayImages">
+          <button><span data-hidden-by="linkedinHideMetrics">1,031 reactions • 3 comments • 2 reposts</span></button>
           <div class="bar" data-hidden-by="linkedinHideReactionBar">
             <button><svg><circle r="6"/></svg></button><span data-hidden-by="linkedinHideMetrics">7</span>
             <button><svg id="comment-small"><circle r="6"/></svg></button><button><svg id="repost-small"><circle r="6"/></svg></button>
           </div>
-          <div id="urn:li:comment:(1,2)" data-hidden-by="linkedinHideComments">Good dog.</div>
-        </div>
-      </div>
-      <!-- Names with "ad" and "ads-container" in them that aren't adverts. -->
-      <section class="lead-banner">Know someone who'd like this?</section>
-      <section class="uploads-container">Your uploads</section>
-    </template>
-    <template data-at="^/in/">
-      <section id="someone"><h1>Someone Else</h1><a href="/in/someone-else/">Contact info</a></section>
-      <div><section id="also-viewed"><h2>People also viewed</h2><a href="/in/another/">Another</a></section>
-        <div id="profile-ad"><div><iframe title="advertisement"></iframe><dialog>Hide or report this ad</dialog></div></div></div>
-    </template>
-    <template data-at="^/search/"><p id="results">Search results</p></template>
-  </main>
+          <div componentkey="replaceableComment_urn:li:comment:(1,2)" data-hidden-by="linkedinHideComments">Good dog.</div>` })}
+    </div>`;
 
-  <aside aria-label="Aside">
-    <div id="feedRightNavNewsComponentRef" data-hidden-by="linkedinHideNews"><h2>LinkedIn News</h2><h3>Top stories</h3><ul><li>Story one</li><li>Story two</li></ul></div>
-    <div id="feedRightNavDiscoverComponentRef" data-hidden-by="linkedinHideDiscover"><h2>Add to your feed</h2><a href="/in/big-influencer/">Big Influencer</a></div>
-    <div id="feedRightNavGamesComponentRef" data-hidden-by="linkedinHideGames"><a href="/games/queens/">Queens</a></div>
-    <div><div data-hidden-by="linkedinHideAds"><iframe title="advertisement"></iframe></div><footer><a href="/about">About</a></footer></div>
-    <section class="ad-banner-container" data-hidden-by="linkedinHideAds">An advert from an older version of the site</section>
-  </aside>
-</div>
-<div id="msg-overlay" data-hidden-by="linkedinHideMsgOverlay">Messaging</div>
+  const corner = document.getElementById("interop-outlet").attachShadow({ mode: "open" });
+  corner.innerHTML = `<aside id="msg-overlay" class="msg-overlay-container">
+    <div class="msg-overlay-list-bubble" data-hidden-by="linkedinHideMsgOverlay">Messaging</div></aside><div id="toast">Post successful.</div>`;
+  function openConversation() {
+    const it = document.createElement("div");
+    it.className = "msg-overlay-conversation-bubble";
+    it.textContent = "Someone Else";
+    corner.getElementById("msg-overlay").prepend(it);
+  }
+  window.getMessage = openConversation;
 
-<script>
   // The menu behind "Sort by", which takes a moment to open.
   window.pressed = [];
   document.addEventListener("click", (e) => {
@@ -119,6 +200,14 @@
       choice.parentElement.remove();
     }
   });
+
+  window.goInFrame = (address) => {
+    history.pushState({}, "", address);
+    const frame = document.createElement("iframe");
+    frame.className = "over-everything";
+    frame.src = "/preload/";
+    document.body.append(frame);
+  };
 </script>
 <script src="/stand-in.js"></script>
 </body>

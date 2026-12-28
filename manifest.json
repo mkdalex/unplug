@@ -62,6 +62,14 @@
     },
     {
       "matches": ["*://www.linkedin.com/*", "*://linkedin.com/*"],
+      "exclude_matches": ["*://www.linkedin.com/preload/*"],
+      "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/highlight.js", "lib/target.js", "lib/picked.js", "lib/picker.js", "lib/show-me.js", "lib/calm-card.js", "lib/site-runtime.js", "content/linkedin.js"],
+      "css": ["content/linkedin.css"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["*://www.linkedin.com/preload/*"],
+      "all_frames": true,
       "js": ["lib/browser-polyfill.js", "lib/settings.js", "lib/highlight.js", "lib/target.js", "lib/picked.js", "lib/picker.js", "lib/show-me.js", "lib/calm-card.js", "lib/site-runtime.js", "content/linkedin.js"],
       "css": ["content/linkedin.css"],
       "run_at": "document_start"

@@ -173,9 +173,13 @@ test("settings that can't be read leave the defaults working", async () => {
 // A site script's configuration, without a page to run on.
 function siteConfig(file) {
   let config = null;
-  loadScripts(["lib/settings.js", file], {
+  const window = {
     location: { origin: "https://example.com", pathname: "/", search: "" },
     document: { documentElement: new FakeElement(), addEventListener() {} },
+  };
+  loadScripts(["lib/settings.js", file], {
+    ...window,
+    window: Object.assign(window, { top: window }),
     ResizeObserver: class { observe() {} unobserve() {} },
     MutationObserver: class { observe() {} disconnect() {} },
     performance: { now: () => 0 },
@@ -217,7 +221,7 @@ test("every mark a setting's CSS relies on is made by a pass that runs for it", 
     for (const selector of read(css).replace(/\/\*[\s\S]*?\*\//g, "").split(/[,{}]/)) {
       const key = (/html\[data-unplug-(\w+)="true"\]/.exec(selector) || [])[1];
       if (!keys.has(key)) continue;
-      const [, component, part] = /([\w-]+)::part\(([\w-]+)\)/.exec(selector) || [];
+      const [, component, part] = /([#\w-]+)::part\(([\w-]+)\)/.exec(selector) || [];
       if (part) {
         const given = config.passes.some(
           (p) => p.keys.includes(key) && p.run.find && p.run.components.includes(component) && sourceOf(p.run.find.name).includes(`"${part}"`)

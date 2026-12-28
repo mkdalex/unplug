@@ -48,12 +48,15 @@ test("selectors are read from a stylesheet, minus the switch's own condition", (
     html[data-unplug-a="true"] [data-unplug-card="c"] { display: block !important; }
     html[data-unplug-c="true"] a-component.big::part(unplug-inner),
     html[data-unplug-c="true"] .four { display: none !important; }
+    html[data-unplug-d="true"] .feed > :not(:has(#box)) { display: none !important; }
     [data-unplug-card] { display: none !important; }`;
   run(`globalThis.css = ${JSON.stringify(css)}`);
+  const a = 'html :is(.one, .two):has(a[href="/x,y"]), html[data-unplug-route="home"] .three';
   assert.deepEqual(plain(run("unplugSelectorsFrom(css)")), {
-    a: { css: 'html :is(.one, .two):has(a[href="/x,y"]), html[data-unplug-route="home"] .three', inside: [], hides: true },
-    b: { css: "html img", inside: [], hides: false },
-    c: { css: "html .four", inside: [["html a-component.big", "unplug-inner"]], hides: true },
+    a: { css: a, whole: a, inside: [], hides: true },
+    b: { css: "html img", whole: "html img", inside: [], hides: false },
+    c: { css: "html .four", whole: "html .four", inside: [["html a-component.big", "unplug-inner"]], hides: true },
+    d: { css: "html .feed > :not(:has(#box))", whole: "html .feed", inside: [], hides: true },
   });
 });
 

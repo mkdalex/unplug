@@ -101,7 +101,7 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Posts Resurfaced by Reactions** | Hides posts that only reached you because someone in your network liked or commented on them ("Jane Doe likes this"). Genuine reposts are left alone. |
 | **Promoted Posts** | Removes sponsored posts from the feed |
 | **Suggested Posts** | Removes algorithmically injected "suggested" content |
-| **Whole Home Feed** | Swaps the feed for a search box and links to My Network, Jobs, Messaging and Notifications |
+| **Whole Home Feed** | Swaps the feed for a search box and links to My Network, Jobs, Messaging and Notifications. The box to start a post in stays |
 | **"Start a Post" Box** | Hides the composer at the top of the feed |
 | **LinkedIn News** | Removes the "Today's top news" module from the right rail |
 | **Add to Your Feed** | Removes follow and page suggestions |
@@ -112,11 +112,11 @@ In a hurry? Pick a level instead: **Gentle** hides ads, upsells and the pushiest
 | **Profile Card** | Hides your profile summary in the feed's left rail |
 | **Profile View Stats** | Hides the "X profile views" counter |
 | **Nav Bar** | Hides any of it, or all in one drag across the plan: Home, My Network, Jobs, Messaging, Notifications, Me, For Business |
-| **Notification Badges** | Hides the red unread count pips without hiding the nav items |
+| **Notification Badges** | Hides the red unread counts, and Home's red dot, without hiding the nav items |
 | **Reaction & Comment Counts** | Hides the numbers, leaving the buttons usable |
 | **Like / Comment / Repost Bar** | Hides the action bar under posts |
 | **Comments** | Hides comment sections |
-| **Messaging Bubble** | Removes the chat overlay pinned to the bottom-right (older LinkedIn layout; see Known Limitations) |
+| **Messaging Bubble** | Removes the chat in the bottom-right corner, and the conversations that pop up there by themselves. One you open yourself, with "Message" on somebody's profile, still comes up |
 
 Jobs and Messaging are left alone by default — only the algorithmic and
 dopamine layer is switched on out of the box.
@@ -166,11 +166,10 @@ This is an early version. The extension works well on YouTube, Reddit, X, and Li
 ### Known Limitations
 - These sites change their pages often, and a switch may stop working until Unplug catches up. X changes the most: it's replacing its web app with a rebuilt one, country by country, and Unplug handles both. It also knows the video page YouTube is trying out on some people, with comments and recommendations behind buttons beside the video
 - YouTube is tested on the real site. Reddit, X and LinkedIn need an account or turn automated browsers away, so they're tested on stand-in pages written from what's known about the real ones. If the popup says "Not found" about something you can see on the page, please press "Report it"
-- Some toggles find things by their English text (LinkedIn's sort menu and sidebar headings, Reddit's trending and recommendation boxes, some of X's sidebar, YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. The Following tabs on X and Reddit are then found by their position
+- Some toggles find things by their English text (LinkedIn's sort menu, most of its sidebar headings, and what it says above promoted, suggested and resurfaced posts; Reddit's trending and recommendation boxes; some of X's sidebar; YouTube's Create button and some search shelves), so on a site set to another language they may do nothing. The Following tabs on X and Reddit are then found by their position
 - Things you point at are found again by the names the site gives them. Some of those names are in the site's language, and a part with no name is found by its position, so either can come back one day. The picker warns you about the second kind
 - Reddit and YouTube seal off the inside of some parts of their pages. What's in there can only go with the whole part, or with a switch if Unplug has one for it; the picker says which
 - Old Reddit (old.reddit.com) is a different design and isn't supported; the popup says so
-- LinkedIn is moving accounts to a new page layout. The messaging bubble toggle only knows the old one
 - Firefox forgets a copy loaded from a folder when it closes. The one from Firefox Add-ons stays
 - Desktop only — not designed for mobile browsers
 

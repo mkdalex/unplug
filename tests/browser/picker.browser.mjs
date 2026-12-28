@@ -26,6 +26,7 @@ function drawn() {
     note: text(".note"),
     toast: text(".toast"),
     boxes: all(".box").filter((box) => box.style.display !== "none").length,
+    height: Math.max(0, ...all(".box").map((box) => box.offsetHeight)),
     rect: all(".toast button").map((b) => b.getBoundingClientRect()).map((r) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 }))[0],
   };
 }
@@ -110,7 +111,7 @@ const KNOWN = [
   ["https://www.reddit.com/", "an ad, by its title", "shreddit-post[data-hidden-by=redditHideAds] a", "redditHideAds", "Hide “Promoted posts”?"],
   ["https://x.com/home?new", "a box, by its title", "#who-to-follow h2", "xHideWhoToFollow", "Hide “Who to follow”?"],
   ["https://x.com/home?new", "one of two such boxes", "#happening h2", "xHideTrending", "Hide “Trending”?"],
-  ["https://www.linkedin.com/feed/", "an ad, by a line in it", "[data-hidden-by=linkedinHidePromoted] div:nth-child(5)", "linkedinHidePromoted", "Hide “Promoted posts”?"],
+  ["https://www.linkedin.com/feed/", "an ad, by a line in it", "[data-hidden-by~=linkedinHidePromoted] [data-testid=expandable-text-box]", "linkedinHidePromoted", "Hide “Promoted posts”?"],
 ];
 
 for (const [address, what, spot, key, title] of KNOWN) {
@@ -156,6 +157,20 @@ test("so does pointing at something Reddit seals off", async () => {
   assert.match(bar.title, /^Hide “Popular”\?/);
   assert.match(bar.note, /News/);
   assert.deepEqual(page.errors, []);
+});
+
+test("pointing at one post isn't asking for the whole feed to go", async () => {
+  const page = await startFromPopup("https://www.linkedin.com/feed/", "linkedinHideFeed");
+  await page.click("#friend [data-testid=expandable-text-box]");
+  const whole = await page.run(() => document.querySelector("[data-testid=mainFeed]").getBoundingClientRect().height);
+  const sizes = [];
+  for (let i = 0; i < 12; i++) {
+    sizes.push(await page.inside(drawn));
+    await page.press("ArrowUp");
+  }
+  const offered = sizes.filter((it) => it.title === "Hide “Home feed”?");
+  assert.ok(offered.length > 0, "the feed itself has a switch");
+  assert.ok(offered.every((it) => it.height > whole - 1), "but a post in it doesn't");
 });
 
 test("a link among those a switch covers can go by itself, or with the rest", async () => {
@@ -206,7 +221,7 @@ test("Esc leaves everything as it was", async () => {
   await page.click("#filter-button button");
   assert.equal(await page.run(() => window.clicks), 0, "the click that chose it didn't reach the site");
   await page.press("Escape");
-  assert.deepEqual(await page.inside(drawn), { title: "", note: "", toast: "", boxes: 0 });
+  assert.deepEqual(await page.inside(drawn), { title: "", note: "", toast: "", boxes: 0, height: 0 });
   await page.click("#filter-button button");
   assert.equal(await page.run(() => window.clicks), 1);
   assert.deepEqual(await rules(), []);

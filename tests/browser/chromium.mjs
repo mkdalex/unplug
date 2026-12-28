@@ -55,7 +55,8 @@ class ChromiumPage extends Page {
 
   #hear({ method, params }) {
     if (method === "Runtime.executionContextCreated" && params.context.origin === this.browser.origin) {
-      this.#unplugWorld = params.context.id;
+      const { frameId } = params.context.auxData; // the page's own has the tab's name
+      if (frameId === this.targetId) this.#unplugWorld = params.context.id;
     } else if (method === "Runtime.executionContextsCleared") {
       this.#unplugWorld = null;
     } else if (method === "Runtime.exceptionThrown") {
