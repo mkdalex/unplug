@@ -157,18 +157,30 @@ button.part:focus-visible { outline-offset: 1px; z-index: 1; }
 .say button { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Switches that aren't about a place ───────────────── */
-.also { display: flex; gap: 5px; margin-top: 8px; font-stretch: 87%; }
-.chip { display: flex; border: 1.5px solid var(--hair); border-radius: 15px; }
-.chip button { height: 26px; padding: 0 8px; border-radius: 13px; white-space: nowrap; }
-.chip:hover { border-color: var(--ghost); }
-.chip.on { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 500; }
-.chip .strict { padding: 0 8px 0 0; font-weight: 400; text-decoration: underline; text-underline-offset: 2px; }
-.chip.on button:focus-visible { outline-color: var(--ghost); }
+.also { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 8px; font-stretch: 92%; }
+.chip { position: relative; border: 1.5px solid var(--hair); border-radius: 6px; }
+.chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.chip:hover { border-color: var(--ink); }
+.chip .switch { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 27px; padding: 0 8px 0 10px; white-space: nowrap; }
+.chip.on .switch { font-weight: 600; }
+.chip .switch::after {
+  content: "";
+  width: 28px;
+  height: 16px;
+  border: 1.5px solid var(--ghost);
+  border-radius: 8px;
+  background: radial-gradient(circle at 6.5px 50%, var(--ghost) 4.5px, transparent 5px);
+}
+.chip.on .switch::after { border-color: var(--ink); background: radial-gradient(circle at 18.5px 50%, var(--paper) 4.5px, var(--ink) 5px); }
+.chip .strict { position: absolute; top: 0; right: 42px; height: 27px; padding: 0 4px; text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── The bottom row ───────────────────────────────────── */
 .foot { flex: none; position: relative; display: flex; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 600; }
 .foot > button { height: 42px; border: 1.5px solid var(--hair); border-radius: 6px; }
-.foot .point { flex: 1; border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.foot .point { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.foot .point svg { fill: currentColor; }
+.foot .point:hover:not(:disabled) { background: var(--paper); color: var(--ink); }
+.foot .point:disabled svg { display: none; }
 .foot .point:disabled { border-color: var(--fixed); background: var(--fixed); color: var(--soft); font-weight: 500; }
 .foot .quiet { padding: 0 16px; }
 .foot .quiet:hover { border-color: var(--ink); }

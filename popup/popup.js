@@ -170,8 +170,8 @@
     if (port) port.postMessage({ show: null });
   }
 
-  for (const area of [$("main"), $("picked")]) {
-    const under = (e) => e.target.closest("button.part, .want, .chip, .pick");
+  for (const area of [$("main"), $("picked"), $("foot")]) {
+    const under = (e) => e.target.closest("button.part, .want, .chip, .pick, .point");
     area.addEventListener("pointerover", (e) => pointAt(under(e)));
     area.addEventListener("pointerleave", () => pointAt(null));
     area.addEventListener("focusin", (e) => {
@@ -601,11 +601,15 @@
     $("pause").textContent = paused ? "Resume" : "Pause";
     $("picked-open").hidden = !rules.length;
     $("picked-open").textContent = rules.length + " picked";
-    const instead = !here() ? "Open " + site.label + " to point" : tab.running === false ? "Reload the tab to point" : "";
+    const instead = !here() ? "Open " + site.label + " to pick" : tab.running === false ? "Reload the tab to pick" : "";
     $("point").disabled = !!instead;
-    $("point").textContent = instead || "Point at something else";
+    $("point-text").textContent = instead || "Hide something else";
   }
 
+  about.set($("point"), {
+    say: () => ["Hide something else", "closes this. Then click whatever you want gone on the page itself."],
+    show: () => null,
+  });
   $("point").addEventListener("click", () => {
     tellTab({ type: "unplug:enter-pick-mode" }).then((res) => {
       if (res && res.ok) window.close();

@@ -380,7 +380,7 @@ test("the site's name opens the levels and the other sites", async () => {
   await popup.until((css) => document.querySelector(css), part("xHideTrending"));
   assert.equal(await said(popup, "site-name"), "X");
   assert.equal(await said(popup, "ask"), "X wants your");
-  assert.equal(await said(popup, "point"), "Open X to point");
+  assert.equal(await said(popup, "point-text"), "Open X to pick");
 });
 
 test("Escape closes what's open in the popup first", async () => {
@@ -397,13 +397,25 @@ test("Escape closes what's open in the popup first", async () => {
 test("the clickbait filter can be made stricter", async () => {
   const { popup } = await open(SEARCH);
   await popup.click(chip("clickbaitFilter"));
-  // Its longest row: four switches, and that word.
-  const [room, taken] = await popup.run(() => [document.getElementById("also"), document.querySelector(".chip:last-child")].map((el) => el.getBoundingClientRect().right));
-  assert.ok(taken <= room, `${taken} of ${room}`);
+  // The longest name, that word and the switch share a row.
+  await unplug.set({ clickbaitSensitivity: "medium" });
+  const [name, word] = await popup.run(() => {
+    const text = document.createRange();
+    text.selectNodeContents(document.querySelector('[data-key="clickbaitFilter"] .switch'));
+    return [text.getBoundingClientRect().right, document.querySelector(".strict").getBoundingClientRect().left];
+  });
+  assert.ok(name <= word, `the name ends at ${name}, the word starts at ${word}`);
   await popup.click(".chip .strict");
   await popup.until(() => document.querySelector(".strict").textContent === "high");
   assert.equal(await unplug.get("clickbaitFilter"), true);
   assert.equal(await unplug.get("clickbaitSensitivity"), "high");
+});
+
+test("the button for hiding something else says what it does", async () => {
+  const { popup } = await open(SEARCH);
+  await popup.point("#point");
+  await popup.until(() => /click whatever you want gone/.test(document.getElementById("say").textContent));
+  assert.equal(await popup.run(() => document.getElementById("say").scrollHeight <= 35), true);
 });
 
 // As Firefox has it for a site that an update added, until you say otherwise.
