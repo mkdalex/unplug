@@ -7,7 +7,7 @@
  * something Unplug doesn't have. Run it after changing how those look.
  *
  *   popup-light.png, popup-dark.png   the popup, for the README
- *   store-1.png to store-3.png        1280 x 800, the size the stores ask for
+ *   store-1.png to store-5.png        1280 x 800, the size the stores ask for
  */
 
 import fs from "node:fs";
@@ -59,6 +59,34 @@ await photograph(popup, "popup-dark");
 await inTheme(popup, "light");
 const popupPicture = await photograph(popup, "popup-light");
 
+await popup.close();
+await page.close();
+
+async function popupOn(url) {
+  const there = await unplug.open(url);
+  const its = await unplug.popup(there);
+  await its.run(() => { document.getElementById("test-copy").hidden = true; });
+  await inTheme(its, "light");
+  const picture = await photograph(its);
+  await its.close();
+  await there.close();
+  return picture;
+}
+const linkedinPicture = await popupOn("https://www.linkedin.com/feed/");
+const redditPicture = await popupOn("https://www.reddit.com/");
+
+// What's there instead of a feed.
+await unplug.set({ hideFeed: true });
+const home = await unplug.open("https://www.youtube.com/");
+await inTheme(home, "light");
+await home.until(() => document.querySelector("[data-unplug-card]")?.checkVisibility());
+const card = await home.run(() => {
+  const { left, top, width, height } = document.querySelector("[data-unplug-card]").getBoundingClientRect();
+  const wide = Math.min(width, 660);
+  return { x: left + (width - wide) / 2, y: top, width: wide, height, scale: 2 };
+});
+const cardPicture = await photograph(home, null, card);
+
 const levels = await welcome.run(() => {
   const from = document.getElementById("all-sites").getBoundingClientRect();
   const to = document.getElementById("sites").getBoundingClientRect();
@@ -84,6 +112,19 @@ await storePicture("store-3", `
   <div class="beside" style="grid-template-columns: 1fr 780px">
     <div><h1>Or just pick how quiet.</h1><p>For all four sites at once, or for each by itself.</p><p>No account. Your settings stay on your device.</p></div>
     <img src="${levelsPicture}" style="width: 780px" alt="">
+  </div>`);
+await storePicture("store-4", `
+  <div class="beside" style="grid-template-columns: 1fr 660px">
+    <div><h1>No feed. Just what you came for.</h1>
+      <p>Hide a feed, and a search box takes its place.</p>
+      <p>Want it back for a while? Show it for five minutes, or pause Unplug for longer. Then it's hidden again, all by itself.</p></div>
+    <img src="${cardPicture}" style="width: 660px" alt="">
+  </div>`);
+await storePicture("store-5", `
+  <div class="beside" style="grid-template-columns: 1fr 400px 400px; gap: 28px">
+    <div><h1>New: LinkedIn.</h1>
+      <p>Four sites now, each with its own plan: YouTube, Reddit, X and LinkedIn.</p></div>
+    <img src="${linkedinPicture}" style="width: 400px" alt=""><img src="${redditPicture}" style="width: 400px" alt="">
   </div>`);
 
 await unplug.close();
